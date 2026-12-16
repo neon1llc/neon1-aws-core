@@ -111,7 +111,8 @@ async function handler(event) {
     // standby.neon1.tech has nothing while the switch is off; standby-dev always has the default screen
     var now = "/0.02114327026183836867574769946219965694743118463914";
     if (host === "standby.neon1.tech") now = await standbyNow();
-    if (!now) return notFound();
+    // Its not-found page still loads its own styles, font, and rain, as on every other name
+    if (!now) return /^\/(shared\/(neon1\.css|not-found\.(css|js)|rain\.js)|fonts\/[a-z0-9-]+\.woff2)$/.test(uri) ? inRelease(request) : notFound();
     var screen = standbyFile(uri);
     if (screen) { request.uri = screen; return inRelease(request); }
     if (STANDBY_FILES.test(uri)) return inRelease(request);
