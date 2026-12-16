@@ -270,6 +270,9 @@ test("standby off: the standby host has nothing, not the screen, its files, or a
       assert.equal(r.statusCode, 404, uri);
       assert.equal(r.headers["cache-control"].value, "no-store");
     }
+    // The not-found page's own files answer, so it is never bare text
+    for (const uri of ["/shared/neon1.css", "/shared/not-found.css", "/shared/not-found.js", "/shared/rain.js"]) assert.equal((await s(event(uri, { host: "standby.neon1.tech" }))).uri, `/releases/0123456789ab${uri}`);
+    assert.equal((await s(event("/fonts/jetbrains-mono.woff2", { host: "standby.neon1.tech" }))).uri, "/fonts/jetbrains-mono.woff2");
   }
 });
 
