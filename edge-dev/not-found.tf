@@ -10,7 +10,7 @@ data "archive_file" "dev_not_found" {
 
   source {
     filename = "index.mjs"
-    content  = file("${path.module}/../site/functions/not-found-edge.mjs")
+    content  = file("${path.module}/../edge/functions/not-found-edge.mjs")
   }
 }
 

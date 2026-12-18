@@ -118,17 +118,17 @@ data "archive_file" "dev_auth" {
 
   source {
     filename = "index.mjs"
-    content  = file("${path.module}/../site/functions/dev-auth.mjs")
+    content  = file("${path.module}/../edge/functions/dev-auth.mjs")
   }
 
   source {
     filename = "signin.css"
-    content  = file("${path.module}/../site/functions/signin.css")
+    content  = file("${path.module}/../edge/functions/signin.css")
   }
 
   source {
     filename = "signin.js"
-    content  = file("${path.module}/../site/functions/signin.js")
+    content  = file("${path.module}/../edge/functions/signin.js")
   }
 
   source {

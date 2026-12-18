@@ -1,5 +1,5 @@
 # edge-dev/main.tf - dev.neon1.tech: a private copy of neon1.tech for looking at changes before they
-# ship. Its own bucket, distribution, release store, and one function (site/functions/dev-router.js)
+# ship. Its own bucket, distribution, release store, and one function (edge/functions/dev-router.js)
 # that shows the not-found page to anyone without the signed cookie sign-in sets (sign-in.tf). Nothing here is shared with
 # the live site except the certificate, the hosted zone, and (read-only) the assistant's API.
 
@@ -32,7 +32,7 @@ locals {
   csp = {
     # The sign-in screen: its own styles and script, by hash, with the shared stylesheet, rain, and fonts. Without a key the same address
     # answers with the site's not-found page, which loads its own styles and script from /shared
-    signin = "default-src 'none'; style-src 'self' 'sha256-${base64sha256(file("${path.module}/../site/functions/signin.css"))}'; script-src 'self' 'sha256-${base64sha256(file("${path.module}/../site/functions/signin.js"))}'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+    signin = "default-src 'none'; style-src 'self' 'sha256-${base64sha256(file("${path.module}/../edge/functions/signin.css"))}'; script-src 'self' 'sha256-${base64sha256(file("${path.module}/../edge/functions/signin.js"))}'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
     site   = join("; ", concat(local.csp_common, ["connect-src 'self'", "upgrade-insecure-requests"]))
     # The portal also loads Cloudflare Turnstile, the bot check on its sign-up form (script and its frame)
     portal = join("; ", concat(
@@ -190,13 +190,13 @@ resource "aws_cloudfront_key_value_store" "dev" {
 
 
 # One function for every behavior: the gate, then the live site's or the portal's routing.
-# Built from the live routers by site/functions/build-dev.mjs (make dev-router)
+# Built from the live routers by edge/functions/build-dev.mjs (make dev-router)
 resource "aws_cloudfront_function" "dev_router" {
   name    = "neon1-dev-router"
   runtime = "cloudfront-js-2.0"
   comment = "dev.neon1.tech: signed-cookie gate, then the site and portal routers"
   publish = true
-  code    = file("${path.module}/../site/functions/dev-router.js")
+  code    = file("${path.module}/../edge/functions/dev-router.js")
 
   key_value_store_associations = [aws_cloudfront_key_value_store.dev.arn]
 }
