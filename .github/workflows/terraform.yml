@@ -61,7 +61,7 @@ jobs:
             apply: false
           - stack: edge-dev
             apply: false
-          - stack: site
+          - stack: edge
             apply: true
           - stack: dns
             apply: true

@@ -138,7 +138,7 @@ data "aws_iam_policy_document" "terraform" {
   statement {
     sid       = "StateApplied"
     actions   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
-    resources = ["${local.state_arn}/site/*", "${local.state_arn}/dns/*"]
+    resources = ["${local.state_arn}/edge/*", "${local.state_arn}/site/*", "${local.state_arn}/dns/*"]
   }
 
   statement {
@@ -477,7 +477,7 @@ data "aws_iam_policy_document" "plan" {
 
 
 locals {
-  plan_stacks = ["account", "catchall", "dns", "github", "site", "edge-dev"]
+  plan_stacks = ["account", "catchall", "dns", "github", "edge", "edge-dev"]
   plan_parameters = concat(
     [for name in ["bucket", "store_arn", "distribution_id", "distribution_arn", "gate_client_id"] : "/neon1-site/dev/${name}"],
     [for name in ["api_domain", "origin_secret"] : "/neon1-chat/prod/${name}"],

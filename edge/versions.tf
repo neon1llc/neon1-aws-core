@@ -1,4 +1,4 @@
-# site/versions.tf - Terraform and provider versions, remote state, and the AWS provider.
+# edge/versions.tf - Terraform and provider versions, remote state, and the AWS provider.
 
 
 # Remote state lives in the neon1-tfstate bucket (versioned); S3-native locking
@@ -19,7 +19,7 @@ terraform {
 
   backend "s3" {
     bucket       = "neon1-tfstate"
-    key          = "site/terraform.tfstate"
+    key          = "edge/terraform.tfstate"
     region       = "us-east-1"
     encrypt      = true
     use_lockfile = true

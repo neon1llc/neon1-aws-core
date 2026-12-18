@@ -1,4 +1,4 @@
-# site/variables.tf - The domain, its zone, and the origin bucket.
+# edge/variables.tf - The domain, its zone, and the origin bucket.
 
 
 # The apex domain and its hosted zone

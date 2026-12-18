@@ -36,12 +36,12 @@ validate: ## Validate each stack without touching remote state
 		terraform -chdir=$$s validate -no-color || exit 1; \
 	done
 
-dev-router: ## Rebuild site/functions/dev-router.js from the live routers and dev-gate.js
-	node site/functions/build-dev.mjs
+dev-router: ## Rebuild edge/functions/dev-router.js from the live routers and dev-gate.js
+	node edge/functions/build-dev.mjs
 
 test: ## Run Terraform validation tests and the site function fixtures
-	node site/functions/build-dev.mjs --check
-	node --test site/functions/test/routers.test.mjs site/functions/test/dev-auth.test.mjs site/functions/test/not-found-edge.test.mjs
+	node edge/functions/build-dev.mjs --check
+	node --test edge/functions/test/routers.test.mjs edge/functions/test/dev-auth.test.mjs edge/functions/test/not-found-edge.test.mjs
 	python3 scripts/test-iam-guards.py
 	@for s in $(STACKS); do \
 		if find "$$s" -maxdepth 2 -name '*.tftest.hcl' -print -quit | grep -q .; then \
@@ -81,13 +81,13 @@ secrets: ## Scan the git history for secrets with gitleaks
 
 ##@ Stacks
 
-plan: stack account ## Save a plan for one stack: make plan STACK=site
+plan: stack account ## Save a plan for one stack: make plan STACK=edge
 	terraform -chdir=$(STACK) init -input=false
 	terraform -chdir=$(STACK) plan -input=false -var expected_account_id=$(EXPECTED_ACCOUNT) -out=$(PLAN)
 
 # Applies exactly what was planned (the plan holds the expected account), then drops the plan so it
 # can't be reused
-apply: stack account ## Apply the saved plan for one stack: make apply STACK=site
+apply: stack account ## Apply the saved plan for one stack: make apply STACK=edge
 	@test -f $(STACK)/$(PLAN) || { echo "apply: run make plan STACK=$(STACK) first"; exit 1; }
 	@terraform -chdir=$(STACK) apply -input=false $(PLAN); \
 	status=$$?; \

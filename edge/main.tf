@@ -1,4 +1,4 @@
-# site/main.tf - The neon1.tech static site: private S3 origin -> CloudFront (OAC) -> Route 53 aliases.
+# edge/main.tf - The neon1.tech static site: private S3 origin -> CloudFront (OAC) -> Route 53 aliases.
 # The hosted zone is owned outside this stack; zone-wide and mail records are in dns/.
 
 

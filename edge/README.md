@@ -9,7 +9,7 @@ terraform plan
 terraform apply
 ```
 
-State is in `s3://neon1-tfstate/site/terraform.tfstate` (versioned bucket, S3-native lock file). I created the state bucket once with the AWS CLI before the first `init`.
+State is in `s3://neon1-tfstate/edge/terraform.tfstate` (versioned bucket, S3-native lock file). I created the state bucket once with the AWS CLI before the first `init`.
 
 To deploy content, sync the site build into the `bucket` output and invalidate the `distribution_id` output.
 

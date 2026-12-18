@@ -1,4 +1,4 @@
-# site/outputs.tf - Names other stacks and the site deploy need.
+# edge/outputs.tf - Names other stacks and the site deploy need.
 
 
 # The origin bucket, the distribution, and the certificate the 1NEON stack reuses

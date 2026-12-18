@@ -7,7 +7,7 @@
    openssl s_client -connect "$HOSTNAME:443" -servername "$HOSTNAME" </dev/null 2>/dev/null | openssl x509 -noout -subject -issuer -dates
    ```
    **Check:** Determine whether the fault is DNS resolution, CloudFront routing, or certificate validity. **Undo:** No change.
-2. Inspect the owning stack (`dns` for zone-wide records, `site` for apex/`www` and certificate) and create a fresh plan:
+2. Inspect the owning stack (`dns` for zone-wide records, `edge` for apex/`www` and certificate) and create a fresh plan:
    ```sh
    export AWS_PROFILE=neon1
    export EXPECTED_ACCOUNT="$(aws sts get-caller-identity --query Account --output text)"

@@ -24,7 +24,7 @@ resource "aws_cloudfront_function" "catchall" {
   runtime = "cloudfront-js-2.0"
   comment = "Unclaimed neon1.tech names: the not-found page"
   publish = true
-  code    = file("${path.module}/../site/functions/catchall.js")
+  code    = file("${path.module}/../edge/functions/catchall.js")
 
   key_value_store_associations = [aws_cloudfront_key_value_store.catchall.arn]
 }

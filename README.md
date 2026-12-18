@@ -8,7 +8,7 @@ neon1-aws-core holds the AWS foundations: the account, DNS, GitHub access, the s
 
 Each folder with a `versions.tf` is a stack. State for each is in `s3://neon1-tfstate/<stack>/terraform.tfstate`.
 
-- `site/` hosts neon1.tech: private S3 origin, CloudFront, the certificate, and the apex and `www` records. See [site/README.md](site/README.md).
+- `edge/` hosts neon1.tech: private S3 origin, CloudFront, the certificate, and the apex and `www` records. See [edge/README.md](edge/README.md).
 - `dns/` holds the zone-wide records no app stack owns: a dated SOA serial, CAA (Amazon only), and the apex mail records for Google Workspace (MX, SPF, DKIM, DMARC, TLS reporting, and BIMI). See [dns/README.md](dns/README.md).
 - `catchall/` shows the not-found page on every other `neon1.tech` name through a wildcard record and its own small distribution. It's applied by hand.
 - `github/` lets GitHub Actions reach AWS without stored keys. See [github/README.md](github/README.md).
@@ -21,15 +21,15 @@ The Route 53 zone for neon1.tech is referenced, not owned. Each stack manages on
 ```bash
 make check                 # fmt, validate, tflint, trivy, gitleaks
 export AWS_PROFILE=neon1
-make plan STACK=site       # saves site/tfplan
-make apply STACK=site      # applies exactly that plan
+make plan STACK=edge       # saves edge/tfplan
+make apply STACK=edge      # applies exactly that plan
 ```
 
 `make plan` and `make apply` first check that the credentials belong to the expected account, read from `EXPECTED_ACCOUNT` or the untracked `.expected-account` file (12 digits). The providers also refuse any other account through `allowed_account_ids`. CI takes the account from its role ARN.
 
 `make check` uses tflint, trivy, and gitleaks when installed, and their pinned Docker images when not. Without tflint or Docker, lint is skipped locally. Accepted trivy findings and their reasons are in `.trivyignore`.
 
-Pushing to `main` runs the checks, then plans and applies `site` and `dns` with the role from the repository variable `AWS_TERRAFORM_ROLE_ARN`. CI only plans `github`, because that role can't change IAM. Apply `github` by hand, as [github/README.md](github/README.md) describes. A new stack needs a line in the workflow matrix and access in that role's policy.
+Pushing to `main` runs the checks, then plans and applies `edge` and `dns` with the role from the repository variable `AWS_TERRAFORM_ROLE_ARN`. CI only plans `github`, because that role can't change IAM. Apply `github` by hand, as [github/README.md](github/README.md) describes. A new stack needs a line in the workflow matrix and access in that role's policy.
 
 Changes move through neon1's four [release levels](https://github.com/neon1llc/neon1-corpus/blob/main/corpus/standards/versioning.md#release-levels): Implemented, Verified, Released, and Qualified. Every stack's plan or apply passing and the tag mark Released. I read any plan that replaces or destroys a resource before applying it. Qualified needs a tested recovery, such as restoring neon1.tech from this repository.
 
@@ -37,7 +37,7 @@ Changes move through neon1's four [release levels](https://github.com/neon1llc/n
 
 | Repository | Owns | Reads from others | Deploys |
 |---|---|---|---|
-| neon1-aws-core | The neon1.tech distribution, certificate, and apex and `www` records (`site/`); the SOA, CAA, and apex mail records (`dns/`); every GitHub role and boundary (`github/`) | `/1neon/prod/*` and `/neon1-chat/prod/*` in SSM | `site` and `dns` on push to main; `github` by hand |
+| neon1-aws-core | The neon1.tech distribution, certificate, and apex and `www` records (`edge/`); the SOA, CAA, and apex mail records (`dns/`); every GitHub role and boundary (`github/`) | `/1neon/prod/*` and `/neon1-chat/prod/*` in SSM | `edge` and `dns` on push to main; `github` by hand |
 | neon1-app-core | Shared app code: `@neon1/tokens`, `@neon1/ui`, `@neon1/portal` | Nothing | Packages to GitHub Packages |
 | neon1-site | The marketing site's files | Nothing | Bucket sync and invalidation on push to main |
 | neon1-1NEON | The portal's buckets, table, functions, user pool, HTTP API, and alarms | Nothing | Terraform and app deploys on push to main |
