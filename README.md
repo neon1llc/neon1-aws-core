@@ -1,6 +1,10 @@
-# neon1-aws-infrastructure
+# neon1-aws-core
 
 Terraform for neon1's AWS account.
+
+## The repository's two halves
+
+neon1-aws-core holds the AWS foundations: the account, DNS, GitHub access, the shared site distributions and Terraform state. Shared application code (design tokens, UI and portal packages) lives in neon1-app-core. Each app repository owns its own app code and the infrastructure only it uses.
 
 Each folder with a `versions.tf` is a stack. State for each is in `s3://neon1-tfstate/<stack>/terraform.tfstate`.
 
@@ -29,11 +33,12 @@ Pushing to `main` runs the checks, then plans and applies `site` and `dns` with 
 
 Changes move through neon1's four [release levels](https://github.com/neon1llc/neon1-corpus/blob/main/corpus/standards/versioning.md#release-levels): Implemented, Verified, Released, and Qualified. Every stack's plan or apply passing and the tag mark Released. I read any plan that replaces or destroys a resource before applying it. Qualified needs a tested recovery, such as restoring neon1.tech from this repository.
 
-## How the four repositories fit together
+## How the repositories fit together
 
 | Repository | Owns | Reads from others | Deploys |
 |---|---|---|---|
-| neon1-aws-infrastructure | The neon1.tech distribution, certificate, and apex and `www` records (`site/`); the SOA, CAA, and apex mail records (`dns/`); every GitHub role and boundary (`github/`) | `/1neon/prod/*` and `/neon1-chat/prod/*` in SSM | `site` and `dns` on push to main; `github` by hand |
+| neon1-aws-core | The neon1.tech distribution, certificate, and apex and `www` records (`site/`); the SOA, CAA, and apex mail records (`dns/`); every GitHub role and boundary (`github/`) | `/1neon/prod/*` and `/neon1-chat/prod/*` in SSM | `site` and `dns` on push to main; `github` by hand |
+| neon1-app-core | Shared app code: `@neon1/tokens`, `@neon1/ui`, `@neon1/portal` | Nothing | Packages to GitHub Packages |
 | neon1-site | The marketing site's files | Nothing | Bucket sync and invalidation on push to main |
 | neon1-1NEON | The portal's buckets, table, functions, user pool, HTTP API, and alarms | Nothing | Terraform and app deploys on push to main |
 | neon1-chat | The assistant's table, function, HTTP API, alarms, and corpus | Nothing | Terraform (which ships the code) on push to main |
@@ -60,7 +65,7 @@ In an emergency, an admin can switch a ruleset to "Disabled" in the repo's setti
 
 ## License
 
-neon1-aws-infrastructure is source-available. You can read, run and change it, and every release becomes fully open two years after it's published.
+neon1-aws-core is source-available. You can read, run and change it, and every release becomes fully open two years after it's published.
 
 | What | License | File |
 |---|---|---|

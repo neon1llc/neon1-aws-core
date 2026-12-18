@@ -26,7 +26,7 @@ variable "infra_repo" {
 variable "infra_repo_previous" {
   description = "Former name of the infra repository, trusted alongside the current one while a rename settles. Empty for none."
   type        = string
-  default     = "neon1-aws-infrastructure"
+  default     = ""
 }
 
 

@@ -1,10 +1,11 @@
 # Changelog
 
-neon1-aws-infrastructure releases use `v0.MINOR.PATCH` until the first complete release, v1.0.0 (see neon1's [versioning standard](https://neon1.tech/knowledge/standards/versioning/)). Each release is tagged on the commit that was applied, once every stack's run has passed.
+neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH` until the first complete release, v1.0.0 (see neon1's [versioning standard](https://neon1.tech/knowledge/standards/versioning/)). Each release is tagged on the commit that was applied, once every stack's run has passed.
 
 ## Unreleased
 
-- `github/`: the infra and plan roles trust both `neon1-aws-infrastructure` and its new name, `neon1-aws-core`, while the rename settles. In-place update only. Applied.
+- Repository renamed from `neon1-aws-infrastructure` to `neon1-aws-core`; the `github/` roles trust only the new name. README says what the repository holds and what moved to neon1-app-core. Applied.
+- `github/`: the infra and plan roles trust the repository under both names during its rename to `neon1-aws-core`; the old name is then dropped. In-place updates only. Applied.
 - `account/`: the Bedrock spend block also denies two-way streaming and `bedrock-mantle` inference, and both Bedrock budgets count every model AWS bills separately, not only Sonnet 4.6.
 - `site-dev/`: fixed the CloudFront 503 after a dev sign-in step. The sign-in function ran out of a viewer request's five seconds, so it is now an origin-request function with 512 MB and 15 seconds. Passkeys now sign in on the same page, with 1NEON's steps: an email with a passkey offers it or a code. The hosted passkey page is no longer used (its address can't use `dev.neon1.tech` passkeys). Applied to dev.
 - `github/`: 1NEON dev's permission ceiling also allows reading neon1-notify's dev reply secret, so the portal can sign the Reply-To on project messages. Production's ceiling is unchanged until project replies ship there. Applied.

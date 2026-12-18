@@ -5,7 +5,7 @@ Lets GitHub Actions reach AWS without stored keys. It holds the account's GitHub
 | Role | Repository | What it can do |
 |---|---|---|
 | `github-neon1-site-deploy` | neon1llc/neon1-site | List and write the site bucket, and invalidate the site distribution. |
-| `github-neon1-infra-terraform` | neon1llc/neon1-aws-infrastructure | Manage the `site` stack, read and write its state, and read this stack so CI can plan it. |
+| `github-neon1-infra-terraform` | neon1llc/neon1-aws-core | Manage the `site` stack, read and write its state, and read this stack so CI can plan it. |
 | `github-1neon-deploy` | neon1llc/neon1-1NEON | Write the app's files under `1NEON/`, upload code to the two `1neon-prod-*` functions, and invalidate the CDN. |
 | `github-1neon-terraform` | neon1llc/neon1-1NEON | Apply 1NEON's `infra/envs/prod`: its buckets, table, functions, user pool, HTTP API, schedule, alarms, texting number, and mail identity, each scoped to 1NEON's names or IDs. |
 | `github-neon1-chat-terraform` | neon1llc/neon1-chat | Apply the assistant's `infra/`, which also ships its code: table, function, HTTP API, alarms, and budget. |
@@ -33,7 +33,7 @@ After applying, store the role ARNs as repository variables:
 ```bash
 gh variable set AWS_DEPLOY_ROLE_ARN --repo neon1llc/neon1-site \
   --body "$(terraform -chdir=github output -raw site_deploy_role_arn)"
-gh variable set AWS_TERRAFORM_ROLE_ARN --repo neon1llc/neon1-aws-infrastructure \
+gh variable set AWS_TERRAFORM_ROLE_ARN --repo neon1llc/neon1-aws-core \
   --body "$(terraform -chdir=github output -raw terraform_role_arn)"
 ```
 
