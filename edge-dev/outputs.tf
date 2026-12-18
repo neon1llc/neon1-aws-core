@@ -1,4 +1,4 @@
-# site-dev/outputs.tf - Names the dev deploy, the github stack, and 1NEON's dev stack need.
+# edge-dev/outputs.tf - Names the dev deploy, the github stack, and 1NEON's dev stack need.
 
 
 # The dev bucket and distribution

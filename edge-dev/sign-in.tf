@@ -1,4 +1,4 @@
-# site-dev/sign-in.tf - Who may sign in to dev.neon1.tech, and the edge function that checks it.
+# edge-dev/sign-in.tf - Who may sign in to dev.neon1.tech, and the edge function that checks it.
 # /__signin?k=<link key> asks for an email, then a passkey or the emailed code, all on that page and
 # checked by the 1NEON dev pool. Only members of its dev-access group get the cookie. Both keys are
 # SSM SecureStrings set by hand (neon1-site make dev-relink / dev-signout), never here.

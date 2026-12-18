@@ -1,4 +1,4 @@
-# site-dev/not-found.tf - The edge function that turns S3's errors into the not-found page on dev.neon1.tech.
+# edge-dev/not-found.tf - The edge function that turns S3's errors into the not-found page on dev.neon1.tech.
 # CloudFront Functions don't run on origin errors, and a distribution-wide error page would replace
 # the APIs' own errors, so an origin-response Lambda@Edge sits on the two S3 behaviors only.
 

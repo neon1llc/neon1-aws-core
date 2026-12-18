@@ -1,4 +1,4 @@
-# site-dev/versions.tf - Terraform and provider versions, remote state, and the AWS provider for
+# edge-dev/versions.tf - Terraform and provider versions, remote state, and the AWS provider for
 # dev.neon1.tech. Its own state, so nothing planned here can touch the live site's resources.
 
 
@@ -20,7 +20,7 @@ terraform {
 
   backend "s3" {
     bucket       = "neon1-tfstate"
-    key          = "site-dev/terraform.tfstate"
+    key          = "edge-dev/terraform.tfstate"
     region       = "us-east-1"
     encrypt      = true
     use_lockfile = true

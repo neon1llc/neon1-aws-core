@@ -1,4 +1,4 @@
-# site-dev/variables.tf - The dev host, its zone, and whether the 1NEON dev backend is wired in.
+# edge-dev/variables.tf - The dev host, its zone, and whether the 1NEON dev backend is wired in.
 
 
 # The apex domain; dev lives at dev.<domain>

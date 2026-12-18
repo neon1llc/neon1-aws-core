@@ -389,7 +389,7 @@ data "aws_iam_policy_document" "terraform" {
     resources = ["arn:aws:lambda:us-east-1:${local.account}:function:neon1-site-not-found", "arn:aws:lambda:us-east-1:${local.account}:function:neon1-site-not-found:*"]
   }
 
-  # What site-dev publishes for this stack's dev roles (dev.tf), read so CI can plan them
+  # What edge-dev publishes for this stack's dev roles (dev.tf), read so CI can plan them
   statement {
     sid       = "DevParamsRead"
     actions   = ["ssm:GetParameter", "ssm:GetParameters"]
@@ -507,7 +507,7 @@ data "aws_iam_policy_document" "plan" {
 
 
 locals {
-  plan_stacks = ["account", "catchall", "dns", "github", "site", "site-dev"]
+  plan_stacks = ["account", "catchall", "dns", "github", "site", "edge-dev"]
   plan_parameters = concat(
     [for name in ["bucket", "store_arn", "distribution_id", "distribution_arn", "gate_client_id"] : "/neon1-site/dev/${name}"],
     [for name in ["api_domain", "origin_secret"] : "/neon1-chat/prod/${name}"],

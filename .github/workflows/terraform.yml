@@ -59,7 +59,7 @@ jobs:
             apply: false
           - stack: catchall
             apply: false
-          - stack: site-dev
+          - stack: edge-dev
             apply: false
           - stack: site
             apply: true

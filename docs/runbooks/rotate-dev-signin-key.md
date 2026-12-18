@@ -2,7 +2,7 @@
 
 This runbook is intentionally gated. The current `neon1-site` `make dev-gate` command generates a new key, overwrites the active SSM parameter, and prints a private sign-in URL. Do not run it in a terminal, CI log, or shared session. The current stack contract has one active parameter (`/neon1-site/dev/signin_key`) and no supported staged-key consumer, so a no-overwrite rotation is not yet available.
 
-1. Confirm the active key is suspected exposed and identify the owner of the `neon1-site` and `site-dev` changes. **Check:** Incident record contains exposure scope and authorized responders. **Undo:** No change.
+1. Confirm the active key is suspected exposed and identify the owner of the `neon1-site` and `edge-dev` changes. **Check:** Incident record contains exposure scope and authorized responders. **Undo:** No change.
 2. Check whether the approved site release includes a staged-key reader and clipboard-only link command:
    ```sh
    rg -n 'dev-relink|dev-link|signin_key|next_signin_key' Makefile scripts

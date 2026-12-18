@@ -4,7 +4,7 @@
 # under 1neon-dev. Nothing here can touch neon1.tech or 1NEON production.
 
 
-# What site-dev publishes about itself; apply site-dev before this stack
+# What edge-dev publishes about itself; apply edge-dev before this stack
 data "aws_ssm_parameter" "site_dev" {
   for_each = toset(["bucket", "store_arn", "distribution_id"])
   name     = "/neon1-site/dev/${each.key}"
@@ -135,7 +135,7 @@ data "aws_iam_policy_document" "portal_dev_deploy" {
     resources = [local.dev_dist_arn]
   }
 
-  # The workflow finds the dev distribution by what site-dev publishes
+  # The workflow finds the dev distribution by what edge-dev publishes
   statement {
     sid       = "FindDev"
     actions   = ["ssm:GetParameter"]

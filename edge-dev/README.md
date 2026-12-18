@@ -1,4 +1,4 @@
-# site-dev: dev.neon1.tech
+# edge-dev: dev.neon1.tech
 
 A private copy of neon1.tech for checking changes before they ship. It has its own bucket (`neon1-site-dev`), CloudFront distribution, and release store (`neon1-site-dev`). It shares only the live site's certificate and hosted zone, and, read-only, the assistant's API.
 
@@ -32,10 +32,10 @@ Access is the `dev-access` group. `make dev-allow EMAIL=...` in neon1-site adds 
 
 ## First-time apply (by hand, `AWS_PROFILE=neon1`)
 
-1. `make apply STACK=site-dev` with `-var portal=false`, or `terraform -chdir=site-dev apply -var portal=false -var expected_account_id=<id>`.
+1. `make apply STACK=edge-dev` with `-var portal=false`, or `terraform -chdir=edge-dev apply -var portal=false -var expected_account_id=<id>`.
 2. `make apply STACK=github`, which creates the dev deploy roles and `neon1-boundary-1neon-dev`. Set the role ARNs as the repository variable `AWS_DEV_DEPLOY_ROLE_ARN` in neon1-site and neon1-1NEON.
 3. Apply neon1-1NEON `infra/envs/dev`.
-4. `make apply STACK=site-dev` (portal on), which wires `/1NEON` to the dev backend.
+4. `make apply STACK=edge-dev` (portal on), which wires `/1NEON` to the dev backend.
 5. In neon1-site, run `make dev-signout` and `make dev-allow EMAIL=<you>`, then `make dev-push` on the `dev` branch.
 6. To make the $5 dev budget count, activate `Environment` as a cost allocation tag (Billing, then Cost allocation tags).
 
