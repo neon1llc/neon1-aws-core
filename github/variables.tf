@@ -19,6 +19,13 @@ variable "site_repo" {
 variable "infra_repo" {
   description = "Repository whose main branch runs Terraform."
   type        = string
+  default     = "neon1-aws-core"
+}
+
+
+variable "infra_repo_previous" {
+  description = "Former name of the infra repository, trusted alongside the current one while a rename settles. Empty for none."
+  type        = string
   default     = "neon1-aws-infrastructure"
 }
 

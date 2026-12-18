@@ -18,6 +18,9 @@ locals {
     chat_terraform   = var.chat_subject
   }
 
+  # The infra repo's previous name, trusted until the rename settles
+  renamed_infra = var.infra_repo_previous == "" ? [] : ["${var.github_org}/${var.infra_repo_previous}"]
+
   site_bucket_arn = "arn:aws:s3:::${var.site_bucket}"
   state_arn       = "arn:aws:s3:::${var.state_bucket}"
 }
@@ -53,6 +56,32 @@ data "aws_iam_policy_document" "trust" {
       test     = "StringEquals"
       variable = "${local.oidc_host}:sub"
       values   = ["repo:${each.value}:ref:refs/heads/main"]
+    }
+  }
+
+  # The infra repo's previous name, until the rename settles
+  dynamic "statement" {
+    for_each = each.key == "terraform" ? local.renamed_infra : []
+
+    content {
+      actions = ["sts:AssumeRoleWithWebIdentity"]
+
+      principals {
+        type        = "Federated"
+        identifiers = [aws_iam_openid_connect_provider.github.arn]
+      }
+
+      condition {
+        test     = "StringEquals"
+        variable = "${local.oidc_host}:aud"
+        values   = ["sts.amazonaws.com"]
+      }
+
+      condition {
+        test     = "StringEquals"
+        variable = "${local.oidc_host}:sub"
+        values   = ["repo:${statement.value}:ref:refs/heads/main"]
+      }
     }
   }
 }
@@ -409,10 +438,12 @@ data "aws_iam_policy_document" "plan_trust" {
     condition {
       test     = "StringEquals"
       variable = "${local.oidc_host}:sub"
-      values = [
-        "repo:${local.repos.terraform}:ref:refs/heads/main",
-        "repo:${local.repos.terraform}:pull_request",
-      ]
+      values = flatten([
+        for r in concat([local.repos.terraform], local.renamed_infra) : [
+          "repo:${r}:ref:refs/heads/main",
+          "repo:${r}:pull_request",
+        ]
+      ])
     }
   }
 }
