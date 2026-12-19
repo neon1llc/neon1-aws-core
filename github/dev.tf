@@ -11,7 +11,16 @@ data "aws_ssm_parameter" "site_dev" {
 }
 
 
+# 1NEON's dev stack publishes its dedicated SMS sender here (a phone number's ARN)
+data "aws_ssm_parameter" "portal_dev_sms_sender" {
+  name = "/1neon/dev/sms/sender_arn"
+}
+
+
 locals {
+  # The published sender, unless var.portal_dev_sms_sender_arn overrides it
+  portal_dev_sms_sender = var.portal_dev_sms_sender_arn != "" ? var.portal_dev_sms_sender_arn : data.aws_ssm_parameter.portal_dev_sms_sender.value
+
   dev_bucket_arn = "arn:aws:s3:::${data.aws_ssm_parameter.site_dev["bucket"].value}"
   dev_dist_arn   = "arn:aws:cloudfront::${local.account}:distribution/${data.aws_ssm_parameter.site_dev["distribution_id"].value}"
   portal_dev     = "1neon-dev"
@@ -153,8 +162,8 @@ resource "aws_iam_role_policy" "portal_dev_deploy" {
 
 # --- Ceiling for 1NEON's dev function roles (neon1-1NEON infra/envs/dev attaches it) ---
 # Like production's, but scoped to 1neon-dev names, its own parameters, and a user pool tagged
-# Environment=dev. Texts only through its dedicated sender, once var.portal_dev_sms_sender_arn is
-# set; mail stays on the dev configuration set
+# Environment=dev. Texts only through its dedicated sender (published by 1NEON dev, or var.portal_dev_sms_sender_arn);
+# mail stays on the dev configuration set
 
 
 data "aws_iam_policy_document" "boundary_portal_dev" {
@@ -213,7 +222,7 @@ data "aws_iam_policy_document" "boundary_portal_dev" {
   # Dev text sends can use only its separately provisioned sender identity. With no sender set,
   # the statement is left out and dev can send no texts
   dynamic "statement" {
-    for_each = var.portal_dev_sms_sender_arn == "" ? [] : [var.portal_dev_sms_sender_arn]
+    for_each = local.portal_dev_sms_sender == "" ? [] : [local.portal_dev_sms_sender]
 
     content {
       sid       = "Texts"

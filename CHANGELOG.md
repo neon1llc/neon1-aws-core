@@ -4,6 +4,7 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 ## Unreleased
 
+- `github/`: 1NEON dev's permission ceiling allows texts from its dedicated sender, read from `/1neon/dev/sms/sender_arn` (or `portal_dev_sms_sender_arn`). The plan role may read that one parameter. In-place update. Applied.
 - `site-dev/` is now `edge-dev/` (state key `edge-dev/terraform.tfstate`, copied from `site-dev/`; resource names unchanged). Its plan matches the old stack's, no new differences. The plan role's state list follows. The old state object stays for now. Applied `github`.
 - Repository renamed from `neon1-aws-infrastructure` to `neon1-aws-core`; the `github/` roles trust only the new name. README says what the repository holds and what moved to neon1-app-core. Applied.
 - `github/`: the infra and plan roles trust the repository under both names during its rename to `neon1-aws-core`; the old name is then dropped. In-place updates only. Applied.

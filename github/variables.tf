@@ -143,7 +143,7 @@ variable "chat_model_id" {
 # Dev texting stays off until the dev number is registered. Then set this to that sender's ARN
 # (an sms-voice phone number or pool ARN) and apply by hand
 variable "portal_dev_sms_sender_arn" {
-  description = "ARN of 1NEON dev's dedicated SMS sender; empty means dev can send no texts."
+  description = "ARN of 1NEON dev's dedicated SMS sender, overriding the one 1NEON dev publishes at /1neon/dev/sms/sender_arn. Empty uses the published one."
   type        = string
   default     = ""
 

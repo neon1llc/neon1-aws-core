@@ -511,6 +511,7 @@ locals {
   plan_parameters = concat(
     [for name in ["bucket", "store_arn", "distribution_id", "distribution_arn", "gate_client_id"] : "/neon1-site/dev/${name}"],
     [for name in ["api_domain", "origin_secret"] : "/neon1-chat/prod/${name}"],
+    ["/1neon/dev/sms/sender_arn"],
     flatten([for env in ["prod", "dev"] : [for name in ["app_bucket_domain", "api_domain", "origin_secret"] : "/1neon/${env}/${name}"]]),
   )
 }
