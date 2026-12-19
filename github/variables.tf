@@ -16,17 +16,12 @@ variable "site_repo" {
 }
 
 
-variable "infra_repo" {
-  description = "Repository whose main branch runs Terraform."
+# This repository, by GitHub's immutable subject: owner and repository ID as well as name, so a rename
+# can't break the trust
+variable "infra_subject" {
+  description = "OIDC subject prefix for the neon1-aws-core repository, without the repo: and :ref parts."
   type        = string
-  default     = "neon1-aws-core"
-}
-
-
-variable "infra_repo_previous" {
-  description = "Former name of the infra repository, trusted alongside the current one while a rename settles. Empty for none."
-  type        = string
-  default     = ""
+  default     = "neon1llc@226603321/neon1-aws-core@1085589741"
 }
 
 
