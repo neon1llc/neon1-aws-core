@@ -114,6 +114,14 @@ resource "aws_s3_bucket_policy" "dev" {
         Resource  = aws_s3_bucket.dev.arn
         Condition = { StringEquals = { "AWS:SourceArn" = aws_cloudfront_distribution.dev.arn } }
       },
+      {
+        Sid       = "DenyInsecureTransport"
+        Effect    = "Deny"
+        Principal = "*"
+        Action    = "s3:*"
+        Resource  = [aws_s3_bucket.dev.arn, "${aws_s3_bucket.dev.arn}/*"]
+        Condition = { Bool = { "aws:SecureTransport" = "false" } }
+      },
     ]
   })
 }
@@ -512,6 +520,11 @@ resource "aws_ssm_parameter" "dev" {
 # Counts only once "Environment" is an active cost allocation tag (Billing > Cost allocation tags)
 
 
+# The account's cost-alert topic, which also receives this budget's alerts
+locals {
+  cost_alert_topic = "arn:aws:sns:us-east-1:${data.aws_caller_identity.current.account_id}:neon1-cost-alerts"
+}
+
 resource "aws_budgets_budget" "dev" {
   name         = "neon1-dev"
   budget_type  = "COST"
@@ -530,6 +543,7 @@ resource "aws_budgets_budget" "dev" {
     threshold_type             = "PERCENTAGE"
     notification_type          = "ACTUAL"
     subscriber_email_addresses = [var.alert_email]
+    subscriber_sns_topic_arns  = [local.cost_alert_topic]
   }
 
   notification {
@@ -538,5 +552,6 @@ resource "aws_budgets_budget" "dev" {
     threshold_type             = "PERCENTAGE"
     notification_type          = "FORECASTED"
     subscriber_email_addresses = [var.alert_email]
+    subscriber_sns_topic_arns  = [local.cost_alert_topic]
   }
 }

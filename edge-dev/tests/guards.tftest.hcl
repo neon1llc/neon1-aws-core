@@ -5,6 +5,12 @@ mock_provider "aws" {
     }
   }
 
+  mock_data "aws_caller_identity" {
+    defaults = {
+      account_id = "000000000000"
+    }
+  }
+
   mock_data "aws_cognito_user_pools" {
     defaults = {
       ids = ["us-east-1_MockPool"]
