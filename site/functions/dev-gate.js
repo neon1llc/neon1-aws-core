@@ -128,6 +128,16 @@ async function handler(event) {
     return home(PREVIEW, BRANCH.test(b) ? b : "", "");
   }
 
+  // Bright preview objects live in a dedicated dev bucket prefix, outside site releases.
+  if (host === "dev.neon1.tech" && (uri === "/bright" || uri.indexOf("/bright/") === 0)) {
+    if (uri === "/bright") return go("/bright/");
+    if (/^\/bright\/(assets|fonts)\/[a-zA-Z0-9._-]+$/.test(uri)) return request;
+    if (/^\/bright\/(courses\/(chalk-and-code\/(lessons\/logic-and-circuits\.true-or-false\.statements\/(learn|try|overview)\/)?)?)?$/.test(uri)) {
+      request.uri = "/bright/index.html";
+      return request;
+    }
+    return closed();
+  }
   if (uri.indexOf("/1NEON/api/") === 0 || uri.indexOf("/chat/api/") === 0) return request;
   if (uri.indexOf("/1NEON") === 0) return portalHandler(event);
   RELEASE_KEY = await releaseKey(request);

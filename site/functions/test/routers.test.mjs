@@ -386,3 +386,22 @@ test("every function that reads the store imports cloudfront", () => {
     if (/\bcf\.kvs\(/.test(code)) assert.match(code, /^import cf from 'cloudfront';$/m, `${name}.js uses cf without importing it`);
   }
 });
+
+test("dev: Bright preview routes stay behind the gate and preserve other paths", async () => {
+  const cookies = { n1dev: await signIn() };
+  const course = "/bright/courses/chalk-and-code/";
+  const lesson = course + "lessons/logic-and-circuits.true-or-false.statements/";
+  for (const uri of ["/bright/", "/bright/courses/", course, ...["learn", "try", "overview"].map(view => lesson + view + "/")]) {
+    assert.equal((await dev(devEvent(uri))).statusCode, 404);
+    assert.equal((await dev(devEvent(uri, { cookies }))).uri, "/bright/index.html");
+  }
+  assert.equal((await dev(devEvent("/bright", { cookies }))).headers.location.value, "/bright/");
+  for (const uri of ["/bright/assets/index-abcd.js", "/bright/fonts/figtree-latin-wght-normal.woff2"]) {
+    assert.equal((await dev(devEvent(uri))).statusCode, 404);
+    assert.equal((await dev(devEvent(uri, { cookies }))).uri, uri);
+  }
+  for (const uri of ["/bright/workspace/", "/bright/api/me", "/bright/courses/missing/", "/bright/assets/../secret"]) {
+    assert.equal((await dev(devEvent(uri, { cookies }))).statusCode, 404);
+  }
+  assert.equal((await dev(devEvent("/1NEON/", { cookies }))).uri, "/1NEON/index.html");
+});

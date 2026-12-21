@@ -43,7 +43,8 @@ const out = [
   "import crypto from 'crypto';",
   dedupe(part("site-router.js", "siteHandler"), seen),
   dedupe(part("portal-router.js", "portalHandler"), seen),
-  dedupe(part("dev-gate.js"), seen),
+  // Strip indentation from the gate to keep the combined function within the edge size limit
+  dedupe(part("dev-gate.js"), seen).split("\n").map(line => line.trimStart()).join("\n"),
   "",
 ].join("\n");
 

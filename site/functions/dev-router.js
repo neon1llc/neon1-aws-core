@@ -129,83 +129,92 @@ var PREVIEW = "n1preview";
 var PAGE_FILES = /^\/(shared\/(neon1\.css|not-found\.css|not-found\.js|rain\.js)|fonts\/[a-z0-9-]+\.woff2|favicon[a-z0-9.-]*)$/;
 var BRANCH = /^[a-z0-9][a-z0-9-]{0,39}$/;
 async function sessionKey() {
-  try { return await kvs.get("session"); } catch (e) { return ""; }
+try { return await kvs.get("session"); } catch (e) { return ""; }
 }
 function sign(key, exp) {
-  return exp + "." + crypto.createHmac("sha256", key).update("n1dev|" + exp).digest("hex");
+return exp + "." + crypto.createHmac("sha256", key).update("n1dev|" + exp).digest("hex");
 }
 function signedIn(request, key, now) {
-  var c = request.cookies && request.cookies[GATE] ? request.cookies[GATE].value : "";
-  var exp = parseInt(c.split(".")[0], 10);
-  return exp > now && c === sign(key, exp);
+var c = request.cookies && request.cookies[GATE] ? request.cookies[GATE].value : "";
+var exp = parseInt(c.split(".")[0], 10);
+return exp > now && c === sign(key, exp);
 }
 function param(request, name) {
-  return request.querystring[name] ? request.querystring[name].value : "";
+return request.querystring[name] ? request.querystring[name].value : "";
 }
 function closed() {
-  return {
-    statusCode: 404,
-    statusDescription: "Not Found",
-    headers: {
-      "content-type": { value: "text/html; charset=utf-8" },
-      "cache-control": { value: "no-store" },
-      "x-robots-tag": { value: "noindex, nofollow" },
-    },
-    body: { encoding: "text", data: NOT_FOUND },
-  };
+return {
+statusCode: 404,
+statusDescription: "Not Found",
+headers: {
+"content-type": { value: "text/html; charset=utf-8" },
+"cache-control": { value: "no-store" },
+"x-robots-tag": { value: "noindex, nofollow" },
+},
+body: { encoding: "text", data: NOT_FOUND },
+};
 }
 function home(name, value, attributes) {
-  var cookies = {};
-  cookies[name] = { value: value, attributes: (value ? attributes : "Max-Age=0; ") + "Path=/; Secure; SameSite=Lax" };
-  return {
-    statusCode: 302,
-    statusDescription: "Found",
-    headers: { location: { value: "/" }, "cache-control": { value: "no-store" } },
-    cookies: cookies,
-  };
+var cookies = {};
+cookies[name] = { value: value, attributes: (value ? attributes : "Max-Age=0; ") + "Path=/; Secure; SameSite=Lax" };
+return {
+statusCode: 302,
+statusDescription: "Found",
+headers: { location: { value: "/" }, "cache-control": { value: "no-store" } },
+cookies: cookies,
+};
 }
 async function releaseKey(request) {
-  var b = request.cookies && request.cookies[PREVIEW] ? request.cookies[PREVIEW].value : "";
-  if (!BRANCH.test(b)) return "release";
-  try { await kvs.get("branch:" + b); return "branch:" + b; } catch (e) { return "release"; }
+var b = request.cookies && request.cookies[PREVIEW] ? request.cookies[PREVIEW].value : "";
+if (!BRANCH.test(b)) return "release";
+try { await kvs.get("branch:" + b); return "branch:" + b; } catch (e) { return "release"; }
 }
 var STANDBY_DEV = "standby-dev.neon1.tech";
 function pass(key, until, exp) {
-  return until + "." + exp + "." + crypto.createHmac("sha256", key).update("n1pass|" + until + "|" + exp).digest("hex");
+return until + "." + exp + "." + crypto.createHmac("sha256", key).update("n1pass|" + until + "|" + exp).digest("hex");
 }
 function go(location, cookies) {
-  var r = { statusCode: 302, statusDescription: "Found", headers: { location: { value: location }, "cache-control": { value: "no-store" }, "x-robots-tag": { value: "noindex, nofollow" } } };
-  if (cookies) r.cookies = cookies;
-  return r;
+var r = { statusCode: 302, statusDescription: "Found", headers: { location: { value: location }, "cache-control": { value: "no-store" }, "x-robots-tag": { value: "noindex, nofollow" } } };
+if (cookies) r.cookies = cookies;
+return r;
 }
 async function handler(event) {
-  var request = event.request;
-  var uri = request.uri;
-  var key = await sessionKey();
-  var now = Math.floor(Date.now() / 1000);
-  var host = request.headers.host ? request.headers.host.value : "";
-  if (key.length < 32 || !signedIn(request, key, now)) {
-    if (PAGE_FILES.test(uri)) return siteHandler(event);
-    if (host !== STANDBY_DEV || key.length < 32) return closed();
-    if (uri !== "/__in") return go("https://dev.neon1.tech/__standby");
-    var t = param(request, "t").split(".");
-    var until = parseInt(t[0], 10), exp = parseInt(t[1], 10);
-    if (!(until > now && exp > now) || t.join(".") !== pass(key, until, exp)) return closed();
-    var c = {};
-    c[GATE] = { value: sign(key, exp), attributes: "Max-Age=" + (exp - now) + "; Path=/; HttpOnly; Secure; SameSite=Lax" };
-    return go("/", c);
-  }
-  if (uri === "/__standby" && host !== STANDBY_DEV) {
-    var mine = parseInt(request.cookies[GATE].value.split(".")[0], 10);
-    return go("https://" + STANDBY_DEV + "/__in?t=" + pass(key, now + 60, mine));
-  }
-  if (uri === "/__signout") return home(GATE, "", "");
-  if (uri === "/__preview") {
-    var b = param(request, "b");
-    return home(PREVIEW, BRANCH.test(b) ? b : "", "");
-  }
-  if (uri.indexOf("/1NEON/api/") === 0 || uri.indexOf("/chat/api/") === 0) return request;
-  if (uri.indexOf("/1NEON") === 0) return portalHandler(event);
-  RELEASE_KEY = await releaseKey(request);
-  return siteHandler(event);
+var request = event.request;
+var uri = request.uri;
+var key = await sessionKey();
+var now = Math.floor(Date.now() / 1000);
+var host = request.headers.host ? request.headers.host.value : "";
+if (key.length < 32 || !signedIn(request, key, now)) {
+if (PAGE_FILES.test(uri)) return siteHandler(event);
+if (host !== STANDBY_DEV || key.length < 32) return closed();
+if (uri !== "/__in") return go("https://dev.neon1.tech/__standby");
+var t = param(request, "t").split(".");
+var until = parseInt(t[0], 10), exp = parseInt(t[1], 10);
+if (!(until > now && exp > now) || t.join(".") !== pass(key, until, exp)) return closed();
+var c = {};
+c[GATE] = { value: sign(key, exp), attributes: "Max-Age=" + (exp - now) + "; Path=/; HttpOnly; Secure; SameSite=Lax" };
+return go("/", c);
+}
+if (uri === "/__standby" && host !== STANDBY_DEV) {
+var mine = parseInt(request.cookies[GATE].value.split(".")[0], 10);
+return go("https://" + STANDBY_DEV + "/__in?t=" + pass(key, now + 60, mine));
+}
+if (uri === "/__signout") return home(GATE, "", "");
+if (uri === "/__preview") {
+var b = param(request, "b");
+return home(PREVIEW, BRANCH.test(b) ? b : "", "");
+}
+if (host === "dev.neon1.tech" && (uri === "/bright" || uri.indexOf("/bright/") === 0)) {
+if (uri === "/bright") return go("/bright/");
+if (/^\/bright\/(assets|fonts)\/[a-zA-Z0-9._-]+$/.test(uri)) return request;
+if (/^\/bright\/(courses\/(chalk-and-code\/(lessons\/logic-and-circuits\.true-or-false\.statements\/(learn|try|overview)\/)?)?)?$/.test(uri)) {
+request.uri = "/bright/index.html";
+return request;
+}
+return closed();
+}
+if (uri.indexOf("/1NEON/api/") === 0 || uri.indexOf("/chat/api/") === 0) return request;
+if (uri.indexOf("/1NEON") === 0) return portalHandler(event);
+RELEASE_KEY = await releaseKey(request);
+return siteHandler(event);
 }
