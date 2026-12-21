@@ -214,6 +214,10 @@ return request;
 }
 return closed();
 }
+if (uri === "/amplify/v1/consent" || uri === "/amplify/v1/events") {
+request.uri = uri.slice(8);
+return request;
+}
 if (uri.indexOf("/1NEON/api/") === 0 || uri.indexOf("/chat/api/") === 0) return request;
 if (uri.indexOf("/1NEON") === 0) return portalHandler(event);
 RELEASE_KEY = await releaseKey(request);

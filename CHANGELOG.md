@@ -4,6 +4,7 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 ## Unreleased
 
+- `edge-dev/`: dev.neon1.tech serves visit counting at `/amplify/v1/consent` and `/amplify/v1/events`, behind the dev sign-in, from Amplify's dev collector. Applied to dev.
 - `edge-dev/`: the config matches the live dev stack again: the two Lambdas run `nodejs24.x`, the bucket policy carries `DenyInsecureTransport`, the budget notifies the account cost-alert topic, and the existing `standby-dev` records are in state. `make plan STACK=edge-dev` shows no changes.
 - `github/`: the infra and plan roles trust this repository by GitHub's immutable subject (owner and repository ID), like 1NEON and chat. GitHub switched `neon1-aws-core` to it at the rename, which the name-based trust did not match, so every CI role assumption failed until now. `infra_repo` and `infra_repo_previous` are gone. In-place update. Applied.
 - `github/`: 1NEON dev's permission ceiling allows texts from its dedicated sender, read from `/1neon/dev/sms/sender_arn` (or `portal_dev_sms_sender_arn`). The plan role may read that one parameter. In-place update. Applied.
