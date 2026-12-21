@@ -29,11 +29,17 @@ locals {
     "form-action 'self'",
     "frame-ancestors 'none'",
   ]
+  bright_files = "https://bright-dev-materials-${data.aws_caller_identity.current.account_id}.s3.us-east-1.amazonaws.com https://bright-dev-materials-${data.aws_caller_identity.current.account_id}.s3.amazonaws.com"
   csp = {
     # The sign-in screen: its own styles and script, by hash, with the shared stylesheet, rain, and fonts. Without a key the same address
     # answers with the site's not-found page, which loads its own styles and script from /shared
     signin = "default-src 'none'; style-src 'self' 'sha256-${base64sha256(file("${path.module}/../site/functions/signin.css"))}'; script-src 'self' 'sha256-${base64sha256(file("${path.module}/../site/functions/signin.js"))}'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
     site   = join("; ", concat(local.csp_common, ["connect-src 'self'", "upgrade-insecure-requests"]))
+    # Bright uploads and shows a learner's materials straight from its private bucket, by short-lived signed links
+    bright = join("; ", concat(
+      [for d in local.csp_common : d == "img-src 'self' data:" ? "img-src 'self' data: blob: ${local.bright_files}" : d],
+      ["media-src 'self' blob: ${local.bright_files}", "connect-src 'self' ${local.bright_files}", "upgrade-insecure-requests"],
+    ))
     # The portal also loads Cloudflare Turnstile, the bot check on its sign-up form (script and its frame)
     portal = join("; ", concat(
       [for d in local.csp_common : d == "script-src 'self'" ? "script-src 'self' https://challenges.cloudflare.com" : d],
@@ -486,6 +492,32 @@ resource "aws_cloudfront_distribution" "dev" {
       function_association {
         event_type   = "viewer-request"
         function_arn = aws_cloudfront_function.dev_router.arn
+      }
+    }
+  }
+
+  # Bright's app: the site's behavior with Bright's policy, after its API so /bright/api/* keeps its own
+  dynamic "ordered_cache_behavior" {
+    for_each = var.bright ? [1] : []
+    content {
+      path_pattern               = "/bright*"
+      target_origin_id           = "s3-dev"
+      viewer_protocol_policy     = "redirect-to-https"
+      allowed_methods            = ["GET", "HEAD"]
+      cached_methods             = ["GET", "HEAD"]
+      compress                   = true
+      cache_policy_id            = local.caching_optimized_policy
+      response_headers_policy_id = aws_cloudfront_response_headers_policy.dev["bright"].id
+
+      function_association {
+        event_type   = "viewer-request"
+        function_arn = aws_cloudfront_function.dev_router.arn
+      }
+
+      lambda_function_association {
+        event_type   = "origin-response"
+        lambda_arn   = aws_lambda_function.dev_not_found.qualified_arn
+        include_body = false
       }
     }
   }
