@@ -42,9 +42,13 @@ data "aws_iam_policy_document" "boundary_portal" {
 
   # Stripe's keys, read once per cold start from SecureString parameters under /1neon/
   statement {
-    sid       = "Secrets"
-    actions   = ["ssm:GetParameters"]
-    resources = ["arn:aws:ssm:us-east-1:${local.account}:parameter/1neon/*"]
+    sid     = "Secrets"
+    actions = ["ssm:GetParameters"]
+    resources = [
+      "arn:aws:ssm:us-east-1:${local.account}:parameter/1neon/*",
+      # neon1-notify's reply secret, which signs the Reply-To on project messages
+      "arn:aws:ssm:us-east-1:${local.account}:parameter/neon1-notify/prod/reply_secret",
+    ]
   }
 
   # Decrypting those parameters, only as SSM does on the function's behalf
@@ -104,7 +108,7 @@ data "aws_iam_policy_document" "boundary_portal" {
   }
 
   # Trin, the project assistant: its answering model (through its US profile) and the embedding model it
-  # searches an organization's own work with. Both are low-cost Amazon models; switching is a change here
+  # searches an organization's own work with (Qwen3 Next 80B and Titan Text Embeddings V2 by default); switching is a change here
   statement {
     sid       = "Trin"
     actions   = ["bedrock:InvokeModel"]
