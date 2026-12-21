@@ -2,127 +2,127 @@
 import cf from 'cloudfront';
 import crypto from 'crypto';
 var NOT_FOUND = '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
-  '<meta name="viewport" content="width=device-width, initial-scale=1">' +
-  '<title>neon1 · not found</title><meta name="robots" content="noindex">' +
-  '<link rel="stylesheet" href="/shared/neon1.css"><link rel="stylesheet" href="/shared/not-found.css">' +
-  '</head><body><canvas id="rain" aria-hidden="true"></canvas><canvas id="lens" aria-hidden="true"></canvas>' +
-  '<main class="nf glass glass-pane"><h1 class="glitch" data-text="404">404</h1>' +
-  '<p>There\'s nothing at this address.</p><a href="https://neon1.tech/">Back to neon1.tech</a></main>' +
-  '<script type="module" src="/shared/not-found.js"></script></body></html>';
+'<meta name="viewport" content="width=device-width, initial-scale=1">' +
+'<title>neon1 · not found</title><meta name="robots" content="noindex">' +
+'<link rel="stylesheet" href="/shared/neon1.css"><link rel="stylesheet" href="/shared/not-found.css">' +
+'</head><body><canvas id="rain" aria-hidden="true"></canvas><canvas id="lens" aria-hidden="true"></canvas>' +
+'<main class="nf glass glass-pane"><h1 class="glitch" data-text="404">404</h1>' +
+'<p>There\'s nothing at this address.</p><a href="https://neon1.tech/">Back to neon1.tech</a></main>' +
+'<script type="module" src="/shared/not-found.js"></script></body></html>';
 function query(request) {
-  var qs = request.querystring, parts = [];
-  for (var k in qs) {
-    var vals = qs[k].multiValue ? qs[k].multiValue : [qs[k]];
-    for (var i = 0; i < vals.length; i++) parts.push(vals[i].value === "" ? k : k + "=" + vals[i].value);
-  }
-  return parts.length ? "?" + parts.join("&") : "";
+var qs = request.querystring, parts = [];
+for (var k in qs) {
+var vals = qs[k].multiValue ? qs[k].multiValue : [qs[k]];
+for (var i = 0; i < vals.length; i++) parts.push(vals[i].value === "" ? k : k + "=" + vals[i].value);
+}
+return parts.length ? "?" + parts.join("&") : "";
 }
 var kvs = cf.kvs();
 var RELEASE = /^[0-9a-f]{12}$/;
 var RELEASE_KEY = "release";
 function shared(uri) {
-  return uri.indexOf("/fonts/") === 0 || uri.indexOf("/media/") === 0 || uri.indexOf("/.well-known/") === 0;
+return uri.indexOf("/fonts/") === 0 || uri.indexOf("/media/") === 0 || uri.indexOf("/.well-known/") === 0;
 }
 async function inRelease(request) {
-  if (shared(request.uri)) return request;
-  var id = "";
-  try { id = await kvs.get(RELEASE_KEY); } catch (e) { id = ""; }
-  if (!RELEASE.test(id)) return request;
-  request.uri = "/releases/" + id + (request.uri === "/" ? "/index.html" : request.uri);
-  return request;
+if (shared(request.uri)) return request;
+var id = "";
+try { id = await kvs.get(RELEASE_KEY); } catch (e) { id = ""; }
+if (!RELEASE.test(id)) return request;
+request.uri = "/releases/" + id + (request.uri === "/" ? "/index.html" : request.uri);
+return request;
 }
 function redirect(location) {
-  return { statusCode: 301, statusDescription: "Moved Permanently", headers: { location: { value: location } } };
+return { statusCode: 301, statusDescription: "Moved Permanently", headers: { location: { value: location } } };
 }
 function toApex(request) {
-  return redirect("https://neon1.tech" + request.uri + query(request));
+return redirect("https://neon1.tech" + request.uri + query(request));
 }
 function standbyPage(v) {
-  if (v === "on") return "/0.02114327026183836867574769946219965694743118463914";
-  return "";
+if (v === "on") return "/0.02114327026183836867574769946219965694743118463914";
+return "";
 }
 async function standbyNow() {
-  try { var v = await kvs.get("standby"); return standbyPage(v); } catch (e) { return ""; }
+try { var v = await kvs.get("standby"); return standbyPage(v); } catch (e) { return ""; }
 }
 function standbyHost(host) {
-  return host === "standby-dev.neon1.tech" ? host : "standby.neon1.tech";
+return host === "standby-dev.neon1.tech" ? host : "standby.neon1.tech";
 }
 function toStandby(host, page) {
-  return { statusCode: 302, statusDescription: "Found", headers: { location: { value: "https://" + standbyHost(host) + page }, "cache-control": { value: "no-store" } } };
+return { statusCode: 302, statusDescription: "Found", headers: { location: { value: "https://" + standbyHost(host) + page }, "cache-control": { value: "no-store" } } };
 }
 var STANDBY_FILES = /^\/(standby\/[a-z0-9._-]+|favicon[a-z0-9.-]*)$/;
 function standbyFile(uri) {
-  var p = uri.length > 1 && uri.charAt(uri.length - 1) === "/" ? uri.slice(0, -1) : uri;
-  if (p === "/0.02114327026183836867574769946219965694743118463914") return "/standby/index.html";
-  return "";
+var p = uri.length > 1 && uri.charAt(uri.length - 1) === "/" ? uri.slice(0, -1) : uri;
+if (p === "/0.02114327026183836867574769946219965694743118463914") return "/standby/index.html";
+return "";
 }
 async function siteHandler(event) {
-  var request = event.request;
-  var uri = request.uri;
-  var host = request.headers.host ? request.headers.host.value : "";
-  if (host === standbyHost(host)) {
-    var now = "/0.02114327026183836867574769946219965694743118463914";
-    if (host === "standby.neon1.tech") now = await standbyNow();
-    if (!now) return notFound();
-    var screen = standbyFile(uri);
-    if (screen) { request.uri = screen; return inRelease(request); }
-    if (STANDBY_FILES.test(uri)) return inRelease(request);
-    return toStandby(host, now);
-  }
-  var page = host === "dev.neon1.tech" ? "" : await standbyNow();
-  if (page && !(uri.indexOf("/.well-known/") === 0 && host !== "www.neon1.tech")) return toStandby(host, page);
-  if (host === "www.neon1.tech") return toApex(request);
-  if (host === "mta-sts.neon1.tech") return uri === "/.well-known/mta-sts.txt" ? request : toApex(request);
-  var moved = /^\/knowledge\/(company\/(capabilities|contact|pricing|process|publishing-client-work)|services\/services|policies\/service-agreement)(\/.*)?$/.exec(uri);
-  if (moved) return redirect("/knowledge/engagement/" + moved[1].split("/").pop() + (moved[3] || "/") + query(request));
-  if (uri === "/" || (uri.lastIndexOf(".") > uri.lastIndexOf("/") && uri.indexOf("/standby/") !== 0)) return inRelease(request);
-  if (uri === "/faqs" || uri === "/faqs/") return redirect("/knowledge/faq/working-with-neon1/");
-  if (uri === "/report-bug" || uri === "/report-bug/" || uri === "/feedback" || uri === "/feedback/") {
-    if (uri.charAt(uri.length - 1) !== "/") return redirect(uri + "/" + query(request));
-    request.uri = uri + "index.html";
-    return inRelease(request);
-  }
-  if (uri === "/knowledge" || uri.indexOf("/knowledge/") === 0 || uri === "/blog" || uri.indexOf("/blog/") === 0) {
-    if (uri.charAt(uri.length - 1) !== "/") return redirect(uri + "/" + query(request));
-    if (uri === "/knowledge/releases/") return redirect("/knowledge/company/releases/");
-    var shelf = /^\/knowledge\/([a-z0-9-]+)\/$/.exec(uri);
-    if (shelf) return redirect("/knowledge/#" + (shelf[1] === "services" ? "engagement" : shelf[1]));
-    request.uri = uri + "index.html";
-    return inRelease(request);
-  }
-  return notFound();
+var request = event.request;
+var uri = request.uri;
+var host = request.headers.host ? request.headers.host.value : "";
+if (host === standbyHost(host)) {
+var now = "/0.02114327026183836867574769946219965694743118463914";
+if (host === "standby.neon1.tech") now = await standbyNow();
+if (!now) return notFound();
+var screen = standbyFile(uri);
+if (screen) { request.uri = screen; return inRelease(request); }
+if (STANDBY_FILES.test(uri)) return inRelease(request);
+return toStandby(host, now);
+}
+var page = host === "dev.neon1.tech" ? "" : await standbyNow();
+if (page && !(uri.indexOf("/.well-known/") === 0 && host !== "www.neon1.tech")) return toStandby(host, page);
+if (host === "www.neon1.tech") return toApex(request);
+if (host === "mta-sts.neon1.tech") return uri === "/.well-known/mta-sts.txt" ? request : toApex(request);
+var moved = /^\/knowledge\/(company\/(capabilities|contact|pricing|process|publishing-client-work)|services\/services|policies\/service-agreement)(\/.*)?$/.exec(uri);
+if (moved) return redirect("/knowledge/engagement/" + moved[1].split("/").pop() + (moved[3] || "/") + query(request));
+if (uri === "/" || (uri.lastIndexOf(".") > uri.lastIndexOf("/") && uri.indexOf("/standby/") !== 0)) return inRelease(request);
+if (uri === "/faqs" || uri === "/faqs/") return redirect("/knowledge/faq/working-with-neon1/");
+if (uri === "/report-bug" || uri === "/report-bug/" || uri === "/feedback" || uri === "/feedback/") {
+if (uri.charAt(uri.length - 1) !== "/") return redirect(uri + "/" + query(request));
+request.uri = uri + "index.html";
+return inRelease(request);
+}
+if (uri === "/knowledge" || uri.indexOf("/knowledge/") === 0 || uri === "/blog" || uri.indexOf("/blog/") === 0) {
+if (uri.charAt(uri.length - 1) !== "/") return redirect(uri + "/" + query(request));
+if (uri === "/knowledge/releases/") return redirect("/knowledge/company/releases/");
+var shelf = /^\/knowledge\/([a-z0-9-]+)\/$/.exec(uri);
+if (shelf) return redirect("/knowledge/#" + (shelf[1] === "services" ? "engagement" : shelf[1]));
+request.uri = uri + "index.html";
+return inRelease(request);
+}
+return notFound();
 }
 function notFound() {
-  return {
-    statusCode: 404,
-    statusDescription: "Not Found",
-    headers: {
-      "content-type": { value: "text/html; charset=utf-8" },
-      "cache-control": { value: "no-store" },
-    },
-    body: { encoding: "text", data: NOT_FOUND },
-  };
+return {
+statusCode: 404,
+statusDescription: "Not Found",
+headers: {
+"content-type": { value: "text/html; charset=utf-8" },
+"cache-control": { value: "no-store" },
+},
+body: { encoding: "text", data: NOT_FOUND },
+};
 }
 var kvs = cf.kvs();
 async function portalHandler(event) {
-  var request = event.request;
-  var uri = request.uri;
-  var host = request.headers.host ? request.headers.host.value : "";
-  var page = await standbyNow();
-  if (page) return toStandby(host, page);
-  if (host === "www.neon1.tech" || host === "mta-sts.neon1.tech") return redirect("https://neon1.tech" + uri + query(request));
-  if (uri === "/1NEON") return redirect("/1NEON/" + query(request));
-  if (uri.indexOf("/1NEON/") !== 0) {
-    return {
-      statusCode: 404,
-      statusDescription: "Not Found",
-      headers: { "content-type": { value: "text/html; charset=utf-8" }, "cache-control": { value: "no-store" } },
-      body: { encoding: "text", data: NOT_FOUND },
-    };
-  }
-  if (uri.lastIndexOf(".") > uri.lastIndexOf("/")) return request;
-  request.uri = "/1NEON/index.html";
-  return request;
+var request = event.request;
+var uri = request.uri;
+var host = request.headers.host ? request.headers.host.value : "";
+var page = await standbyNow();
+if (page) return toStandby(host, page);
+if (host === "www.neon1.tech" || host === "mta-sts.neon1.tech") return redirect("https://neon1.tech" + uri + query(request));
+if (uri === "/1NEON") return redirect("/1NEON/" + query(request));
+if (uri.indexOf("/1NEON/") !== 0) {
+return {
+statusCode: 404,
+statusDescription: "Not Found",
+headers: { "content-type": { value: "text/html; charset=utf-8" }, "cache-control": { value: "no-store" } },
+body: { encoding: "text", data: NOT_FOUND },
+};
+}
+if (uri.lastIndexOf(".") > uri.lastIndexOf("/")) return request;
+request.uri = "/1NEON/index.html";
+return request;
 }
 var GATE = "n1dev";
 var PREVIEW = "n1preview";
@@ -207,7 +207,7 @@ return home(PREVIEW, BRANCH.test(b) ? b : "", "");
 if (host === "dev.neon1.tech" && (uri === "/bright" || uri.indexOf("/bright/") === 0)) {
 if (uri === "/bright") return go("/bright/");
 if (/^\/bright\/(assets|fonts)\/[a-zA-Z0-9._-]+$/.test(uri)) return request;
-if (/^\/bright\/(courses\/(chalk-and-code\/(lessons\/logic-and-circuits\.true-or-false\.statements\/(learn|try|overview)\/)?)?)?$/.test(uri)) {
+if (/^\/bright\/(courses\/(chalk-and-code\/(lessons\/(?:logic-and-circuits\.true-or-false\.statements|coding\.telling-a-computer\.(?:instructions-in-order|acting-and-debugging|arrow-card-routes))\/(learn|try|overview)\/)?)?)?$/.test(uri)) {
 request.uri = "/bright/index.html";
 return request;
 }

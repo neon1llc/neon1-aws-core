@@ -390,8 +390,10 @@ test("every function that reads the store imports cloudfront", () => {
 test("dev: Bright preview routes stay behind the gate and preserve other paths", async () => {
   const cookies = { n1dev: await signIn() };
   const course = "/bright/courses/chalk-and-code/";
-  const lesson = course + "lessons/logic-and-circuits.true-or-false.statements/";
-  for (const uri of ["/bright/", "/bright/courses/", course, ...["learn", "try", "overview"].map(view => lesson + view + "/")]) {
+  const lessons = ["logic-and-circuits.true-or-false.statements", "coding.telling-a-computer.instructions-in-order",
+    "coding.telling-a-computer.acting-and-debugging", "coding.telling-a-computer.arrow-card-routes"];
+  const lessonPaths = lessons.flatMap(id => ["learn", "try", "overview"].map(view => course + "lessons/" + id + "/" + view + "/"));
+  for (const uri of ["/bright/", "/bright/courses/", course, ...lessonPaths]) {
     assert.equal((await dev(devEvent(uri))).statusCode, 404);
     assert.equal((await dev(devEvent(uri, { cookies }))).uri, "/bright/index.html");
   }
@@ -400,7 +402,7 @@ test("dev: Bright preview routes stay behind the gate and preserve other paths",
     assert.equal((await dev(devEvent(uri))).statusCode, 404);
     assert.equal((await dev(devEvent(uri, { cookies }))).uri, uri);
   }
-  for (const uri of ["/bright/workspace/", "/bright/api/me", "/bright/courses/missing/", "/bright/assets/../secret"]) {
+  for (const uri of ["/bright/workspace/", "/bright/api/me", "/bright/courses/missing/", course + "lessons/coding.telling-a-computer.missing/learn/", "/bright/assets/../secret"]) {
     assert.equal((await dev(devEvent(uri, { cookies }))).statusCode, 404);
   }
   assert.equal((await dev(devEvent("/1NEON/", { cookies }))).uri, "/1NEON/index.html");
