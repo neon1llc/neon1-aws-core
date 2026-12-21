@@ -152,6 +152,36 @@ data "aws_cloudfront_origin_request_policy" "chat" {
 }
 
 
+# Amplify's dev collector (neon1-amplify infra/environments/dev) and the secret header it requires
+data "aws_ssm_parameter" "amplify" {
+  for_each = toset(["api_domain", "origin-secret"])
+  name     = "/neon1-amplify/dev/${each.key}"
+}
+
+# Only the consent receipt and the two headers the collector checks or reads
+resource "aws_cloudfront_origin_request_policy" "amplify_dev" {
+  name    = "neon1-amplify-api-dev"
+  comment = "Visit counting on dev: the consent cookie, content type, and origin"
+
+  cookies_config {
+    cookie_behavior = "whitelist"
+    cookies {
+      items = ["amplify_consent"]
+    }
+  }
+
+  headers_config {
+    header_behavior = "whitelist"
+    headers {
+      items = ["content-type", "origin"]
+    }
+  }
+
+  query_strings_config {
+    query_string_behavior = "none"
+  }
+}
+
 # 1NEON's dev backend (neon1-1NEON infra/envs/dev), when portal is on
 data "aws_ssm_parameter" "portal" {
   for_each = var.portal ? toset(["app_bucket_domain", "api_domain", "origin_secret"]) : toset([])
@@ -366,6 +396,42 @@ resource "aws_cloudfront_distribution" "dev" {
     compress                   = true
     cache_policy_id            = local.caching_disabled_policy
     origin_request_policy_id   = data.aws_cloudfront_origin_request_policy.chat.id
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.dev["site"].id
+
+    function_association {
+      event_type   = "viewer-request"
+      function_arn = aws_cloudfront_function.dev_router.arn
+    }
+  }
+
+  # --- Visit counting: same origin, never cached ---
+
+  origin {
+    origin_id   = "neon1-amplify-api-dev"
+    domain_name = data.aws_ssm_parameter.amplify["api_domain"].value
+
+    custom_header {
+      name  = "x-neon1-origin"
+      value = data.aws_ssm_parameter.amplify["origin-secret"].value
+    }
+
+    custom_origin_config {
+      http_port              = 80
+      https_port             = 443
+      origin_protocol_policy = "https-only"
+      origin_ssl_protocols   = ["TLSv1.2"]
+    }
+  }
+
+  ordered_cache_behavior {
+    path_pattern               = "/amplify/v1/*"
+    target_origin_id           = "neon1-amplify-api-dev"
+    viewer_protocol_policy     = "https-only"
+    allowed_methods            = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
+    cached_methods             = ["GET", "HEAD"]
+    compress                   = true
+    cache_policy_id            = local.caching_disabled_policy
+    origin_request_policy_id   = aws_cloudfront_origin_request_policy.amplify_dev.id
     response_headers_policy_id = aws_cloudfront_response_headers_policy.dev["site"].id
 
     function_association {
