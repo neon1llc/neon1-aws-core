@@ -128,11 +128,13 @@ async function handler(event) {
     return home(PREVIEW, BRANCH.test(b) ? b : "", "");
   }
 
-  // Bright preview objects live in a dedicated dev bucket prefix, outside site releases.
+  // Bright: its API (edge-dev's /bright/api/* behavior) and its app under bright/ in the dev bucket.
+  // Any path of plain segments ending in a slash is an app route and gets the shell.
   if (host === "dev.neon1.tech" && (uri === "/bright" || uri.indexOf("/bright/") === 0)) {
     if (uri === "/bright") return go("/bright/");
+    if (uri.indexOf("/bright/api/") === 0) return request;
     if (/^\/bright\/(assets|fonts)\/[a-zA-Z0-9._-]+$/.test(uri)) return request;
-    if (/^\/bright\/(courses\/(chalk-and-code\/(lessons\/(?:logic-and-circuits\.true-or-false\.statements|coding\.(?:telling-a-computer\.(?:instructions-in-order|acting-and-debugging|arrow-card-routes)|loops-and-patterns\.(?:repeat-blocks|spotting-patterns|drawing-shapes)))\/(learn|try|overview)\/)?)?)?$/.test(uri)) {
+    if (/^\/bright\/([a-zA-Z0-9._-]+\/)*$/.test(uri)) {
       request.uri = "/bright/index.html";
       return request;
     }

@@ -158,6 +158,12 @@ data "aws_ssm_parameter" "portal" {
   name     = "/1neon/dev/${each.key}"
 }
 
+# Bright's dev backend (neon1-bright infra/envs/dev), when bright is on
+data "aws_ssm_parameter" "bright" {
+  for_each = var.bright ? toset(["api_domain", "origin_secret"]) : toset([])
+  name     = "/bright/dev/${each.key}"
+}
+
 # The portal API's request policy: every cookie and query string, the few headers the API reads, and
 # CloudFront's own viewer address, which CloudFront always sets itself, so a caller can't choose the
 # address the sign-up and contact limits and signature records see. The Host header stays out, since
@@ -371,6 +377,50 @@ resource "aws_cloudfront_distribution" "dev" {
     function_association {
       event_type   = "viewer-request"
       function_arn = aws_cloudfront_function.dev_router.arn
+    }
+  }
+
+  # --- Bright's dev API, when wired in; its app is under bright/ in the site bucket ---
+
+  dynamic "origin" {
+    for_each = var.bright ? [1] : []
+    content {
+      origin_id   = "bright-api-dev"
+      domain_name = data.aws_ssm_parameter.bright["api_domain"].value
+
+      # The API refuses anything without it
+      custom_header {
+        name  = "x-origin-verify"
+        value = data.aws_ssm_parameter.bright["origin_secret"].value
+      }
+
+      custom_origin_config {
+        http_port              = 80
+        https_port             = 443
+        origin_protocol_policy = "https-only"
+        origin_ssl_protocols   = ["TLSv1.2"]
+      }
+    }
+  }
+
+  # Never cached; cookies and the headers it reads forwarded with the portal API's policy
+  dynamic "ordered_cache_behavior" {
+    for_each = var.bright && var.portal ? [1] : []
+    content {
+      path_pattern               = "/bright/api/*"
+      target_origin_id           = "bright-api-dev"
+      viewer_protocol_policy     = "https-only"
+      allowed_methods            = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
+      cached_methods             = ["GET", "HEAD"]
+      compress                   = true
+      cache_policy_id            = local.caching_disabled_policy
+      origin_request_policy_id   = aws_cloudfront_origin_request_policy.portal_api_dev[0].id
+      response_headers_policy_id = aws_cloudfront_response_headers_policy.dev["site"].id
+
+      function_association {
+        event_type   = "viewer-request"
+        function_arn = aws_cloudfront_function.dev_router.arn
+      }
     }
   }
 

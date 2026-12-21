@@ -50,3 +50,9 @@ variable "alert_email" {
   type    = string
   default = "neon1llc@gmail.com"
 }
+
+# Route /bright/api/* to Bright's dev API (apply neon1-bright infra/envs/dev first)
+variable "bright" {
+  type    = bool
+  default = true
+}

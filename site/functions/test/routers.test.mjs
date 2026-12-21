@@ -387,14 +387,14 @@ test("every function that reads the store imports cloudfront", () => {
   }
 });
 
-test("dev: Bright preview routes stay behind the gate and preserve other paths", async () => {
+test("dev: Bright routes stay behind the gate and preserve other paths", async () => {
   const cookies = { n1dev: await signIn() };
   const course = "/bright/courses/chalk-and-code/";
   const lessons = ["logic-and-circuits.true-or-false.statements", "coding.telling-a-computer.instructions-in-order",
     "coding.telling-a-computer.acting-and-debugging", "coding.telling-a-computer.arrow-card-routes",
     "coding.loops-and-patterns.repeat-blocks", "coding.loops-and-patterns.spotting-patterns", "coding.loops-and-patterns.drawing-shapes"];
   const lessonPaths = lessons.flatMap(id => ["learn", "try", "overview"].map(view => course + "lessons/" + id + "/" + view + "/"));
-  for (const uri of ["/bright/", "/bright/courses/", course, ...lessonPaths]) {
+  for (const uri of ["/bright/", "/bright/courses/", course, ...lessonPaths, "/bright/family/", "/bright/join/invite/", "/bright/learners/"]) {
     assert.equal((await dev(devEvent(uri))).statusCode, 404);
     assert.equal((await dev(devEvent(uri, { cookies }))).uri, "/bright/index.html");
   }
@@ -403,7 +403,10 @@ test("dev: Bright preview routes stay behind the gate and preserve other paths",
     assert.equal((await dev(devEvent(uri))).statusCode, 404);
     assert.equal((await dev(devEvent(uri, { cookies }))).uri, uri);
   }
-  for (const uri of ["/bright/workspace/", "/bright/api/me", "/bright/courses/missing/", course + "lessons/coding.telling-a-computer.missing/learn/", course + "lessons/coding.loops-and-patterns.missing/learn/", "/bright/assets/../secret"]) {
+  // The API answers for itself behind its own behavior
+  assert.equal((await dev(devEvent("/bright/api/me"))).statusCode, 404);
+  assert.equal((await dev(devEvent("/bright/api/me", { cookies }))).uri, "/bright/api/me");
+  for (const uri of ["/bright/assets/../secret", "/bright/index.php", "/bright/a b/"]) {
     assert.equal((await dev(devEvent(uri, { cookies }))).statusCode, 404);
   }
   assert.equal((await dev(devEvent("/1NEON/", { cookies }))).uri, "/1NEON/index.html");
