@@ -29,11 +29,20 @@ locals {
     "form-action 'self'",
     "frame-ancestors 'none'",
   ]
+  bright_files = "https://bright-dev-materials-${data.aws_caller_identity.current.account_id}.s3.us-east-1.amazonaws.com https://bright-dev-materials-${data.aws_caller_identity.current.account_id}.s3.amazonaws.com"
   csp = {
     # The sign-in screen: its own styles and script, by hash, with the shared stylesheet, rain, and fonts. Without a key the same address
     # answers with the site's not-found page, which loads its own styles and script from /shared
     signin = "default-src 'none'; style-src 'self' 'sha256-${base64sha256(file("${path.module}/../site/functions/signin.css"))}'; script-src 'self' 'sha256-${base64sha256(file("${path.module}/../site/functions/signin.js"))}'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
     site   = join("; ", concat(local.csp_common, ["connect-src 'self'", "upgrade-insecure-requests"]))
+    # Bright uploads and shows a learner's materials straight from its private bucket, by short-lived signed links,
+    # and reaches LiveKit Cloud for the room's audio and video
+    bright = join("; ", concat(
+      [for d in local.csp_common : d == "img-src 'self' data:" ? "img-src 'self' data: blob: ${local.bright_files}" : d],
+      ["media-src 'self' blob: ${local.bright_files}", "connect-src 'self' ${local.bright_files} wss://*.livekit.cloud https://*.livekit.cloud", "upgrade-insecure-requests"],
+    ))
+    # Bright's simulations (pinned Chalk & Code sims): embedded by Bright's own pages only. A few sims carry inline styles
+    bright_sims = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'; upgrade-insecure-requests"
     # The portal also loads Cloudflare Turnstile, the bot check on its sign-up form (script and its frame)
     portal = join("; ", concat(
       [for d in local.csp_common : d == "script-src 'self'" ? "script-src 'self' https://challenges.cloudflare.com" : d],
@@ -152,10 +161,46 @@ data "aws_cloudfront_origin_request_policy" "chat" {
 }
 
 
+# Amplify's dev collector (neon1-amplify infra/environments/dev) and the secret header it requires
+data "aws_ssm_parameter" "amplify" {
+  for_each = toset(["api_domain", "origin-secret"])
+  name     = "/neon1-amplify/dev/${each.key}"
+}
+
+# Only the consent receipt and the two headers the collector checks or reads
+resource "aws_cloudfront_origin_request_policy" "amplify_dev" {
+  name    = "neon1-amplify-api-dev"
+  comment = "Visit counting on dev: the consent cookie, content type, and origin"
+
+  cookies_config {
+    cookie_behavior = "whitelist"
+    cookies {
+      items = ["amplify_consent"]
+    }
+  }
+
+  headers_config {
+    header_behavior = "whitelist"
+    headers {
+      items = ["content-type", "origin"]
+    }
+  }
+
+  query_strings_config {
+    query_string_behavior = "none"
+  }
+}
+
 # 1NEON's dev backend (neon1-1NEON infra/envs/dev), when portal is on
 data "aws_ssm_parameter" "portal" {
   for_each = var.portal ? toset(["app_bucket_domain", "api_domain", "origin_secret"]) : toset([])
   name     = "/1neon/dev/${each.key}"
+}
+
+# Bright's dev backend (neon1-bright infra/envs/dev), when bright is on
+data "aws_ssm_parameter" "bright" {
+  for_each = var.bright ? toset(["api_domain", "origin_secret"]) : toset([])
+  name     = "/bright/dev/${each.key}"
 }
 
 # The portal API's request policy: every cookie and query string, the few headers the API reads, and
@@ -230,7 +275,7 @@ resource "aws_cloudfront_response_headers_policy" "dev" {
     }
     content_type_options { override = true }
     frame_options {
-      frame_option = "DENY"
+      frame_option = each.key == "bright_sims" ? "SAMEORIGIN" : "DENY"
       override     = true
     }
     referrer_policy {
@@ -241,8 +286,9 @@ resource "aws_cloudfront_response_headers_policy" "dev" {
 
   custom_headers_config {
     items {
-      header   = "Permissions-Policy"
-      value    = local.permissions_rule
+      header = "Permissions-Policy"
+      # Bright's room uses the camera, microphone, and screen sharing on its own pages
+      value    = each.key == "bright" ? "camera=(self), microphone=(self), display-capture=(self), geolocation=(), payment=(), usb=()" : local.permissions_rule
       override = true
     }
     items {
@@ -371,6 +417,138 @@ resource "aws_cloudfront_distribution" "dev" {
     function_association {
       event_type   = "viewer-request"
       function_arn = aws_cloudfront_function.dev_router.arn
+    }
+  }
+
+  # --- Visit counting: same origin, never cached ---
+
+  origin {
+    origin_id   = "neon1-amplify-api-dev"
+    domain_name = data.aws_ssm_parameter.amplify["api_domain"].value
+
+    custom_header {
+      name  = "x-neon1-origin"
+      value = data.aws_ssm_parameter.amplify["origin-secret"].value
+    }
+
+    custom_origin_config {
+      http_port              = 80
+      https_port             = 443
+      origin_protocol_policy = "https-only"
+      origin_ssl_protocols   = ["TLSv1.2"]
+    }
+  }
+
+  ordered_cache_behavior {
+    path_pattern               = "/amplify/v1/*"
+    target_origin_id           = "neon1-amplify-api-dev"
+    viewer_protocol_policy     = "https-only"
+    allowed_methods            = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
+    cached_methods             = ["GET", "HEAD"]
+    compress                   = true
+    cache_policy_id            = local.caching_disabled_policy
+    origin_request_policy_id   = aws_cloudfront_origin_request_policy.amplify_dev.id
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.dev["site"].id
+
+    function_association {
+      event_type   = "viewer-request"
+      function_arn = aws_cloudfront_function.dev_router.arn
+    }
+  }
+
+  # --- Bright's dev API, when wired in; its app is under bright/ in the site bucket ---
+
+  dynamic "origin" {
+    for_each = var.bright ? [1] : []
+    content {
+      origin_id   = "bright-api-dev"
+      domain_name = data.aws_ssm_parameter.bright["api_domain"].value
+
+      # The API refuses anything without it
+      custom_header {
+        name  = "x-origin-verify"
+        value = data.aws_ssm_parameter.bright["origin_secret"].value
+      }
+
+      custom_origin_config {
+        http_port              = 80
+        https_port             = 443
+        origin_protocol_policy = "https-only"
+        origin_ssl_protocols   = ["TLSv1.2"]
+      }
+    }
+  }
+
+  # Never cached; cookies and the headers it reads forwarded with the portal API's policy
+  dynamic "ordered_cache_behavior" {
+    for_each = var.bright && var.portal ? [1] : []
+    content {
+      path_pattern               = "/bright/api/*"
+      target_origin_id           = "bright-api-dev"
+      viewer_protocol_policy     = "https-only"
+      allowed_methods            = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
+      cached_methods             = ["GET", "HEAD"]
+      compress                   = true
+      cache_policy_id            = local.caching_disabled_policy
+      origin_request_policy_id   = aws_cloudfront_origin_request_policy.portal_api_dev[0].id
+      response_headers_policy_id = aws_cloudfront_response_headers_policy.dev["site"].id
+
+      function_association {
+        event_type   = "viewer-request"
+        function_arn = aws_cloudfront_function.dev_router.arn
+      }
+    }
+  }
+
+  # Bright's simulations, framed by Bright's Try view; listed before /bright* so they keep their own policy
+  dynamic "ordered_cache_behavior" {
+    for_each = var.bright ? [1] : []
+    content {
+      path_pattern               = "/bright/sims/*"
+      target_origin_id           = "s3-dev"
+      viewer_protocol_policy     = "redirect-to-https"
+      allowed_methods            = ["GET", "HEAD"]
+      cached_methods             = ["GET", "HEAD"]
+      compress                   = true
+      cache_policy_id            = local.caching_optimized_policy
+      response_headers_policy_id = aws_cloudfront_response_headers_policy.dev["bright_sims"].id
+
+      function_association {
+        event_type   = "viewer-request"
+        function_arn = aws_cloudfront_function.dev_router.arn
+      }
+
+      lambda_function_association {
+        event_type   = "origin-response"
+        lambda_arn   = aws_lambda_function.dev_not_found.qualified_arn
+        include_body = false
+      }
+    }
+  }
+
+  # Bright's app: the site's behavior with Bright's policy, after its API so /bright/api/* keeps its own
+  dynamic "ordered_cache_behavior" {
+    for_each = var.bright ? [1] : []
+    content {
+      path_pattern               = "/bright*"
+      target_origin_id           = "s3-dev"
+      viewer_protocol_policy     = "redirect-to-https"
+      allowed_methods            = ["GET", "HEAD"]
+      cached_methods             = ["GET", "HEAD"]
+      compress                   = true
+      cache_policy_id            = local.caching_optimized_policy
+      response_headers_policy_id = aws_cloudfront_response_headers_policy.dev["bright"].id
+
+      function_association {
+        event_type   = "viewer-request"
+        function_arn = aws_cloudfront_function.dev_router.arn
+      }
+
+      lambda_function_association {
+        event_type   = "origin-response"
+        lambda_arn   = aws_lambda_function.dev_not_found.qualified_arn
+        include_body = false
+      }
     }
   }
 

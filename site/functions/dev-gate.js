@@ -130,6 +130,29 @@ async function handler(event) {
     return home(PREVIEW, BRANCH.test(b) ? b : "", "");
   }
 
+  // Bright: its API (edge-dev's /bright/api/* behavior) and its app under bright/ in the dev bucket.
+  // Any path of plain segments ending in a slash is an app route and gets the shell.
+  if (host === "dev.neon1.tech" && (uri === "/bright" || uri.indexOf("/bright/") === 0)) {
+    if (uri === "/bright") return go("/bright/");
+    if (uri.indexOf("/bright/api/") === 0) return request;
+    if (/^\/bright\/(assets|fonts)\/[a-zA-Z0-9._-]+$/.test(uri)) return request;
+    // The pinned simulations are static files; a sim's folder opens its page
+    if (/^\/bright\/sims\/[a-z0-9-]+\/[a-zA-Z0-9._-]+$/.test(uri)) return request;
+    if (/^\/bright\/sims\/[a-z0-9-]+\/$/.test(uri)) {
+      request.uri = uri + "index.html";
+      return request;
+    }
+    if (/^\/bright\/([a-zA-Z0-9._-]+\/)*$/.test(uri)) {
+      request.uri = "/bright/index.html";
+      return request;
+    }
+    return closed();
+  }
+  // Visit counting: only the collector's two public routes, under their own path there
+  if (uri === "/amplify/v1/consent" || uri === "/amplify/v1/events") {
+    request.uri = uri.slice(8);
+    return request;
+  }
   if (uri.indexOf("/1NEON/api/") === 0 || uri.indexOf("/chat/api/") === 0) return request;
   if (uri.indexOf("/1NEON") === 0) return portalHandler(event);
   RELEASE_KEY = await releaseKey(request);

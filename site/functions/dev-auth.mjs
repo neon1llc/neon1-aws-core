@@ -9,6 +9,8 @@
 //      dev.neon1.tech, so Cognito's own page on auth-dev can't use them.
 //   3. The email's link is /__auth#code=<code>. It finishes the sign-in in the browser that asked
 //      for the code, which holds the email and Cognito's session in a short-lived signed cookie.
+//   4. Automation (dev machine sign-in, neon1-1NEON infra/modules/machine-auth) posts machine=start, then
+//      machine=answer with its signed reply to the pool's custom challenge, on the same keyed address.
 //   Any way in, a person in the dev-access group gets the 30-day n1dev cookie that dev-gate.js
 //   checks on every other request.
 // Every failure is the same not-found page dev-gate.js gives.
@@ -321,6 +323,29 @@ export function makeHandler({ config, keys, idp, now = () => Date.now() }) {
 
   const digits = (text) => String(text || "").replace(/\s/g, "");
 
+  // Machine sign-in: the custom challenge's nonce goes back as JSON, and a right answer gets the cookie like any
+  // other way in. A refusal is the same 404 as everything else here
+  async function machine(k, form, email) {
+    try {
+      if (form.get("machine") === "start") {
+        const r = await idp("InitiateAuth", { ClientId: config.clientId, AuthFlow: "CUSTOM_AUTH", AuthParameters: { USERNAME: email } });
+        const p = r.ChallengeParameters || {};
+        if (r.ChallengeName !== "CUSTOM_CHALLENGE" || !r.Session || !p.nonce) return closed();
+        return {
+          status: "200",
+          statusDescription: "OK",
+          headers: { "content-type": header("Content-Type", "application/json"), "cache-control": header("Cache-Control", "no-store") },
+          body: JSON.stringify({ step: "machine", nonce: p.nonce, pool: p.pool, scheme: p.scheme, session: r.Session }),
+        };
+      }
+      const answer = form.get("answer") || "";
+      if (!/^[0-9a-f]{64}$/.test(answer)) return closed();
+      return enter(k, await respond(email, "CUSTOM_CHALLENGE", form.get("session") || "", { ANSWER: answer }));
+    } catch {
+      return closed();
+    }
+  }
+
   // The email's link: only the browser holding the signed cookie, which the key-gated form set
   async function fromLink(request, jar, k) {
     if (signedIn(jar, k)) return redirect("/", []);
@@ -339,6 +364,7 @@ export function makeHandler({ config, keys, idp, now = () => Date.now() }) {
     if (!form) return closed();
     const email = (form.get("username") || "").trim().slice(0, 128);
     if (!email) return first();
+    if (form.get("machine")) return machine(k, form, email);
     const session = form.get("session") || "";
     if (form.get("again")) return send(k, email);
     if (!session) return begin(k, email);
