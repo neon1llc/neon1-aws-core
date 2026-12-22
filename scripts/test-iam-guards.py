@@ -75,6 +75,9 @@ def check_parameter_reads(source: str) -> None:
     for path in ("/1neon/prod/*", "/neon1-chat/prod/*"):
         if f"parameter{path}" in statement_block(source, "PortalParameters"):
             raise AssertionError(f"the Terraform role must read named parameters, not {path}")
+    for sid in ("DevParamsRead", "FindDev"):
+        if "parameter/neon1-site/dev/*" in statement_block(source, sid):
+            raise AssertionError(f"{sid} must not reach the dev gate's keys under /neon1-site/dev/")
 
 
 # Report both source checks only after every guard has passed.

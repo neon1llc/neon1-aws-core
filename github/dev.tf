@@ -144,11 +144,12 @@ data "aws_iam_policy_document" "portal_dev_deploy" {
     resources = [local.dev_dist_arn]
   }
 
-  # The workflow finds the dev distribution by what edge-dev publishes
+  # The workflow finds the dev distribution by what edge-dev publishes; that name only, since the dev
+  # gate's link and session keys live under the same path
   statement {
     sid       = "FindDev"
     actions   = ["ssm:GetParameter"]
-    resources = ["arn:aws:ssm:us-east-1:${local.account}:parameter/neon1-site/dev/*"]
+    resources = ["arn:aws:ssm:us-east-1:${local.account}:parameter/neon1-site/dev/distribution_id"]
   }
 }
 

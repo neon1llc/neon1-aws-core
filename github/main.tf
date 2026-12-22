@@ -363,11 +363,12 @@ data "aws_iam_policy_document" "terraform" {
     resources = ["arn:aws:lambda:us-east-1:${local.account}:function:neon1-site-not-found", "arn:aws:lambda:us-east-1:${local.account}:function:neon1-site-not-found:*"]
   }
 
-  # What edge-dev publishes for this stack's dev roles (dev.tf), read so CI can plan them
+  # What edge-dev publishes for this stack's dev roles (dev.tf), read so CI can plan them. By name: the
+  # dev gate's link and session keys live under the same path
   statement {
     sid       = "DevParamsRead"
     actions   = ["ssm:GetParameter", "ssm:GetParameters"]
-    resources = ["arn:aws:ssm:us-east-1:${local.account}:parameter/neon1-site/dev/*"]
+    resources = [for name in ["bucket", "store_arn", "distribution_id"] : "arn:aws:ssm:us-east-1:${local.account}:parameter/neon1-site/dev/${name}"]
   }
 
   # The permission boundaries this stack defines, read-only, so CI can plan them too
