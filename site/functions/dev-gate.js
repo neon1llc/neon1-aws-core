@@ -20,8 +20,12 @@ var PAGE_FILES = /^\/(shared\/(neon1\.css|not-found\.css|not-found\.js|rain\.js)
 var BRANCH = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
 
+// The two exact paths Stripe may POST to without a cookie
+var WEBHOOKS = /^\/(1NEON\/api\/billing\/stripe|bright\/api\/credits\/webhook)$/;
+
+
 // The cookie-signing key from the store, or "" (which keeps everything closed)
-async function sessionKey() {
+async function sKey() {
   try { return await kvs.get("session"); } catch (e) { return ""; }
 }
 
@@ -76,7 +80,7 @@ function home(name, value, attributes) {
 
 // The store key for this request's release: a branch preview when the preview cookie names one
 // that exists, otherwise the dev branch's "release"
-async function releaseKey(request) {
+async function rKey(request) {
   var b = request.cookies && request.cookies[PREVIEW] ? request.cookies[PREVIEW].value : "";
   if (!BRANCH.test(b)) return "release";
   try { await kvs.get("branch:" + b); return "branch:" + b; } catch (e) { return "release"; }
@@ -86,7 +90,7 @@ async function releaseKey(request) {
 // A sign-in on dev.neon1.tech carries to standby-dev.neon1.tech, whose cookie is its own: standby-dev sends a visitor
 // without one to dev's /__standby, which (signed in) sends them back to /__in with a pass good for a minute,
 // naming the same expiry as their dev cookie; /__in checks it and sets the cookie. Signed out, dev answers not found
-var STANDBY_DEV = "standby-dev.neon1.tech";
+var SB_DEV = "standby-dev.neon1.tech";
 function pass(key, until, exp) {
   return until + "." + exp + "." + crypto.createHmac("sha256", key).update("n1pass|" + until + "|" + exp).digest("hex");
 }
@@ -102,14 +106,15 @@ function go(location, cookies) {
 async function handler(event) {
   var request = event.request;
   var uri = request.uri;
-  var key = await sessionKey();
+  var key = await sKey();
   var now = Math.floor(Date.now() / 1000);
   var host = request.headers.host ? request.headers.host.value : "";
   // Stripe's test-mode webhook has no cookie; 1NEON checks its signature, so only this exact POST skips the gate
-  if (uri === "/1NEON/api/billing/stripe" && request.method === "POST") return request;
+  // Bright's AI-credit webhook is the same: its handler refuses a bad signature before doing anything
+  if (WEBHOOKS.test(uri) && request.method === "POST") return request;
   if (key.length < 32 || !signedIn(request, key, now)) {
     if (PAGE_FILES.test(uri)) return siteHandler(event);
-    if (host !== STANDBY_DEV || key.length < 32) return closed();
+    if (host !== SB_DEV || key.length < 32) return closed();
     if (uri !== "/__in") return go("https://dev.neon1.tech/__standby");
     var t = param(request, "t").split(".");
     var until = parseInt(t[0], 10), exp = parseInt(t[1], 10);
@@ -118,9 +123,9 @@ async function handler(event) {
     c[GATE] = { value: sign(key, exp), attributes: "Max-Age=" + (exp - now) + "; Path=/; HttpOnly; Secure; SameSite=Lax" };
     return go("/", c);
   }
-  if (uri === "/__standby" && host !== STANDBY_DEV) {
+  if (uri === "/__standby" && host !== SB_DEV) {
     var mine = parseInt(request.cookies[GATE].value.split(".")[0], 10);
-    return go("https://" + STANDBY_DEV + "/__in?t=" + pass(key, now + 60, mine));
+    return go("https://" + SB_DEV + "/__in?t=" + pass(key, now + 60, mine));
   }
 
   // Sign out, and pick or drop a branch preview (a session cookie; /__preview alone goes back to dev)
@@ -157,6 +162,6 @@ async function handler(event) {
   }
   if (uri.indexOf("/1NEON/api/") === 0 || uri.indexOf("/chat/api/") === 0) return request;
   if (uri.indexOf("/1NEON") === 0) return portalHandler(event);
-  RELEASE_KEY = await releaseKey(request);
+  RELEASE_KEY = await rKey(request);
   return siteHandler(event);
 }
