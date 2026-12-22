@@ -8,7 +8,7 @@ locals {
 }
 
 
-# Assumable only by pushes to neon1-chat's main (the shared trust document in main.tf)
+# Assumable only by workflow runs on neon1-chat's main (the shared trust document in main.tf)
 resource "aws_iam_role" "chat_terraform" {
   name               = "github-neon1-chat-terraform"
   description        = "GitHub Actions Terraform runs for ${local.repos.chat_terraform}"

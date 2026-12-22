@@ -51,7 +51,7 @@ def check_trust(source: str) -> None:
 
 
 def check_boundaries(source: str) -> None:
-    """Fail when an app function boundary gains wildcard actions or loses its resource scope."""
+    """Fail when an app function boundary loses its expected action or resource scope, or grants dynamodb:*."""
     portal = source.split('data "aws_iam_policy_document" "boundary_portal"', 1)[1]
     chat = source.split('data "aws_iam_policy_document" "boundary_chat"', 1)[1]
     portal_table = statement_block(portal, "Table")
