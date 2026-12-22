@@ -11,6 +11,7 @@ locals {
   admin_user       = "break-glass-admin"
 }
 
+# Daily: email and the cost topic at the first dollar over the limit
 resource "aws_budgets_budget" "bedrock_daily" {
   depends_on = [aws_sns_topic_policy.cost_alerts]
 
@@ -35,6 +36,7 @@ resource "aws_budgets_budget" "bedrock_daily" {
   }
 }
 
+# Monthly: warn at 60% spent and at a forecast overrun; the budget action below denies at 100%
 resource "aws_budgets_budget" "bedrock_monthly" {
   depends_on = [aws_sns_topic_policy.cost_alerts]
 
@@ -68,6 +70,7 @@ resource "aws_budgets_budget" "bedrock_monthly" {
   }
 }
 
+# The deny policy the budget action attaches: every model-call action on both Bedrock endpoints
 data "aws_iam_policy_document" "bedrock_deny" {
   statement {
     sid    = "DenyModelCalls"
@@ -87,6 +90,8 @@ resource "aws_iam_policy" "bedrock_deny" {
   policy = data.aws_iam_policy_document.bedrock_deny.json
 }
 
+# Budgets acts through its own role, which may attach or detach only the deny policy, and only on the
+# admin user and the evaluation role
 data "aws_iam_policy_document" "budgets_assume" {
   statement {
     actions = ["sts:AssumeRole"]
@@ -129,6 +134,7 @@ resource "aws_iam_role_policy" "budget_action" {
   policy = data.aws_iam_policy_document.budgets_attach.json
 }
 
+# At 100% of the monthly budget, attach the deny policy automatically and tell email and the cost topic
 resource "aws_budgets_budget_action" "bedrock_deny" {
   depends_on = [aws_sns_topic_policy.cost_alerts]
 
@@ -200,6 +206,7 @@ resource "aws_cloudwatch_log_group" "bedrock_calls" {
   retention_in_days = 14
 }
 
+# Bedrock writes the call log through a role only this account's Bedrock may assume
 data "aws_iam_policy_document" "bedrock_logs_assume" {
   statement {
     actions = ["sts:AssumeRole"]
@@ -232,6 +239,7 @@ resource "aws_iam_role_policy" "bedrock_logs" {
   policy = data.aws_iam_policy_document.bedrock_logs.json
 }
 
+# Account-wide invocation logging with every content type off, so only call metadata is kept
 resource "aws_bedrock_model_invocation_logging_configuration" "calls" {
   logging_config {
     text_data_delivery_enabled      = false

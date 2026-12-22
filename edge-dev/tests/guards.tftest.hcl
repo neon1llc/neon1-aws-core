@@ -1,3 +1,8 @@
+# edge-dev/tests/guards.tftest.hcl - Offline plan check that the dev origin stays private and its budget small.
+# Usage: terraform -chdir=edge-dev test
+
+
+# Mocked lookups, so the plan needs no AWS credentials
 mock_provider "aws" {
   mock_data "aws_acm_certificate" {
     defaults = {

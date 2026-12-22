@@ -5,6 +5,7 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 
+// Sources sit beside this script; the result must fit CloudFront's 10 KB function limit
 const here = (name) => new URL(`./${name}`, import.meta.url);
 const LIMIT = 10240;
 

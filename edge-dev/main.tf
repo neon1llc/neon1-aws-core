@@ -525,6 +525,7 @@ locals {
   cost_alert_topic = "arn:aws:sns:us-east-1:${data.aws_caller_identity.current.account_id}:neon1-cost-alerts"
 }
 
+# $5 a month: email and the topic at 80% spent and at a forecast overrun
 resource "aws_budgets_budget" "dev" {
   name         = "neon1-dev"
   budget_type  = "COST"

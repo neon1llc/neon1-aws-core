@@ -34,6 +34,7 @@ resource "aws_iam_role" "not_found" {
 }
 
 
+# The account ID for the log ARN below
 data "aws_caller_identity" "current" {}
 
 

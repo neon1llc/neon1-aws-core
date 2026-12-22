@@ -1,3 +1,7 @@
+# account/tests/guards.tftest.hcl - Offline plan checks for the audit bucket and the spend guards.
+# Usage: terraform -chdir=account test
+
+
 # The audit bucket must stay private and encrypted with the account's managed S3 key.
 run "audit_bucket_stays_private_and_encrypted" {
   command = plan
@@ -61,6 +65,8 @@ run "account_spend_guards_remain_bounded" {
     error_message = "Account and Bedrock budgets must keep their configured dollar and time limits."
   }
 }
+
+# Mocked policy documents, so every run plans without AWS credentials
 mock_provider "aws" {
   mock_data "aws_iam_policy_document" {
     defaults = {

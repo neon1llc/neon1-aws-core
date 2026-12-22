@@ -419,6 +419,7 @@ data "aws_iam_policy_document" "plan_trust" {
 }
 
 
+# Read-only plans, assumable from main and from pull requests of this repository
 resource "aws_iam_role" "plan" {
   name               = "github-neon1-infra-plan"
   description        = "GitHub Actions Terraform plans for ${local.repos.terraform}, read only"
@@ -476,6 +477,7 @@ data "aws_iam_policy_document" "plan" {
 }
 
 
+# The stacks a plan refreshes and the parameters they read, for the deny statements above
 locals {
   plan_stacks = ["account", "catchall", "dns", "github", "site", "edge-dev"]
   plan_parameters = concat(
@@ -487,6 +489,7 @@ locals {
 }
 
 
+# The lock-and-deny policy above, inline on the plan role
 resource "aws_iam_role_policy" "plan" {
   name   = "plan"
   role   = aws_iam_role.plan.id

@@ -92,6 +92,7 @@ resource "aws_s3_bucket_ownership_controls" "trail" {
 }
 
 
+# And no public access, ever
 resource "aws_s3_bucket_public_access_block" "trail" {
   bucket                  = aws_s3_bucket.trail.id
   block_public_acls       = true

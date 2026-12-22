@@ -40,6 +40,7 @@ resource "aws_kms_alias" "cost_alerts" {
   target_key_id = aws_kms_key.cost_alerts.key_id
 }
 
+# The topic every budget names, encrypted with the key above
 resource "aws_sns_topic" "cost_alerts" {
   name              = "neon1-cost-alerts"
   kms_master_key_id = aws_kms_key.cost_alerts.arn
@@ -62,6 +63,7 @@ resource "aws_sns_topic_policy" "cost_alerts" {
   })
 }
 
+# Each budget message goes to the function below
 resource "aws_sns_topic_subscription" "cost_alert" {
   topic_arn = aws_sns_topic.cost_alerts.arn
   protocol  = "lambda"
@@ -72,6 +74,7 @@ resource "aws_sns_topic_subscription" "cost_alert" {
 # --- The function that turns a budget message into a notice ---
 
 
+# Packaged from cost-alert/index.mjs, logs kept two weeks
 data "archive_file" "cost_alert" {
   type        = "zip"
   source_file = "${path.module}/cost-alert/index.mjs"
@@ -83,6 +86,7 @@ resource "aws_cloudwatch_log_group" "cost_alert" {
   retention_in_days = 14
 }
 
+# Only Lambda may assume its role
 resource "aws_iam_role" "cost_alert" {
   name = "neon1-cost-alert"
 
@@ -106,6 +110,7 @@ resource "aws_iam_role_policy" "cost_alert" {
   })
 }
 
+# Sends through the prod notify function, the one that delivers to the inboxes
 resource "aws_lambda_function" "cost_alert" {
   function_name    = "neon1-cost-alert"
   role             = aws_iam_role.cost_alert.arn
@@ -124,6 +129,7 @@ resource "aws_lambda_function" "cost_alert" {
   depends_on = [aws_cloudwatch_log_group.cost_alert]
 }
 
+# Only the cost topic may invoke it
 resource "aws_lambda_permission" "cost_alert" {
   statement_id  = "AllowCostTopic"
   action        = "lambda:InvokeFunction"

@@ -48,6 +48,7 @@ function idToken(extra = {}) {
   return jwt({ iss: config.issuer, aud: config.clientId, token_use: "id", exp: Math.floor(Date.now() / 1000) + 300, "cognito:groups": ["dev-access"], ...extra });
 }
 
+// The Set-Cookie values a response carries
 const set = (r) => r.headers["set-cookie"].map((h) => h.value);
 
 

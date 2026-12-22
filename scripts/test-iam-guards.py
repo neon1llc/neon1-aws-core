@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 
-# scripts/test-iam-guards.py - Check Terraform IAM trust and boundary source.
-
-"""Check Terraform IAM trust and permission ceilings without AWS credentials."""
+# scripts/test-iam-guards.py - Checks the github stack's IAM trust and permission ceilings in source, without AWS credentials.
+# Usage: python3 scripts/test-iam-guards.py
 
 from pathlib import Path
 import re
 import sys
 
 
-# Return one policy statement so checks stay scoped to the intended SID.
 def statement_block(policy: str, sid: str) -> str:
+    """Return one policy statement, so checks stay scoped to the intended SID.
+
+    :raises AssertionError: when no statement has that SID
+    """
     match = re.search(
         rf"statement\s*\{{(?:(?!\n\s*statement\s*\{{).)*?sid\s*=\s*\"{re.escape(sid)}\"(?:(?!\n\s*statement\s*\{{).)*",
         policy,
@@ -21,8 +23,8 @@ def statement_block(policy: str, sid: str) -> str:
     return match.group(0)
 
 
-# Fail when role trust stops using the configured exact main-branch subject.
 def check_trust(source: str) -> None:
+    """Fail when a deploy or Terraform role stops trusting only its repository's exact main-branch subject."""
     required_roles = {
         "site_deploy": "aws_iam_role.site_deploy",
         "terraform": "aws_iam_role.terraform",
@@ -48,8 +50,8 @@ def check_trust(source: str) -> None:
         raise AssertionError("GitHub role trust must compare both audience and subject exactly")
 
 
-# Fail when an app function boundary gains wildcard actions or loses its resource scope.
 def check_boundaries(source: str) -> None:
+    """Fail when an app function boundary gains wildcard actions or loses its resource scope."""
     portal = source.split('data "aws_iam_policy_document" "boundary_portal"', 1)[1]
     chat = source.split('data "aws_iam_policy_document" "boundary_chat"', 1)[1]
     portal_table = statement_block(portal, "Table")
@@ -69,8 +71,8 @@ def check_boundaries(source: str) -> None:
         raise AssertionError("a function boundary grants wildcard DynamoDB actions")
 
 
-# Report both source checks only after every guard has passed.
 def main() -> int:
+    """Run both checks on the github stack and report success only after every guard passes."""
     root = Path(__file__).resolve().parents[1]
     source = "\n".join(path.read_text() for path in (root / "github").glob("*.tf"))
     boundaries = (root / "github" / "boundaries.tf").read_text()

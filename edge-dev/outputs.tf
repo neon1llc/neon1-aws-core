@@ -18,6 +18,7 @@ output "store_arn" {
 }
 
 
+# Where dev is served
 output "url" {
   value = "https://${local.host}/"
 }

@@ -59,6 +59,7 @@ resource "aws_sns_topic" "uptime" {
   kms_master_key_id = aws_kms_key.uptime.arn
 }
 
+# Each alarm change goes to the function below
 resource "aws_sns_topic_subscription" "uptime_alert" {
   topic_arn = aws_sns_topic.uptime.arn
   protocol  = "lambda"
@@ -69,6 +70,7 @@ resource "aws_sns_topic_subscription" "uptime_alert" {
 # --- The plain-language email, sent through neon1-notify ---
 
 
+# Packaged from uptime-alert/index.mjs, logs kept two weeks
 data "archive_file" "uptime_alert" {
   type        = "zip"
   source_file = "${path.module}/uptime-alert/index.mjs"
@@ -80,6 +82,7 @@ resource "aws_cloudwatch_log_group" "uptime_alert" {
   retention_in_days = 14
 }
 
+# Only Lambda may assume its role
 resource "aws_iam_role" "uptime_alert" {
   name = "neon1-uptime-alert"
 
@@ -104,6 +107,7 @@ resource "aws_iam_role_policy" "uptime_alert" {
   })
 }
 
+# Sends through the prod notify function to the alert addresses
 resource "aws_lambda_function" "uptime_alert" {
   function_name    = "neon1-uptime-alert"
   role             = aws_iam_role.uptime_alert.arn
@@ -123,6 +127,7 @@ resource "aws_lambda_function" "uptime_alert" {
   depends_on = [aws_cloudwatch_log_group.uptime_alert]
 }
 
+# Only the uptime topic may invoke it
 resource "aws_lambda_permission" "uptime_alert" {
   statement_id  = "AllowUptimeTopic"
   action        = "lambda:InvokeFunction"

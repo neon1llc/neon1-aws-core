@@ -19,6 +19,7 @@ data "aws_acm_certificate" "site" {
 }
 
 
+# Answers every request with the not-found page, from site/functions/catchall.js
 resource "aws_cloudfront_function" "catchall" {
   name    = "neon1-catchall"
   runtime = "cloudfront-js-2.0"
@@ -87,6 +88,7 @@ resource "aws_cloudfront_response_headers_policy" "catchall" {
 }
 
 
+# The wildcard's distribution, on the site's apex + wildcard certificate
 resource "aws_cloudfront_distribution" "catchall" {
   enabled         = true
   comment         = "Unclaimed neon1.tech names: the not-found page"
@@ -134,6 +136,7 @@ resource "aws_cloudfront_distribution" "catchall" {
 }
 
 
+# IPv4 and IPv6 aliases for the wildcard, pointing at the distribution above
 resource "aws_route53_record" "wildcard" {
   for_each = toset(["A", "AAAA"])
 

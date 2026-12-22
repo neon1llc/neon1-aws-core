@@ -197,6 +197,7 @@ resource "aws_iam_role_policy" "dev_auth" {
 }
 
 
+# The account ID for the ARNs above
 data "aws_caller_identity" "current" {}
 
 

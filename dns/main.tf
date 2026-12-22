@@ -91,6 +91,7 @@ locals {
 }
 
 
+# Split at 255 characters into two quoted strings in one record
 resource "aws_route53_record" "google_dkim" {
   zone_id         = var.zone_id
   name            = "google._domainkey.${var.domain}"
@@ -117,6 +118,7 @@ locals {
 }
 
 
+# A short TTL, so a policy change takes effect quickly
 resource "aws_route53_record" "dmarc" {
   zone_id         = var.zone_id
   name            = "_dmarc.${var.domain}"
@@ -203,6 +205,7 @@ import {
   id = "${var.zone_id},neon1_tech_ksk"
 }
 
+# The key-signing key, kept on destroy like the zone's signing below
 resource "aws_route53_key_signing_key" "ksk" {
   hosted_zone_id             = var.zone_id
   key_management_service_arn = data.aws_kms_alias.dnssec.target_key_arn
@@ -219,6 +222,7 @@ import {
   id = var.zone_id
 }
 
+# Signing for the whole zone
 resource "aws_route53_hosted_zone_dnssec" "zone" {
   hosted_zone_id = aws_route53_key_signing_key.ksk.hosted_zone_id
 
@@ -246,6 +250,7 @@ locals {
   }
 }
 
+# One alarm per metric, which also reports when it clears
 resource "aws_cloudwatch_metric_alarm" "dnssec" {
   for_each = local.dnssec_alarms
 

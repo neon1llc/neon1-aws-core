@@ -8,6 +8,7 @@ locals {
 }
 
 
+# Assumable only by pushes to neon1-chat's main (the shared trust document in main.tf)
 resource "aws_iam_role" "chat_terraform" {
   name               = "github-neon1-chat-terraform"
   description        = "GitHub Actions Terraform runs for ${local.repos.chat_terraform}"
@@ -129,6 +130,7 @@ data "aws_iam_policy_document" "chat_terraform" {
 }
 
 
+# The chat stack's permissions above, inline on the role
 resource "aws_iam_role_policy" "chat_terraform" {
   name   = "terraform"
   role   = aws_iam_role.chat_terraform.id

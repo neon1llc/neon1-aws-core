@@ -1,3 +1,8 @@
+# site/tests/guards.tftest.hcl - Offline plan check that the site origin stays private.
+# Usage: terraform -chdir=site test
+
+
+# Mocked policy documents, so the plan needs no AWS credentials
 mock_provider "aws" {
   mock_data "aws_iam_policy_document" {
     defaults = {

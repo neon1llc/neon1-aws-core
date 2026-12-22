@@ -101,6 +101,7 @@ data "aws_iam_policy_document" "site_dev_deploy" {
 }
 
 
+# The site deploy permissions above, inline on its role
 resource "aws_iam_role_policy" "site_dev_deploy" {
   name   = "deploy"
   role   = aws_iam_role.site_dev_deploy.id
@@ -153,6 +154,7 @@ data "aws_iam_policy_document" "portal_dev_deploy" {
 }
 
 
+# The 1NEON deploy permissions above, inline on its role
 resource "aws_iam_role_policy" "portal_dev_deploy" {
   name   = "deploy"
   role   = aws_iam_role.portal_dev_deploy.id

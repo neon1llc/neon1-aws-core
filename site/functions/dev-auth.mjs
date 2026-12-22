@@ -241,6 +241,7 @@ export function makeHandler({ config, keys, idp, now = () => Date.now() }) {
 
   const first = (problem, email) => card(emailStep(problem, email));
 
+  // Cognito's throttling errors ask the person to wait; any other failure, to try again
   const BUSY = ["LimitExceededException", "TooManyRequestsException", "TooManyFailedAttemptsException"];
   const trouble = (e) => (BUSY.includes(e?.name) ? "Too many tries. Wait a few minutes." : "Sign-in didn't go through. Try again.");
 
