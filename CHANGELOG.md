@@ -4,6 +4,8 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 ## Unreleased
 
+- neon1.tech serves visit counting at `/amplify/v1/*`: only the consent and events routes, under the collector's own path, never cached, with the consent cookie, content type, and origin forwarded and a secret header added at the edge. Amplify prod functions get their own permissions boundary.
+
 - `github/`: CI roles read only the parameters they use: the main Terraform role names the five site-stack values instead of all of `/1neon/prod/` and `/neon1-chat/prod/` (which hold Stripe's keys), and neither CI role can read the dev gate's sign-in or session keys. The plan role is denied edge store key reads. The 1NEON and chat Terraform roles can no longer rewrite a function role's trust, grant invoke to anything but the AWS services they wire up, or make a function URL. Production 1NEON's permission ceiling names `-prod` buckets and `/1neon/prod/` parameters, so it no longer matches dev's. `scripts/test-iam-guards.py` checks each.
 
 - `edge-dev/`: the config matches the live dev stack again: the two Lambdas run `nodejs24.x`, the bucket policy carries `DenyInsecureTransport`, the budget notifies the account cost-alert topic, and the existing `standby-dev` records are in state. `make plan STACK=edge-dev` shows no changes.

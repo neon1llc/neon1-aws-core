@@ -277,6 +277,44 @@ resource "aws_cloudfront_distribution" "site" {
     }
   }
 
+  # Visit counting (neon1-amplify prod). CloudFront adds the secret header the collector checks, so
+  # it only answers through neon1.tech
+  origin {
+    origin_id   = "neon1-amplify-api"
+    domain_name = data.aws_ssm_parameter.amplify["api_domain"].value
+
+    custom_header {
+      name  = "x-neon1-origin"
+      value = data.aws_ssm_parameter.amplify["origin-secret"].value
+    }
+
+    custom_origin_config {
+      http_port              = 80
+      https_port             = 443
+      origin_protocol_policy = "https-only"
+      origin_ssl_protocols   = ["TLSv1.2"]
+    }
+  }
+
+  # Visit counting: never cached; only the consent receipt, the body type, and the page's origin reach it
+  ordered_cache_behavior {
+    path_pattern               = "/amplify/v1/*"
+    target_origin_id           = "neon1-amplify-api"
+    viewer_protocol_policy     = "https-only"
+    allowed_methods            = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
+    cached_methods             = ["GET", "HEAD"]
+    compress                   = true
+    cache_policy_id            = local.caching_disabled_policy
+    origin_request_policy_id   = aws_cloudfront_origin_request_policy.amplify.id
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.site.id
+
+    # Only the two public routes, under the API's /v1 path; 503 while the standby switch is on
+    function_association {
+      event_type   = "viewer-request"
+      function_arn = aws_cloudfront_function.amplify_path.arn
+    }
+  }
+
   # API first: never cached, every method, cookies and query strings forwarded
   ordered_cache_behavior {
     path_pattern               = "/1NEON/api/*"
@@ -394,6 +432,16 @@ resource "aws_cloudfront_function" "portal_router" {
 
 
 # The two APIs answer 503 while the standby switch is on; no other routing
+resource "aws_cloudfront_function" "amplify_path" {
+  name    = "neon1-amplify-path"
+  runtime = "cloudfront-js-2.0"
+  comment = "Visit counting: the collector's two public routes only; 503 while standby is on"
+  publish = true
+  code    = file("${path.module}/functions/amplify-path.js")
+
+  key_value_store_associations = [aws_cloudfront_key_value_store.site_release.arn]
+}
+
 resource "aws_cloudfront_function" "standby_guard" {
   name    = "neon1-standby-guard"
   runtime = "cloudfront-js-2.0"
@@ -550,6 +598,38 @@ resource "aws_cloudfront_origin_request_policy" "chat" {
     header_behavior = "whitelist"
     headers {
       items = ["content-type", "CloudFront-Viewer-Address"]
+    }
+  }
+
+  query_strings_config {
+    query_string_behavior = "none"
+  }
+}
+
+
+# Written by hand after the neon1-amplify prod stack is applied (its runbook): the API's domain and the
+# secret header the collector requires. Apply that stack and write both first
+data "aws_ssm_parameter" "amplify" {
+  for_each = toset(["api_domain", "origin-secret"])
+  name     = "/neon1-amplify/prod/${each.key}"
+}
+
+# Visit counting needs only the consent receipt, the body type, and the Origin it checks exactly
+resource "aws_cloudfront_origin_request_policy" "amplify" {
+  name    = "neon1-amplify-api"
+  comment = "Visit counting: the consent cookie, content type, and origin"
+
+  cookies_config {
+    cookie_behavior = "whitelist"
+    cookies {
+      items = ["amplify_consent"]
+    }
+  }
+
+  headers_config {
+    header_behavior = "whitelist"
+    headers {
+      items = ["content-type", "origin"]
     }
   }
 

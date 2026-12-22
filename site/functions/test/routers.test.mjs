@@ -396,3 +396,23 @@ test("every function that reads the store imports cloudfront", () => {
     if (/\bcf\.kvs\(/.test(code)) assert.match(code, /^import cf from 'cloudfront';$/m, `${name}.js uses cf without importing it`);
   }
 });
+
+test("visit counting: only consent and events pass, under the collector's /v1 path", async () => {
+  const amplify = load("amplify-path.js");
+  delete store.standby;
+  assert.equal((await amplify(event("/amplify/v1/consent"))).uri, "/v1/consent");
+  assert.equal((await amplify(event("/amplify/v1/events"))).uri, "/v1/events");
+  for (const uri of ["/amplify/v1/owner/report", "/amplify/v1/consent/", "/amplify/", "/amplify/v1/../v1/events"]) {
+    assert.equal((await amplify(event(uri))).statusCode, 404, uri);
+  }
+});
+
+test("visit counting answers 503 while standby is on", async () => {
+  const amplify = load("amplify-path.js");
+  store.standby = "on";
+  try {
+    assert.equal((await amplify(event("/amplify/v1/events"))).statusCode, 503);
+  } finally {
+    delete store.standby;
+  }
+});
