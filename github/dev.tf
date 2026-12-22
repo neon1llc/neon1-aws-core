@@ -276,6 +276,13 @@ data "aws_iam_policy_document" "boundary_portal_dev" {
     resources = ["arn:aws:bedrock:us-east-1:${local.account}:inference-profile/us.${var.portal_trin_model_id}", "arn:aws:bedrock:us-*::foundation-model/${var.portal_trin_model_id}", "arn:aws:bedrock:us-east-1::foundation-model/${var.portal_trin_embed_id}"]
   }
 
+  # The shared AI credit ledger (Trin charges it); no table management
+  statement {
+    sid       = "Credits"
+    actions   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:Query"]
+    resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-credits-dev", "arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-credits-dev/index/*"]
+  }
+
 }
 
 resource "aws_iam_policy" "boundary_portal_dev" {
