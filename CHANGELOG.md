@@ -4,6 +4,8 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 ## Unreleased
 
+- `github/`: CI roles read only the parameters they use: the main Terraform role names the five site-stack values instead of all of `/1neon/prod/` and `/neon1-chat/prod/` (which hold Stripe's keys), and neither CI role can read the dev gate's sign-in or session keys. The plan role is denied edge store key reads. The 1NEON and chat Terraform roles can no longer rewrite a function role's trust, grant invoke to anything but the AWS services they wire up, or make a function URL. `scripts/test-iam-guards.py` checks each.
+
 - `edge-dev/`: the config matches the live dev stack again: the two Lambdas run `nodejs24.x`, the bucket policy carries `DenyInsecureTransport`, the budget notifies the account cost-alert topic, and the existing `standby-dev` records are in state. `make plan STACK=edge-dev` shows no changes.
 - `github/`: the infra and plan roles trust this repository by GitHub's immutable subject (owner and repository ID), like 1NEON and chat. GitHub switched `neon1-aws-core` to it at the rename, which the name-based trust did not match, so every CI role assumption failed until now. `infra_repo` and `infra_repo_previous` are gone. In-place update. Applied.
 - `github/`: 1NEON dev's permission ceiling allows texts from its dedicated sender, read from `/1neon/dev/sms/sender_arn` (or `portal_dev_sms_sender_arn`). The plan role may read that one parameter. In-place update. Applied.

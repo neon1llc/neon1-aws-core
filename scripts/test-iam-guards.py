@@ -89,6 +89,17 @@ def check_plan_denies(source: str) -> None:
             raise AssertionError(f"the plan role must deny {action}")
 
 
+# Fail when an app's Terraform role may rewrite a function role's trust (handing it to another account) or
+# open a function to the public through an invoke grant or a function URL.
+def check_function_exposure(source: str) -> None:
+    for name in ("portal", "chat"):
+        policy = source.split(f'data "aws_iam_policy_document" "{name}_terraform"', 1)[1].split('\nresource "', 1)[0]
+        if "iam:UpdateAssumeRolePolicy" in policy:
+            raise AssertionError(f"{name}_terraform must not rewrite function role trust")
+        if "NoPublicFunctions" not in policy or "NoFunctionUrls" not in policy:
+            raise AssertionError(f"{name}_terraform must deny public invoke grants and function URLs")
+
+
 # Report both source checks only after every guard has passed.
 def main() -> int:
     root = Path(__file__).resolve().parents[1]
@@ -98,6 +109,7 @@ def main() -> int:
     check_boundaries(boundaries)
     check_parameter_reads(source)
     check_plan_denies(source)
+    check_function_exposure(source)
     print("IAM trust and boundary source checks passed")
     return 0
 
