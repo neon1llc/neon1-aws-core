@@ -157,3 +157,23 @@ variable "portal_trin_embed_id" {
   type        = string
   default     = "amazon.titan-embed-text-v2:0"
 }
+
+
+# The admin dashboard: its OIDC subject (owner and repository ID as well as name) and production resources
+variable "admin_subject" {
+  description = "OIDC subject prefix for the neon1-admin repository, without the repo: and :ref parts."
+  type        = string
+  default     = "neon1llc@226603321/neon1-admin@1462047412"
+}
+
+variable "admin_prod_bucket" {
+  description = "Admin dashboard prod bucket (created by neon1-admin infra/envs/prod)."
+  type        = string
+  default     = "neon1-admin-prod-353036311148"
+}
+
+variable "admin_prod_distribution_id" {
+  description = "Admin dashboard prod CloudFront distribution; empty until that stack is applied, then set it and apply this stack again."
+  type        = string
+  default     = ""
+}
