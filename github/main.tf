@@ -226,7 +226,7 @@ data "aws_iam_policy_document" "terraform" {
     resources = ["arn:aws:cloudfront::${local.account}:key-value-store/*"]
   }
 
-  # The 1NEON and neon1-chat stacks publish their origins and edge secrets here. Only the names the
+  # The 1NEON, neon1-chat, and neon1-amplify stacks publish their origins and edge secrets here. Only the names the
   # site stack reads: the rest of /1neon/prod/ holds the app's own secrets (Stripe's keys), which the
   # account's default SSM key would decrypt for any role allowed to get them
   statement {
@@ -235,6 +235,7 @@ data "aws_iam_policy_document" "terraform" {
     resources = concat(
       [for name in ["app_bucket_domain", "api_domain", "origin_secret"] : "arn:aws:ssm:us-east-1:${local.account}:parameter/1neon/prod/${name}"],
       [for name in ["api_domain", "origin_secret"] : "arn:aws:ssm:us-east-1:${local.account}:parameter/neon1-chat/prod/${name}"],
+      [for name in ["api_domain", "origin-secret"] : "arn:aws:ssm:us-east-1:${local.account}:parameter/neon1-amplify/prod/${name}"],
     )
   }
 
