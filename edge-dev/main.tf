@@ -35,10 +35,11 @@ locals {
     # answers with the site's not-found page, which loads its own styles and script from /shared
     signin = "default-src 'none'; style-src 'self' 'sha256-${base64sha256(file("${path.module}/../site/functions/signin.css"))}'; script-src 'self' 'sha256-${base64sha256(file("${path.module}/../site/functions/signin.js"))}'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
     site   = join("; ", concat(local.csp_common, ["connect-src 'self'", "upgrade-insecure-requests"]))
-    # Bright uploads and shows a learner's materials straight from its private bucket, by short-lived signed links
+    # Bright uploads and shows a learner's materials straight from its private bucket, by short-lived signed links,
+    # and reaches LiveKit Cloud for the room's audio and video
     bright = join("; ", concat(
       [for d in local.csp_common : d == "img-src 'self' data:" ? "img-src 'self' data: blob: ${local.bright_files}" : d],
-      ["media-src 'self' blob: ${local.bright_files}", "connect-src 'self' ${local.bright_files}", "upgrade-insecure-requests"],
+      ["media-src 'self' blob: ${local.bright_files}", "connect-src 'self' ${local.bright_files} wss://*.livekit.cloud https://*.livekit.cloud", "upgrade-insecure-requests"],
     ))
     # Bright's simulations (pinned Chalk & Code sims): embedded by Bright's own pages only. A few sims carry inline styles
     bright_sims = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'; upgrade-insecure-requests"
