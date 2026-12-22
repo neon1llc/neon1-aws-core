@@ -100,6 +100,14 @@ def check_function_exposure(source: str) -> None:
             raise AssertionError(f"{name}_terraform must deny public invoke grants and function URLs")
 
 
+# Fail when production 1NEON's ceiling reaches dev's buckets or parameters by a loose name pattern.
+def check_prod_ceiling(boundaries: str) -> None:
+    portal = boundaries.split('data "aws_iam_policy_document" "boundary_portal"', 1)[1].split("\ndata ", 1)[0]
+    for loose in ('neon1-1neon-*/*"', 'neon1-1neon-*"', 'parameter/1neon/*"'):
+        if loose in portal:
+            raise AssertionError(f"the production 1NEON boundary must not match dev resources ({loose})")
+
+
 # Report both source checks only after every guard has passed.
 def main() -> int:
     root = Path(__file__).resolve().parents[1]
@@ -110,6 +118,7 @@ def main() -> int:
     check_parameter_reads(source)
     check_plan_denies(source)
     check_function_exposure(source)
+    check_prod_ceiling(boundaries)
     print("IAM trust and boundary source checks passed")
     return 0
 
