@@ -181,6 +181,10 @@ test("dev: nothing is served without the cookie, and a wrong key or forged cooki
 
 test("dev: only Stripe's exact webhook POST passes without the cookie", async () => {
   assert.equal((await dev(devEvent("/1NEON/api/billing/stripe", { method: "POST" }))).uri, "/1NEON/api/billing/stripe");
+  assert.equal((await dev(devEvent("/bright/api/credits/webhook", { method: "POST" }))).uri, "/bright/api/credits/webhook");
+  for (const [uri, method] of [["/bright/api/credits/webhook", "GET"], ["/bright/api/credits/webhook/", "POST"], ["/bright/api/credits/webhookx", "POST"], ["/bright/api/me/credits", "POST"]]) {
+    assert.equal((await dev(devEvent(uri, { method }))).statusCode, 404, `${method} ${uri} stays behind the gate`);
+  }
   for (const [uri, method] of [
     ["/1NEON/api/billing/stripe", "GET"], ["/1NEON/api/billing/stripe/", "POST"], ["/1NEON/api/billing/stripex", "POST"],
     ["/1NEON/api/billing/stripe/x", "POST"], ["/1NEON/api/billing", "POST"], ["/1NEON/api/me", "POST"], ["/chat/api/x", "POST"], ["/", "POST"],
