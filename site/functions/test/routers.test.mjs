@@ -150,7 +150,7 @@ const devStore = { session: "k".repeat(40), release: "aaaaaaaaaaaa", "branch:fea
 function loadDev() {
   const cf = { kvs: () => ({ get: async (key) => { const v = devStore[key]; if (v === undefined) throw new Error("not found"); return v; } }) };
   const ctx = { cf, crypto };
-  const code = readFileSync(new URL("../dev-router.js", import.meta.url), "utf8").replace(/^import .*$/gm, "");
+  const code = readFileSync(new URL("../dev-router.js", import.meta.url), "utf8").replace(/import \w+ from ?["'][\w-]+["'];?/g, "");
   vm.runInNewContext(code, ctx);
   return ctx.handler;
 }
@@ -391,7 +391,7 @@ test("the functions never put await inside a call's arguments, which CloudFront 
 test("every function that reads the store imports cloudfront", () => {
   for (const name of ["site-router", "portal-router", "catchall", "standby-guard", "dev-router"]) {
     const code = readFileSync(new URL(`../${name}.js`, import.meta.url), "utf8");
-    if (/\bcf\.kvs\(/.test(code)) assert.match(code, /^import cf from 'cloudfront';$/m, `${name}.js uses cf without importing it`);
+    if (/\bcf\.kvs\(/.test(code)) assert.match(code, /(^|;)import cf from ?["']cloudfront["'];/m, `${name}.js uses cf without importing it`);
   }
 });
 

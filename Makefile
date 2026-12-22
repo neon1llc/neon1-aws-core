@@ -36,10 +36,10 @@ validate: ## Validate each stack without touching remote state
 		terraform -chdir=$$s validate -no-color || exit 1; \
 	done
 
-dev-router: ## Rebuild site/functions/dev-router.js from the live routers and dev-gate.js
+dev-router: node_modules ## Rebuild site/functions/dev-router.js from the live routers and dev-gate.js
 	node site/functions/build-dev.mjs
 
-test: ## Run Terraform validation tests and the site function fixtures
+test: node_modules ## Run Terraform validation tests and the site function fixtures
 	node site/functions/build-dev.mjs --check
 	node --test site/functions/test/routers.test.mjs site/functions/test/dev-auth.test.mjs site/functions/test/not-found-edge.test.mjs
 	python3 scripts/test-iam-guards.py
@@ -50,6 +50,11 @@ test: ## Run Terraform validation tests and the site function fixtures
 			terraform -chdir="$$s" test -no-color || exit 1; \
 		fi; \
 	done
+
+# esbuild, pinned in package-lock.json, for make dev-router and its check
+node_modules: package-lock.json
+	npm ci --ignore-scripts --no-audit --no-fund
+	@touch node_modules
 
 # CI always has Docker, so only a local run without either tool skips
 lint: ## Lint with tflint
