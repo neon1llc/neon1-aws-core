@@ -80,6 +80,15 @@ def check_parameter_reads(source: str) -> None:
             raise AssertionError(f"{sid} must not reach the dev gate's keys under /neon1-site/dev/")
 
 
+# Fail when the plan role, which every pull request can assume, may read edge store keys (the dev gate's
+# cookie-signing key is one) through AWS's read-only policy.
+def check_plan_denies(source: str) -> None:
+    no_data = statement_block(source.split('data "aws_iam_policy_document" "plan"', 1)[1], "NoData")
+    for action in ("cloudfront-keyvaluestore:GetKey", "cloudfront-keyvaluestore:ListKeys"):
+        if f'"{action}"' not in no_data:
+            raise AssertionError(f"the plan role must deny {action}")
+
+
 # Report both source checks only after every guard has passed.
 def main() -> int:
     root = Path(__file__).resolve().parents[1]
@@ -88,6 +97,7 @@ def main() -> int:
     check_trust(source)
     check_boundaries(boundaries)
     check_parameter_reads(source)
+    check_plan_denies(source)
     print("IAM trust and boundary source checks passed")
     return 0
 

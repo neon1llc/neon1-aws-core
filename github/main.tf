@@ -473,6 +473,8 @@ data "aws_iam_policy_document" "plan" {
       "cognito-idp:AdminGetUser", "cognito-idp:AdminListGroupsForUser", "cognito-idp:AdminListUserAuthEvents", "cognito-idp:ListUsers", "cognito-idp:ListUsersInGroup",
       "identitystore:DescribeUser", "identitystore:ListUsers",
       "sqs:ReceiveMessage", "kinesis:GetRecords",
+      # Edge stores hold the dev gate's cookie-signing key; Terraform owns the stores, never their keys
+      "cloudfront-keyvaluestore:GetKey", "cloudfront-keyvaluestore:ListKeys",
     ]
     resources = ["*"]
   }
