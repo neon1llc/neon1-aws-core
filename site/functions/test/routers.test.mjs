@@ -330,6 +330,7 @@ test("standby off: no key, an unknown value, or a failed read changes nothing", 
       ["portal-router.js", event("/1NEON/me"), (r) => r.uri === "/1NEON/index.html"],
       ["catchall.js", event("/x", { host: "t.neon1.tech" }), (r) => r.statusCode === 404],
       ["standby-guard.js", event("/1NEON/api/me"), (r) => r.uri === "/1NEON/api/me"],
+      ["bright-router.js", event("/bright/family/"), (r) => r.uri === "/bright/index.html"],
     ]) assert.ok(expect(await loadWith(file, k)(e)), `${file} ${JSON.stringify(keys)}`);
   }
 });
@@ -339,6 +340,7 @@ test("standby: the switch block is the same in the site router, the portal route
   assert.ok(block("site-router.js"));
   assert.equal(block("portal-router.js"), block("site-router.js"));
   assert.equal(block("catchall.js"), block("site-router.js"));
+  assert.equal(block("bright-router.js"), block("site-router.js"));
 });
 
 test("standby on dev: standby-dev serves the screen itself behind the gate, and the dev host has no standby", async () => {
@@ -384,7 +386,7 @@ test("standby-dev: a dev sign-in carries over with a one-minute pass, and nothin
 
 
 test("the functions never put await inside a call's arguments, which CloudFront Functions reject", () => {
-  for (const f of ["site-router.js", "portal-router.js", "catchall.js", "standby-guard.js", "dev-gate.js", "dev-router.js"]) {
+  for (const f of ["site-router.js", "portal-router.js", "bright-router.js", "catchall.js", "standby-guard.js", "dev-gate.js", "dev-router.js"]) {
     assert.doesNotMatch(readFileSync(new URL(`../${f}`, import.meta.url), "utf8"), /\(\s*await /, f);
   }
 });
@@ -393,7 +395,7 @@ test("the functions never put await inside a call's arguments, which CloudFront 
 // CloudFront has no global `cf`: a function that reads the store must import it, or every request it
 // handles fails. The fake above hides a missing import, so the files are read as text here
 test("every function that reads the store imports cloudfront", () => {
-  for (const name of ["site-router", "portal-router", "catchall", "standby-guard", "dev-router"]) {
+  for (const name of ["site-router", "portal-router", "bright-router", "catchall", "standby-guard", "dev-router"]) {
     const code = readFileSync(new URL(`../${name}.js`, import.meta.url), "utf8");
     if (/\bcf\.kvs\(/.test(code)) assert.match(code, /(^|;)import cf from ?["']cloudfront["'];/m, `${name}.js uses cf without importing it`);
   }
@@ -431,4 +433,39 @@ test("dev: Bright routes stay behind the gate and preserve other paths", async (
     assert.equal((await dev(devEvent(uri, { cookies }))).statusCode, 404);
   }
   assert.equal((await dev(devEvent("/1NEON/", { cookies }))).uri, "/1NEON/index.html");
+});
+
+
+// --- neon1.tech/bright: bright-router.js, the same paths dev-gate.js lets through, with no gate ---
+
+test("bright: app routes get the shell, its files and sims pass, and anything else is not found", async () => {
+  const bright = loadWith("bright-router.js", {});
+  for (const uri of ["/bright/", "/bright/courses/", "/bright/courses/chalk-and-code/lessons/coding.loops-and-patterns.repeat-blocks/try/", "/bright/family/", "/bright/join/invite/"]) {
+    assert.equal((await bright(event(uri))).uri, "/bright/index.html", uri);
+  }
+  for (const uri of ["/bright/assets/index-abcd.js", "/bright/fonts/figtree-latin-wght-normal.woff2", "/bright/sims/fraction-bars/preview.png", "/bright/sims/lib/p5.min.js", "/bright/sims/phet/ohms-law/1.4.12/ohms-law_en.html"]) {
+    assert.equal((await bright(event(uri))).uri, uri, uri);
+  }
+  assert.equal((await bright(event("/bright/sims/fraction-bars/"))).uri, "/bright/sims/fraction-bars/index.html");
+  for (const uri of ["/brightx", "/bright.html", "/bright/assets/../secret", "/bright/index.php", "/bright/a b/", "/bright/sims/../secret", "/bright/sims/a/b/c.js", "/bright/sims/phet/ohms-law/../x_en.html", "/bright/sims/phet/ohms-law/1.4.12/other.js"]) {
+    const r = await bright(event(uri));
+    assert.equal(r.statusCode, 404, uri);
+    assert.equal(r.headers["cache-control"].value, "no-store");
+    assert.equal(r.body.data, (await site(event("/nope"))).body.data);
+  }
+});
+
+test("bright: the bare path and www redirect keep their query", async () => {
+  const bright = loadWith("bright-router.js", {});
+  assert.equal((await bright(event("/bright", { qs: { code: { value: "abc" } } }))).headers.location.value, "/bright/?code=abc");
+  const r = await bright(event("/bright/family/", { host: "www.neon1.tech", qs: { a: { value: "1" } } }));
+  assert.equal(r.statusCode, 301);
+  assert.equal(r.headers.location.value, "https://neon1.tech/bright/family/?a=1");
+});
+
+test("bright: standby on sends every Bright page to the screen", async () => {
+  const bright = loadWith("bright-router.js", { standby: "on" });
+  const r = await bright(event("/bright/family/"));
+  assert.equal(r.statusCode, 302);
+  assert.equal(r.headers.location.value, "https://standby.neon1.tech/0.02114327026183836867574769946219965694743118463914");
 });

@@ -35,3 +35,12 @@ variable "expected_account_id" {
     error_message = "expected_account_id must be a 12-digit AWS account ID."
   }
 }
+
+
+# Serve Bright at /bright. Off until neon1-bright infra/envs/prod is applied and has published
+# /bright/prod/api_domain and /bright/prod/origin_secret, since the plan reads both
+variable "bright" {
+  description = "Route /bright and /bright/api/* to Bright's production stack."
+  type        = bool
+  default     = false
+}

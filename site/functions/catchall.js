@@ -27,7 +27,7 @@ var kvs = cf.kvs();
 // The standby switch: the "standby" key in the release store names the one screen every address goes to.
 // "on" is the logo alone, at /0.02114327026183836867574769946219965694743118463914; no key, or any other value, is off. A new reason (say
 // /maintenance) is a line here and in standbyFile, a page under standby/, and its name as the key's value.
-// site-router.js, portal-router.js, and catchall.js carry this same block, and a test checks they match
+// site-router.js, portal-router.js, bright-router.js, and catchall.js carry this same block, and a test checks they match
 function standbyPage(v) {
   if (v === "on") return "/0.02114327026183836867574769946219965694743118463914";
   return "";

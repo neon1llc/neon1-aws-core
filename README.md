@@ -37,11 +37,12 @@ Changes move through neon1's four [release levels](https://github.com/neon1llc/n
 
 | Repository | Owns | Reads from others | Deploys |
 |---|---|---|---|
-| neon1-aws-core | The neon1.tech distribution, certificate, and apex and `www` records (`site/`); the SOA, CAA, and apex mail records (`dns/`); every GitHub role and boundary (`github/`) | `/1neon/prod/*` and `/neon1-chat/prod/*` in SSM | `site` and `dns` on push to main; `github` by hand |
+| neon1-aws-core | The neon1.tech distribution, certificate, and apex and `www` records (`site/`); the SOA, CAA, and apex mail records (`dns/`); every GitHub role and boundary (`github/`) | `/1neon/prod/*`, `/neon1-chat/prod/*`, and, with `bright` on, `/bright/prod/*` in SSM | `site` and `dns` on push to main; `github` by hand |
 | neon1-app-core | Shared app code: `@neon1/tokens`, `@neon1/ui`, `@neon1/portal` | Nothing | Packages to GitHub Packages |
 | neon1-site | The marketing site's files | Nothing | Bucket sync and invalidation on push to main |
 | neon1-1NEON | The portal's buckets, table, functions, user pool, HTTP API, and alarms | Nothing | Terraform and app deploys on push to main |
 | neon1-chat | The assistant's table, function, HTTP API, alarms, and corpus | Nothing | Terraform (which ships the code) on push to main |
+| neon1-bright | Bright's table, function, HTTP API, sign-in client, materials bucket, and alarms | 1NEON's user pool | Terraform by hand (not yet in production) |
 
 The SSM parameters are the shared contract. 1NEON publishes `app_bucket_domain` and `api_domain`, and the assistant publishes `api_domain` and `origin_secret`. The `site` stack reads them on each apply, so a first bootstrap goes in this order: the `github` stack by hand, then 1NEON's and the assistant's Terraform, then `site`.
 

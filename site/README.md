@@ -25,6 +25,15 @@ The distribution also serves the 1NEON portal (neon1llc/neon1-1NEON):
 
 The portal's origin domains come from SSM parameters `/1neon/prod/app_bucket_domain` and `/1neon/prod/api_domain`, which the 1NEON stack publishes. Apply that stack before this one.
 
+## Bright at /bright
+
+With `bright = true` the distribution also serves Bright (neon1llc/neon1-bright, `infra/envs/prod`), the way `edge-dev/` serves it on dev but without the dev gate or noindex (`bright.tf`):
+
+- `/bright/api/*` goes to Bright's HTTP API with its secret header, uncached, with the portal API's request policy and the standby guard.
+- `/bright/sims/phet/*`, `/bright/sims/*`, and `/bright*` serve Bright's files from `bright/` in this bucket, outside the site's releases, each with its own headers. `functions/bright-router.js` lets through the same paths as the dev gate and gives app routes the shell. The order matters, and a test checks it.
+
+`bright` is off by default, because the plan reads `/bright/prod/api_domain` and `/bright/prod/origin_secret`. Apply Bright's production stack first, then turn it on. The CI roles in `github/` may read those two names.
+
 ## MTA-STS host
 
 `mta-sts.neon1.tech` is an alias on the same distribution, covered by the wildcard certificate. Both routers send every path on it except `/.well-known/mta-sts.txt` to the apex, so it serves only the MTA-STS policy (from neon1-site). The `_mta-sts` record that versions the policy is in `dns/`.
