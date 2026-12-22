@@ -21,6 +21,14 @@ data "aws_iam_policy_document" "boundary_portal" {
     resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/${local.portal_prefix}*"]
   }
 
+  # The shared AI credit ledger (one table per stage, neon1-credits-<stage>): reads, and appends of entries. It is shared with
+  # Bright and admin, so one account has one balance; 1NEON's Neo and Trin charge it. No table management
+  statement {
+    sid       = "Credits"
+    actions   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:Query"]
+    resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-credits-*", "arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-credits-*/index/*"]
+  }
+
   # Objects in its own (production) buckets, including the scanner's tags and versions; dev's buckets end in -dev
   statement {
     sid = "Objects"
