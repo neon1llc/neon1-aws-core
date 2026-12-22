@@ -69,6 +69,14 @@ def check_boundaries(source: str) -> None:
         raise AssertionError("a function boundary grants wildcard DynamoDB actions")
 
 
+# Fail when a CI role may read a whole parameter path that also holds app or sign-in secrets. SecureStrings
+# under the account's default SSM key decrypt for any role allowed to get them, so names must be exact.
+def check_parameter_reads(source: str) -> None:
+    for path in ("/1neon/prod/*", "/neon1-chat/prod/*"):
+        if f"parameter{path}" in statement_block(source, "PortalParameters"):
+            raise AssertionError(f"the Terraform role must read named parameters, not {path}")
+
+
 # Report both source checks only after every guard has passed.
 def main() -> int:
     root = Path(__file__).resolve().parents[1]
@@ -76,6 +84,7 @@ def main() -> int:
     boundaries = (root / "github" / "boundaries.tf").read_text()
     check_trust(source)
     check_boundaries(boundaries)
+    check_parameter_reads(source)
     print("IAM trust and boundary source checks passed")
     return 0
 
