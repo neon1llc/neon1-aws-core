@@ -59,7 +59,7 @@ def check_boundaries(source: str) -> None:
     required = [
         ('actions   = ["dynamodb:GetItem"', portal_table),
         ('resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/${local.portal_prefix}*"]', portal_table),
-        ('resources = ["arn:aws:s3:::neon1-1neon-*/*"]', portal_objects),
+        ('resources = ["arn:aws:s3:::neon1-1neon-*-prod/*"]', portal_objects),
         ('actions   = ["dynamodb:UpdateItem"]', chat_counters),
         ('resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/${local.chat_prefix}"]', chat_counters),
     ]
