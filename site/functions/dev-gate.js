@@ -105,6 +105,8 @@ async function handler(event) {
   var key = await sessionKey();
   var now = Math.floor(Date.now() / 1000);
   var host = request.headers.host ? request.headers.host.value : "";
+  // Stripe's test-mode webhook has no cookie; 1NEON checks its signature, so only this exact POST skips the gate
+  if (uri === "/1NEON/api/billing/stripe" && request.method === "POST") return request;
   if (key.length < 32 || !signedIn(request, key, now)) {
     if (PAGE_FILES.test(uri)) return siteHandler(event);
     if (host !== STANDBY_DEV || key.length < 32) return closed();

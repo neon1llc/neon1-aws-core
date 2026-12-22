@@ -184,6 +184,7 @@ async function handler(event) {
   var key = await sessionKey();
   var now = Math.floor(Date.now() / 1000);
   var host = request.headers.host ? request.headers.host.value : "";
+  if (uri === "/1NEON/api/billing/stripe" && request.method === "POST") return request;
   if (key.length < 32 || !signedIn(request, key, now)) {
     if (PAGE_FILES.test(uri)) return siteHandler(event);
     if (host !== STANDBY_DEV || key.length < 32) return closed();

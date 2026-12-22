@@ -157,10 +157,10 @@ function loadDev() {
 const dev = loadDev();
 
 /** A dev request with cookies (name -> value) */
-function devEvent(uri, { cookies = {}, qs = {} } = {}) {
+function devEvent(uri, { cookies = {}, qs = {}, method = "GET" } = {}) {
   const c = {};
   for (const [k, v] of Object.entries(cookies)) c[k] = { value: v };
-  return { request: { uri, headers: { host: { value: "dev.neon1.tech" } }, querystring: qs, cookies: c } };
+  return { request: { uri, method, headers: { host: { value: "dev.neon1.tech" } }, querystring: qs, cookies: c } };
 }
 
 /** The cookie dev-auth.mjs sets after a sign-in, signed with the store's session key */
@@ -177,6 +177,14 @@ test("dev: nothing is served without the cookie, and a wrong key or forged cooki
   assert.equal((await dev(devEvent("/__signin", { qs: { k: { value: devStore.session } } }))).statusCode, 404);
   const future = Math.floor(Date.now() / 1000) + 1000;
   assert.equal((await dev(devEvent("/", { cookies: { n1dev: `${future}.deadbeef` } }))).statusCode, 404);
+});
+
+test("dev: only Stripe's exact webhook POST passes without the cookie", async () => {
+  assert.equal((await dev(devEvent("/1NEON/api/billing/stripe", { method: "POST" }))).uri, "/1NEON/api/billing/stripe");
+  for (const [uri, method] of [
+    ["/1NEON/api/billing/stripe", "GET"], ["/1NEON/api/billing/stripe/", "POST"], ["/1NEON/api/billing/stripex", "POST"],
+    ["/1NEON/api/billing/stripe/x", "POST"], ["/1NEON/api/billing", "POST"], ["/1NEON/api/me", "POST"], ["/chat/api/x", "POST"], ["/", "POST"],
+  ]) assert.equal((await dev(devEvent(uri, { method }))).statusCode, 404, method + " " + uri);
 });
 
 test("dev: a stranger gets neon1.tech's not-found page, and only the files it loads", async () => {
