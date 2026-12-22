@@ -61,7 +61,7 @@ def check_boundaries(source: str) -> None:
     required = [
         ('actions   = ["dynamodb:GetItem"', portal_table),
         ('resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/${local.portal_prefix}*"]', portal_table),
-        ('resources = ["arn:aws:s3:::neon1-1neon-*/*"]', portal_objects),
+        ('resources = ["arn:aws:s3:::neon1-1neon-*-prod/*"]', portal_objects),
         ('actions   = ["dynamodb:UpdateItem"]', chat_counters),
         ('resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/${local.chat_prefix}"]', chat_counters),
     ]
@@ -71,6 +71,46 @@ def check_boundaries(source: str) -> None:
         raise AssertionError("a function boundary grants wildcard DynamoDB actions")
 
 
+# Fail when a CI role may read a whole parameter path that also holds app or sign-in secrets. SecureStrings
+# under the account's default SSM key decrypt for any role allowed to get them, so names must be exact.
+def check_parameter_reads(source: str) -> None:
+    for path in ("/1neon/prod/*", "/neon1-chat/prod/*"):
+        if f"parameter{path}" in statement_block(source, "PortalParameters"):
+            raise AssertionError(f"the Terraform role must read named parameters, not {path}")
+    for sid in ("DevParamsRead", "FindDev"):
+        if "parameter/neon1-site/dev/*" in statement_block(source, sid):
+            raise AssertionError(f"{sid} must not reach the dev gate's keys under /neon1-site/dev/")
+
+
+# Fail when the plan role, which every pull request can assume, may read edge store keys (the dev gate's
+# cookie-signing key is one) through AWS's read-only policy.
+def check_plan_denies(source: str) -> None:
+    no_data = statement_block(source.split('data "aws_iam_policy_document" "plan"', 1)[1], "NoData")
+    for action in ("cloudfront-keyvaluestore:GetKey", "cloudfront-keyvaluestore:ListKeys"):
+        if f'"{action}"' not in no_data:
+            raise AssertionError(f"the plan role must deny {action}")
+
+
+# Fail when an app's Terraform role may rewrite a function role's trust (handing it to another account) or
+# open a function to the public through an invoke grant or a function URL.
+def check_function_exposure(source: str) -> None:
+    for name in ("portal", "chat"):
+        policy = source.split(f'data "aws_iam_policy_document" "{name}_terraform"', 1)[1].split('\nresource "', 1)[0]
+        if "iam:UpdateAssumeRolePolicy" in policy:
+            raise AssertionError(f"{name}_terraform must not rewrite function role trust")
+        if "NoPublicFunctions" not in policy or "NoFunctionUrls" not in policy:
+            raise AssertionError(f"{name}_terraform must deny public invoke grants and function URLs")
+
+
+# Fail when production 1NEON's ceiling reaches dev's buckets or parameters by a loose name pattern.
+def check_prod_ceiling(boundaries: str) -> None:
+    portal = boundaries.split('data "aws_iam_policy_document" "boundary_portal"', 1)[1].split("\ndata ", 1)[0]
+    for loose in ('neon1-1neon-*/*"', 'neon1-1neon-*"', 'parameter/1neon/*"'):
+        if loose in portal:
+            raise AssertionError(f"the production 1NEON boundary must not match dev resources ({loose})")
+
+
+# Report both source checks only after every guard has passed.
 def main() -> int:
     """Run both checks on the github stack and report success only after every guard passes."""
     root = Path(__file__).resolve().parents[1]
@@ -78,6 +118,10 @@ def main() -> int:
     boundaries = (root / "github" / "boundaries.tf").read_text()
     check_trust(source)
     check_boundaries(boundaries)
+    check_parameter_reads(source)
+    check_plan_denies(source)
+    check_function_exposure(source)
+    check_prod_ceiling(boundaries)
     print("IAM trust and boundary source checks passed")
     return 0
 

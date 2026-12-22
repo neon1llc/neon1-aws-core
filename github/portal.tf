@@ -75,6 +75,27 @@ resource "aws_iam_role" "portal_terraform" {
 
 # Everything infra/envs/prod creates, each scoped to 1NEON's names where AWS allows
 data "aws_iam_policy_document" "portal_terraform" {
+  # A workflow can't open a function to the internet or another account: invoke grants go only to the
+  # AWS services this stack wires up, and no function URL is made. Trust policies are set when a role is
+  # created and otherwise change only by hand, so a workflow can't hand a function role to an outside account
+  statement {
+    sid       = "NoPublicFunctions"
+    effect    = "Deny"
+    actions   = ["lambda:AddPermission"]
+    resources = ["*"]
+    condition {
+      test     = "StringNotEquals"
+      variable = "lambda:Principal"
+      values   = ["apigateway.amazonaws.com", "events.amazonaws.com", "cognito-idp.amazonaws.com", "sns.amazonaws.com"]
+    }
+  }
+  statement {
+    sid       = "NoFunctionUrls"
+    effect    = "Deny"
+    actions   = ["lambda:CreateFunctionUrlConfig", "lambda:UpdateFunctionUrlConfig"]
+    resources = ["*"]
+  }
+
   statement {
     # Listing the state bucket can't be scoped to a prefix
     sid       = "StateList"
@@ -110,12 +131,12 @@ data "aws_iam_policy_document" "portal_terraform" {
     resources = ["arn:aws:lambda:us-east-1:${local.account}:function:${local.portal_prefix}-*"]
   }
 
-  # Roles for 1NEON's own functions and the malware scanner; no other IAM. Reading, tagging, trust,
+  # Roles for 1NEON's own functions and the malware scanner; no other IAM. Reading, tagging,
   # removing a policy, and deleting can't widen what a bounded role can do
   statement {
     sid = "FunctionRoles"
     actions = [
-      "iam:DeleteRole", "iam:GetRole", "iam:TagRole", "iam:UntagRole", "iam:UpdateAssumeRolePolicy",
+      "iam:DeleteRole", "iam:GetRole", "iam:TagRole", "iam:UntagRole",
       "iam:GetRolePolicy", "iam:DeleteRolePolicy", "iam:ListRolePolicies",
       "iam:ListAttachedRolePolicies", "iam:ListInstanceProfilesForRole",
     ]

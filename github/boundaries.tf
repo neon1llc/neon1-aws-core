@@ -21,7 +21,7 @@ data "aws_iam_policy_document" "boundary_portal" {
     resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/${local.portal_prefix}*"]
   }
 
-  # Objects in its own buckets, including the scanner's tags and versions
+  # Objects in its own (production) buckets, including the scanner's tags and versions; dev's buckets end in -dev
   statement {
     sid = "Objects"
     actions = [
@@ -30,22 +30,22 @@ data "aws_iam_policy_document" "boundary_portal" {
       # Locked copies of signed and billing records carry their own retention date
       "s3:PutObjectRetention",
     ]
-    resources = ["arn:aws:s3:::neon1-1neon-*/*"]
+    resources = ["arn:aws:s3:::neon1-1neon-*-prod/*"]
   }
 
   # The scanner watches its bucket through notifications
   statement {
     sid       = "Buckets"
     actions   = ["s3:ListBucket", "s3:GetBucketNotification", "s3:PutBucketNotification"]
-    resources = ["arn:aws:s3:::neon1-1neon-*"]
+    resources = ["arn:aws:s3:::neon1-1neon-*-prod"]
   }
 
-  # Stripe's keys, read once per cold start from SecureString parameters under /1neon/
+  # Stripe's keys, read once per cold start from SecureString parameters under /1neon/prod/ (dev's are its own)
   statement {
     sid     = "Secrets"
     actions = ["ssm:GetParameters"]
     resources = [
-      "arn:aws:ssm:us-east-1:${local.account}:parameter/1neon/*",
+      "arn:aws:ssm:us-east-1:${local.account}:parameter/1neon/prod/*",
       # neon1-notify's reply secret, which signs the Reply-To on project messages
       "arn:aws:ssm:us-east-1:${local.account}:parameter/neon1-notify/prod/reply_secret",
     ]
