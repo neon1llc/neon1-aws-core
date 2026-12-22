@@ -43,6 +43,9 @@ locals {
     ))
     # Bright's simulations (pinned Chalk & Code sims): embedded by Bright's own pages only. A few sims carry inline styles
     bright_sims = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'; upgrade-insecure-requests"
+    # PhET's sims, pinned by checksum in neon1-bright: each build is one file with inline scripts, and newer builds compile
+    # code at load, so this path alone allows both. Nothing may load from or report to another site, which also stops PhET's own analytics
+    bright_phet = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'; upgrade-insecure-requests"
     # The portal also loads Cloudflare Turnstile, the bot check on its sign-up form (script and its frame)
     portal = join("; ", concat(
       [for d in local.csp_common : d == "script-src 'self'" ? "script-src 'self' https://challenges.cloudflare.com" : d],
@@ -275,7 +278,7 @@ resource "aws_cloudfront_response_headers_policy" "dev" {
     }
     content_type_options { override = true }
     frame_options {
-      frame_option = each.key == "bright_sims" ? "SAMEORIGIN" : "DENY"
+      frame_option = contains(["bright_sims", "bright_phet"], each.key) ? "SAMEORIGIN" : "DENY"
       override     = true
     }
     referrer_policy {
@@ -500,6 +503,31 @@ resource "aws_cloudfront_distribution" "dev" {
     }
   }
 
+  # PhET's pinned sims, listed before /bright/sims/* so they get their own policy
+  dynamic "ordered_cache_behavior" {
+    for_each = var.bright ? [1] : []
+    content {
+      path_pattern               = "/bright/sims/phet/*"
+      target_origin_id           = "s3-dev"
+      viewer_protocol_policy     = "redirect-to-https"
+      allowed_methods            = ["GET", "HEAD"]
+      cached_methods             = ["GET", "HEAD"]
+      compress                   = true
+      cache_policy_id            = local.caching_optimized_policy
+      response_headers_policy_id = aws_cloudfront_response_headers_policy.dev["bright_phet"].id
+
+      function_association {
+        event_type   = "viewer-request"
+        function_arn = aws_cloudfront_function.dev_router.arn
+      }
+
+      lambda_function_association {
+        event_type   = "origin-response"
+        lambda_arn   = aws_lambda_function.dev_not_found.qualified_arn
+        include_body = false
+      }
+    }
+  }
   # Bright's simulations, framed by Bright's Try view; listed before /bright* so they keep their own policy
   dynamic "ordered_cache_behavior" {
     for_each = var.bright ? [1] : []

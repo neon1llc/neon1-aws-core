@@ -138,6 +138,8 @@ async function handler(event) {
     if (/^\/bright\/(assets|fonts)\/[a-zA-Z0-9._-]+$/.test(uri)) return request;
     // The pinned simulations are static files; a sim's folder opens its page
     if (/^\/bright\/sims\/[a-z0-9-]+\/[a-zA-Z0-9._-]+$/.test(uri)) return request;
+    // PhET sims pinned to their last CC BY 4.0 builds: /bright/sims/phet/<sim>/<version>/<sim>_en.html
+    if (/^\/bright\/sims\/phet\/[a-z0-9-]+\/[0-9]+(\.[0-9]+)*\/[a-z0-9-]+_en\.html$/.test(uri)) return request;
     if (/^\/bright\/sims\/[a-z0-9-]+\/$/.test(uri)) {
       request.uri = uri + "index.html";
       return request;
