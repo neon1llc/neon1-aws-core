@@ -403,10 +403,16 @@ test("dev: Bright routes stay behind the gate and preserve other paths", async (
     assert.equal((await dev(devEvent(uri))).statusCode, 404);
     assert.equal((await dev(devEvent(uri, { cookies }))).uri, uri);
   }
+  // The pinned sims are static files; a sim's folder opens its page
+  for (const uri of ["/bright/sims/fraction-bars/index.html", "/bright/sims/fraction-bars/preview.png", "/bright/sims/lib/p5.min.js"]) {
+    assert.equal((await dev(devEvent(uri))).statusCode, 404);
+    assert.equal((await dev(devEvent(uri, { cookies }))).uri, uri);
+  }
+  assert.equal((await dev(devEvent("/bright/sims/fraction-bars/", { cookies }))).uri, "/bright/sims/fraction-bars/index.html");
   // The API answers for itself behind its own behavior
   assert.equal((await dev(devEvent("/bright/api/me"))).statusCode, 404);
   assert.equal((await dev(devEvent("/bright/api/me", { cookies }))).uri, "/bright/api/me");
-  for (const uri of ["/bright/assets/../secret", "/bright/index.php", "/bright/a b/"]) {
+  for (const uri of ["/bright/assets/../secret", "/bright/index.php", "/bright/a b/", "/bright/sims/../secret", "/bright/sims/a/b/c.js"]) {
     assert.equal((await dev(devEvent(uri, { cookies }))).statusCode, 404);
   }
   assert.equal((await dev(devEvent("/1NEON/", { cookies }))).uri, "/1NEON/index.html");

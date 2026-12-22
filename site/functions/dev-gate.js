@@ -134,6 +134,12 @@ async function handler(event) {
     if (uri === "/bright") return go("/bright/");
     if (uri.indexOf("/bright/api/") === 0) return request;
     if (/^\/bright\/(assets|fonts)\/[a-zA-Z0-9._-]+$/.test(uri)) return request;
+    // The pinned simulations are static files; a sim's folder opens its page
+    if (/^\/bright\/sims\/[a-z0-9-]+\/[a-zA-Z0-9._-]+$/.test(uri)) return request;
+    if (/^\/bright\/sims\/[a-z0-9-]+\/$/.test(uri)) {
+      request.uri = uri + "index.html";
+      return request;
+    }
     if (/^\/bright\/([a-zA-Z0-9._-]+\/)*$/.test(uri)) {
       request.uri = "/bright/index.html";
       return request;
