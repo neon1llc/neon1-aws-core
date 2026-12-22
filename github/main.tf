@@ -235,6 +235,8 @@ data "aws_iam_policy_document" "terraform" {
     resources = concat(
       [for name in ["app_bucket_domain", "api_domain", "origin_secret"] : "arn:aws:ssm:us-east-1:${local.account}:parameter/1neon/prod/${name}"],
       [for name in ["api_domain", "origin_secret"] : "arn:aws:ssm:us-east-1:${local.account}:parameter/neon1-chat/prod/${name}"],
+      # Bright's, read only once the site's bright switch is on (neon1-bright infra/envs/prod publishes them)
+      [for name in ["api_domain", "origin_secret"] : "arn:aws:ssm:us-east-1:${local.account}:parameter/bright/prod/${name}"],
     )
   }
 
@@ -486,6 +488,7 @@ locals {
   plan_parameters = concat(
     [for name in ["bucket", "store_arn", "distribution_id", "distribution_arn", "gate_client_id"] : "/neon1-site/dev/${name}"],
     [for name in ["api_domain", "origin_secret"] : "/neon1-chat/prod/${name}"],
+    [for name in ["api_domain", "origin_secret"] : "/bright/prod/${name}"],
     ["/1neon/dev/sms/sender_arn"],
     flatten([for env in ["prod", "dev"] : [for name in ["app_bucket_domain", "api_domain", "origin_secret"] : "/1neon/${env}/${name}"]]),
   )

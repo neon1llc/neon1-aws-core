@@ -1,0 +1,104 @@
+# site/bright.tf - Bright at neon1.tech/bright (resources owned by the neon1llc/neon1-bright repo,
+# infra/envs/prod), when var.bright is on. The same routes and headers as edge-dev's Bright, without
+# the dev gate and noindex: the API through its secret header, Bright's app and sims from bright/ in
+# this stack's bucket, and the pinned PhET sims under their own policy. The behaviors are in main.tf.
+
+
+locals {
+  # Bright uploads and shows a learner's materials straight from its private bucket, by short-lived signed links
+  bright_files = "https://bright-prod-materials-${var.expected_account_id}.s3.us-east-1.amazonaws.com https://bright-prod-materials-${var.expected_account_id}.s3.amazonaws.com"
+
+  bright_csp = {
+    # The site's policy, plus its materials and LiveKit Cloud for the room's audio and video
+    app = join("; ", [
+      "default-src 'self'",
+      "script-src 'self'",
+      "style-src 'self'",
+      "img-src 'self' data: blob: ${local.bright_files}",
+      "font-src 'self'",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+      "frame-ancestors 'none'",
+      "media-src 'self' blob: ${local.bright_files}",
+      "connect-src 'self' ${local.bright_files} wss://*.livekit.cloud https://*.livekit.cloud",
+      "upgrade-insecure-requests",
+    ])
+    # Bright's simulations (pinned Chalk & Code sims): embedded by Bright's own pages only. A few sims carry inline styles
+    sims = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'; upgrade-insecure-requests"
+    # PhET's sims, pinned by checksum in neon1-bright: each build is one file with inline scripts, and newer builds compile
+    # code at load, so this path alone allows both. Nothing may load from or report to another site, which also stops PhET's own analytics
+    phet = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'; upgrade-insecure-requests"
+  }
+}
+
+
+# Published by neon1-bright infra/envs/prod. Apply that stack first
+data "aws_ssm_parameter" "bright" {
+  for_each = var.bright ? toset(["api_domain", "origin_secret"]) : toset([])
+  name     = "/bright/prod/${each.key}"
+}
+
+
+# /bright redirects to /bright/; Bright's files pass, app routes get its shell, anything else is not found
+resource "aws_cloudfront_function" "bright_router" {
+  count   = var.bright ? 1 : 0
+  name    = "neon1-bright-router"
+  runtime = "cloudfront-js-2.0"
+  comment = "Bright: www to the apex, /bright -> /bright/, app routes render the shell"
+  publish = true
+  code    = file("${path.module}/functions/bright-router.js")
+
+  # Reads the standby switch from the site's release store
+  key_value_store_associations = [aws_cloudfront_key_value_store.site_release.arn]
+}
+
+
+# The site's headers with Bright's policy. Only the sims may be framed, and only by Bright's own pages
+resource "aws_cloudfront_response_headers_policy" "bright" {
+  for_each = var.bright ? local.bright_csp : {}
+
+  name    = "neon1-bright-${each.key}-headers"
+  comment = "Bright ${each.key} security headers"
+
+  security_headers_config {
+    content_security_policy {
+      content_security_policy = each.value
+      override                = true
+    }
+    strict_transport_security {
+      access_control_max_age_sec = local.hsts_max_age
+      include_subdomains         = true
+      preload                    = true
+      override                   = true
+    }
+    content_type_options { override = true }
+    frame_options {
+      frame_option = each.key == "app" ? "DENY" : "SAMEORIGIN"
+      override     = true
+    }
+    referrer_policy {
+      referrer_policy = "strict-origin-when-cross-origin"
+      override        = true
+    }
+  }
+
+  custom_headers_config {
+    items {
+      header = "Permissions-Policy"
+      # Bright's room uses the camera, microphone, and screen sharing on its own pages
+      value    = each.key == "app" ? "camera=(self), microphone=(self), display-capture=(self), geolocation=(), payment=(), usb=()" : local.permissions_rule
+      override = true
+    }
+  }
+
+  # S3's own headers say what the origin is and name object versions
+  remove_headers_config {
+    dynamic "items" {
+      for_each = toset(["Server", "x-amz-version-id", "x-amz-server-side-encryption"])
+      content {
+        header = items.value
+      }
+    }
+  }
+}
