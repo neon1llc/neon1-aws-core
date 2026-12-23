@@ -731,12 +731,28 @@ locals {
   cost_alert_topic = "arn:aws:sns:us-east-1:${data.aws_caller_identity.current.account_id}:neon1-cost-alerts"
 }
 
+# December 2026 keeps $5 above the $25.82 its test runs had already spent; later months are $5. The
+# dev-guard stack stops dev at 100%. AWS takes twelve planned months at a time: extend by November 2027
+locals {
+  dev_month_usd = merge(
+    { "2026-12" = "31" },
+    { for m in range(1, 12) : format("2027-%02d", m) => "5" },
+  )
+}
+
 resource "aws_budgets_budget" "dev" {
-  name         = "neon1-dev"
-  budget_type  = "COST"
-  limit_amount = "5"
-  limit_unit   = "USD"
-  time_unit    = "MONTHLY"
+  name        = "neon1-dev"
+  budget_type = "COST"
+  time_unit   = "MONTHLY"
+
+  dynamic "planned_limit" {
+    for_each = local.dev_month_usd
+    content {
+      start_time = "${planned_limit.key}-01_00:00"
+      amount     = planned_limit.value
+      unit       = "USD"
+    }
+  }
 
   cost_filter {
     name   = "TagKeyValue"

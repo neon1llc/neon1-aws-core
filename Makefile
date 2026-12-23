@@ -16,6 +16,7 @@ GITLEAKS_IMAGE := ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79
 DOCKER_RUN     := docker run --rm -u "$$(id -u):$$(id -g)" -v "$(CURDIR):/src" -w /src
 
 .DEFAULT_GOAL := help
+.PHONY: dev-status dev-stop dev-lift dev-guard-test dev-guard-check
 .PHONY: help check fmt fmt-check validate test lint sec secrets dev-router plan apply stack account
 
 
@@ -43,6 +44,7 @@ test: node_modules ## Run Terraform validation tests and the site function fixtu
 	node site/functions/build-dev.mjs --check
 	node --test site/functions/test/routers.test.mjs site/functions/test/dev-auth.test.mjs site/functions/test/not-found-edge.test.mjs
 	python3 scripts/test-iam-guards.py
+	node --test dev-guard/lambda/estimate.test.mjs
 	@for s in $(STACKS); do \
 		if find "$$s" -maxdepth 2 -name '*.tftest.hcl' -print -quit | grep -q .; then \
 			echo "terraform test $$s"; \
@@ -121,3 +123,21 @@ help: ## Show targets
 		/^[a-z-]+:.*## / {printf "  %-12s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 	@echo ""
 	@echo "Stacks: $(STACKS)"
+
+
+##@ Dev spend guard
+
+dev-status: ## Show dev's estimated spend, its limits, and whether it is stopped
+	scripts/dev-guard.sh status
+
+dev-stop: ## Stop dev now
+	scripts/dev-guard.sh stop
+
+dev-lift: ## Start dev again; DAY=3 raises today's limit, MONTH=40 this month's
+	scripts/dev-guard.sh lift $(or $(DAY),0) $(or $(MONTH),0)
+
+dev-guard-test: ## Prove the stop and the lift on a throwaway role
+	scripts/dev-guard.sh test
+
+dev-guard-check: ## Fail if a dev role is missing from the guard
+	scripts/dev-guard.sh check
