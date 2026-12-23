@@ -133,7 +133,7 @@ data "aws_iam_policy_document" "boundary_chat" {
   statement {
     sid       = "Logs"
     actions   = ["logs:CreateLogStream", "logs:PutLogEvents"]
-    resources = ["arn:aws:logs:us-east-1:${local.account}:log-group:/aws/lambda/${local.chat_prefix}*"]
+    resources = ["arn:aws:logs:us-east-1:${local.account}:log-group:/aws/lambda/${local.chat_prefix}*", "arn:aws:logs:us-east-1:${local.account}:log-group:/aws/lambda/neon1-chat-dev*"]
   }
 
   # Model calls only, to the one model the assistant is set up with (directly or through its US
@@ -147,7 +147,7 @@ data "aws_iam_policy_document" "boundary_chat" {
   statement {
     sid       = "Counters"
     actions   = ["dynamodb:UpdateItem"]
-    resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/${local.chat_prefix}"]
+    resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/${local.chat_prefix}", "arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-chat-dev"]
   }
 }
 

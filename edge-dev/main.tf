@@ -150,11 +150,11 @@ data "aws_acm_certificate" "site" {
 }
 
 
-# The assistant's API and the secret header it requires (neon1-chat's Terraform). Dev uses the live
-# assistant: it only answers questions, so nothing dev does can change it
+# The assistant's API and the secret header it requires: dev's own copy (neon1-chat's Terraform, env = dev),
+# so the dev corpus and the live one can differ
 data "aws_ssm_parameter" "chat" {
   for_each = toset(["api_domain", "origin_secret"])
-  name     = "/neon1-chat/prod/${each.key}"
+  name     = "/neon1-chat/dev/${each.key}"
 }
 
 
