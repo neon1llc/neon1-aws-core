@@ -235,7 +235,7 @@ data "aws_iam_policy_document" "boundary_portal_dev" {
   # Only a pool tagged Environment=dev; production's carries Environment=prod
   statement {
     sid       = "Directory"
-    actions   = ["cognito-idp:AdminGetUser", "cognito-idp:AdminCreateUser", "cognito-idp:AdminDisableUser", "cognito-idp:AdminEnableUser", "cognito-idp:AdminUserGlobalSignOut"]
+    actions   = ["cognito-idp:AdminGetUser", "cognito-idp:AdminCreateUser", "cognito-idp:AdminDisableUser", "cognito-idp:AdminEnableUser", "cognito-idp:AdminUserGlobalSignOut", "cognito-idp:AdminDeleteUser"]
     resources = ["arn:aws:cognito-idp:us-east-1:${local.account}:userpool/*"]
     condition {
       test     = "StringEquals"
