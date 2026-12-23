@@ -1,5 +1,6 @@
 // dev-guard/lambda/index.mjs - Every five minutes, estimates what dev has cost from its usage counts, sends a
-// phone alert at each warning, and stops dev at the limit. Billing data runs hours late; usage counts don't.
+// phone alert at each amount passed. It never stops dev by itself; `make dev-stop` does that by hand. Billing
+// data runs hours late; usage counts don't.
 //
 // scripts/dev-guard.sh sends the requests a person makes: status, stop, lift and test.
 
@@ -8,7 +9,7 @@ import { DescribeRuleCommand, DisableRuleCommand, EnableRuleCommand, EventBridge
 import { AttachRolePolicyCommand, AttachUserPolicyCommand, DetachRolePolicyCommand, DetachUserPolicyCommand, IAMClient, ListAttachedRolePoliciesCommand } from "@aws-sdk/client-iam";
 import { InvokeCommand, LambdaClient } from "@aws-sdk/client-lambda";
 import { GetParameterCommand, PutParameterCommand, SSMClient } from "@aws-sdk/client-ssm";
-import { decide, estimate, largest, limitFor } from "./estimate.mjs";
+import { alerts, estimate, largest, limitFor } from "./estimate.mjs";
 
 const config = JSON.parse(process.env.CONFIG ?? "{}");
 const cloudwatch = new CloudWatchClient({});
@@ -110,8 +111,8 @@ async function lift(state) {
 
 async function load(day) {
   const state = JSON.parse((await ssm.send(new GetParameterCommand({ Name: config.state }))).Parameter.Value);
-  // Warnings and a raised day limit last one UTC day; a stop lasts until someone lifts it
-  return state.day === day ? state : { day, told: [], paused: state.paused, stopped: state.stopped, monthStop: state.month === day.slice(0, 7) ? state.monthStop : undefined, month: day.slice(0, 7) };
+  // Alerts repeat each UTC day; a stop lasts until someone lifts it
+  return state.day === day ? state : { day, told: [], paused: state.paused, stopped: state.stopped };
 }
 
 const save = (state) => ssm.send(new PutParameterCommand({ Name: config.state, Value: JSON.stringify(state), Type: "String", Overwrite: true }));
@@ -158,45 +159,29 @@ export async function handler(event = {}) {
     await detach([config.canary.role]);
     await resume([config.canary.rule]);
     await lift(state);
-    if (event.dayStop) state.dayStop = Number(event.dayStop);
-    if (event.monthStop) Object.assign(state, { month: day.slice(0, 7), monthStop: Number(event.monthStop) });
     await save(state);
     return state;
   }
 
   const spent = estimate(await usage(now));
   const limits = {
-    warnings: config.warnings,
-    dayStop: state.dayStop ?? config.dayStop,
-    monthStop: state.monthStop ?? limitFor(day.slice(0, 7), config.monthStop),
+    day: config.day,
+    month: limitFor(day.slice(0, 7), config.month),
     told: state.told,
   };
   console.log(JSON.stringify({ event: "estimate", today: spent.today, month: spent.month, byKind: spent.byKind, stopped: !!state.stopped }));
   if (event.do === "status") return { spent, limits, state };
 
-  // The budget's own stop only denies the roles, so finish it here: the schedules and the operator
-  if (!state.stopped && await denied(config.roles[0])) {
-    await stop(state);
-    await save(state);
-    await tell("Dev is stopped: monthly budget reached", `AWS billing shows dev at its monthly limit. Production is not affected. ${HOW}`, `budget-${day}`);
-    return { stopped: "budget" };
-  }
   if (state.stopped) return { stopped: true };
 
-  const next = decide(spent, limits);
-  const detail = `Largest today: ${largest(spent.byKind) || "nothing over a cent"}.`;
-  if (next.stop) {
-    await stop(state);
-    await save(state);
-    const which = next.stop === "day" ? `$${spent.today.toFixed(2)} today, over the $${limits.dayStop.toFixed(2)} daily limit` : `$${spent.month.toFixed(2)} this month, over the $${limits.monthStop.toFixed(2)} limit`;
-    await tell("Dev is stopped: spend limit reached", `Dev has used about ${which}. ${detail} Production is not affected. ${HOW}`, `stop-${day}`);
-    return { stopped: next.stop };
-  }
-  if (next.warn.length) {
-    const at = Math.max(...next.warn);
-    await tell(`Dev has spent $${spent.today.toFixed(2)} today`, `Past the $${at.toFixed(2)} warning. ${detail} Dev stops at $${limits.dayStop.toFixed(2)}.`, `warn-${day}-${at}`);
-    state.told = [...state.told, ...next.warn];
-    await save(state);
-  }
-  return { today: spent.today, warned: next.warn };
+  const due = alerts(spent, limits);
+  if (!due.length) return { today: spent.today, alerted: [] };
+  const detail = `Largest today: ${largest(spent.byKind) || "nothing over a cent"}. Dev is still running.`;
+  const monthly = due.includes("month");
+  const title = monthly ? `Dev has passed $${limits.month.toFixed(2)} this month` : `Dev has spent $${spent.today.toFixed(2)} today`;
+  const text = monthly ? `It has used about $${spent.month.toFixed(2)}. ${detail}` : `Past the $${Math.max(...due).toFixed(2)} alert. ${detail}`;
+  await tell(title, text, `alert-${day}-${due.at(-1)}`);
+  state.told = [...state.told, ...due];
+  await save(state);
+  return { today: spent.today, alerted: due };
 }

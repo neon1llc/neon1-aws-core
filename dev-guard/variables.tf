@@ -1,4 +1,4 @@
-# dev-guard/variables.tf - Dev's spend limits and the account this stack may touch.
+# dev-guard/variables.tf - Dev's spend alerts and the account this stack may touch.
 
 
 variable "expected_account_id" {
@@ -10,21 +10,15 @@ variable "expected_account_id" {
   }
 }
 
-variable "warnings_usd" {
+variable "day_alerts_usd" {
   description = "Estimated dollars in one UTC day that each send a phone alert."
   type        = list(number)
-  default     = [0.25, 0.5]
-}
-
-variable "day_stop_usd" {
-  description = "Estimated dollars in one UTC day that stop dev."
-  type        = number
-  default     = 1
+  default     = [0.25, 0.5, 1]
 }
 
 # The usual month is $5. December 2026 matches its planned limit in edge-dev
-variable "month_stop_usd" {
-  description = "Estimated dollars in a month that stop dev, by month, with a default."
+variable "month_alert_usd" {
+  description = "Estimated dollars in a month that send a daily phone alert, by month, with a default."
   type        = map(number)
   default     = { default = 5, "2026-12" = 31 }
 }

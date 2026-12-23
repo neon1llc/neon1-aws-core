@@ -127,14 +127,14 @@ help: ## Show targets
 
 ##@ Dev spend guard
 
-dev-status: ## Show dev's estimated spend, its limits, and whether it is stopped
+dev-status: ## Show dev's estimated spend and its alerts
 	scripts/dev-guard.sh status
 
-dev-stop: ## Stop dev now
+dev-stop: ## Stop dev by hand, in an emergency
 	scripts/dev-guard.sh stop
 
-dev-lift: ## Start dev again; DAY=3 raises today's limit, MONTH=40 this month's
-	scripts/dev-guard.sh lift $(or $(DAY),0) $(or $(MONTH),0)
+dev-lift: ## Start dev again after dev-stop
+	scripts/dev-guard.sh lift
 
 dev-guard-test: ## Prove the stop and the lift on a throwaway role
 	scripts/dev-guard.sh test

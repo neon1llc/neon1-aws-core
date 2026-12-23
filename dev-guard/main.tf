@@ -1,6 +1,6 @@
-# dev-guard/main.tf - Stops dev when it costs too much. A function estimates today's spend from usage counts
-# every five minutes, alerts the phone, and stops dev at the limit. AWS Budgets stops it too, from billing
-# data that runs hours late. Production roles, rules, and data are never named here.
+# dev-guard/main.tf - Watches what dev costs. A function estimates today's spend from usage counts every five
+# minutes and alerts the phone. Nothing here stops dev by itself; make dev-stop does, by hand. Production roles,
+# rules, and data are never named here.
 
 
 locals {
@@ -52,13 +52,13 @@ data "aws_apigatewayv2_apis" "dev" {
 }
 
 
-# --- What a stop denies ---
+# --- What a stop by hand denies ---
 
 
 # Dev roles lose everything until the stop is lifted
 resource "aws_iam_policy" "app" {
   name        = "neon1-dev-spend-stop"
-  description = "Dev passed its spend limit. Lift with make dev-lift in neon1-aws-core."
+  description = "Dev was stopped by hand. Lift with make dev-lift in neon1-aws-core."
   policy = jsonencode({
     Version   = "2012-10-17"
     Statement = [{ Sid = "DevStopped", Effect = "Deny", Action = "*", Resource = "*" }]
@@ -68,7 +68,7 @@ resource "aws_iam_policy" "app" {
 # The operator loses only dev's data and functions, and can still lift the stop
 resource "aws_iam_policy" "operator" {
   name        = "neon1-dev-spend-stop-operator"
-  description = "Dev passed its spend limit. Lift with make dev-lift in neon1-aws-core."
+  description = "Dev was stopped by hand. Lift with make dev-lift in neon1-aws-core."
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
@@ -84,7 +84,7 @@ resource "aws_iam_policy" "operator" {
 # --- The five-minute guard ---
 
 
-# Which warnings went out today, whether dev is stopped, and what a stop paused. The function writes it
+# Which alerts went out today, whether dev is stopped, and what a stop paused. The function writes it
 resource "aws_ssm_parameter" "state" {
   name  = local.state
   type  = "String"
@@ -204,9 +204,8 @@ resource "aws_lambda_function" "guard" {
         canary        = { role = aws_iam_role.canary.name, rule = aws_cloudwatch_event_rule.canary.name }
         state         = local.state
         notify        = local.notify
-        warnings      = var.warnings_usd
-        dayStop       = var.day_stop_usd
-        monthStop     = var.month_stop_usd
+        day           = var.day_alerts_usd
+        month         = var.month_alert_usd
       })
     }
   }
@@ -277,68 +276,6 @@ resource "aws_cloudwatch_metric_alarm" "guard" {
       }
     }
   }
-}
-
-
-# --- The monthly stop, from billing data ---
-
-
-data "aws_iam_policy_document" "budgets_assume" {
-  statement {
-    actions = ["sts:AssumeRole"]
-    principals {
-      type        = "Service"
-      identifiers = ["budgets.amazonaws.com"]
-    }
-  }
-}
-
-resource "aws_iam_role" "budget" {
-  name               = "neon1-dev-guard-budget"
-  assume_role_policy = data.aws_iam_policy_document.budgets_assume.json
-}
-
-resource "aws_iam_role_policy" "budget" {
-  name = "neon1-dev-guard-budget"
-  role = aws_iam_role.budget.id
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Effect    = "Allow"
-      Action    = ["iam:AttachRolePolicy", "iam:DetachRolePolicy"]
-      Resource  = [for r in concat(local.roles, [aws_iam_role.canary.name]) : "${local.role_arn}${r}"]
-      Condition = { ArnEquals = { "iam:PolicyARN" = aws_iam_policy.app.arn } }
-    }]
-  })
-}
-
-# At 100% of the month's limit AWS denies the dev roles, and the guard then pauses the schedules. The canary
-# action has already passed its 1% mark, so it proves that AWS really applies the policy
-resource "aws_budgets_budget_action" "stop" {
-  for_each = {
-    dev    = { percent = 100, roles = local.roles }
-    canary = { percent = 1, roles = [aws_iam_role.canary.name] }
-  }
-  budget_name       = "neon1-dev"
-  action_type       = "APPLY_IAM_POLICY"
-  approval_model    = "AUTOMATIC"
-  notification_type = "ACTUAL"
-  action_threshold {
-    action_threshold_type  = "PERCENTAGE"
-    action_threshold_value = each.value.percent
-  }
-  definition {
-    iam_action_definition {
-      policy_arn = aws_iam_policy.app.arn
-      roles      = each.value.roles
-    }
-  }
-  execution_role_arn = aws_iam_role.budget.arn
-  subscriber {
-    subscription_type = "SNS"
-    address           = "arn:aws:sns:us-east-1:${local.account}:neon1-cost-alerts"
-  }
-  depends_on = [aws_iam_role_policy.budget]
 }
 
 

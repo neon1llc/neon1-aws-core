@@ -30,10 +30,9 @@ export function estimate(usage) {
   return { today, month, byKind };
 }
 
-// What to do about an estimate: which warnings are new, and whether to stop
-export function decide({ today, month }, { warnings, dayStop, monthStop, told = [] }) {
-  const reason = today >= dayStop ? "day" : month >= monthStop ? "month" : undefined;
-  return { warn: warnings.filter((at) => today >= at && !told.includes(at)), stop: reason };
+// The alerts now due: each daily amount passed, and the month's limit, once a day each
+export function alerts({ today, month }, { day, month: monthLimit, told = [] }) {
+  return [...day.filter((at) => today >= at), ...(month >= monthLimit ? ["month"] : [])].filter((at) => !told.includes(at));
 }
 
 // The month's limit: its own when it has one, otherwise the usual

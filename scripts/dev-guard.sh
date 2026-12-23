@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 # scripts/dev-guard.sh - Read, stop, lift, or test the dev spend guard.
-# Usage: scripts/dev-guard.sh status|stop|lift [DAY_USD] [MONTH_USD]|test|check
+# Usage: scripts/dev-guard.sh status|stop|lift|test|check
 
 set -euo pipefail
 export AWS_REGION=us-east-1
@@ -45,7 +45,7 @@ expect() {
 case "${1:-status}" in
   status) ask '{"do":"status"}' ;;
   stop) ask '{"do":"stop"}' ;;
-  lift) ask "{\"do\":\"lift\",\"dayStop\":${2:-0},\"monthStop\":${3:-0}}" ;;
+  lift) ask '{"do":"lift"}' ;;
   test)
     expect ACTIVE "the throwaway role works before the stop"
     ask '{"do":"test","hold":true}'

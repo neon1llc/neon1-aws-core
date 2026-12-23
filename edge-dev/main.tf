@@ -731,8 +731,8 @@ locals {
   cost_alert_topic = "arn:aws:sns:us-east-1:${data.aws_caller_identity.current.account_id}:neon1-cost-alerts"
 }
 
-# December 2026 keeps $5 above the $25.82 its test runs had already spent; later months are $5. The
-# dev-guard stack stops dev at 100%. AWS takes twelve planned months at a time: extend by November 2027
+# December 2026 keeps $5 above the $25.82 its test runs had already spent; later months are $5.
+# AWS takes twelve planned months at a time: extend by November 2027
 locals {
   dev_month_usd = merge(
     { "2026-12" = "31" },
