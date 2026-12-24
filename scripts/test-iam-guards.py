@@ -63,7 +63,8 @@ def check_boundaries(source: str) -> None:
         ('resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/${local.portal_prefix}*"]', portal_table),
         ('resources = ["arn:aws:s3:::neon1-1neon-*-prod/*"]', portal_objects),
         ('actions   = ["dynamodb:UpdateItem"]', chat_counters),
-        ('resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/${local.chat_prefix}"]', chat_counters),
+        # Neo's prod table first; the dev copy (neon1-chat-dev) may follow it
+        ('resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/${local.chat_prefix}"', chat_counters),
     ]
     if any(needle not in block for needle, block in required):
         raise AssertionError("an app permission boundary lost its expected action or resource scope")
