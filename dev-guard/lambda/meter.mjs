@@ -62,7 +62,11 @@ export function meter(io, cfg = config, clock = () => new Date()) {
       return first ? { state: { ...state, told: { ...state.told, [id]: day } } } : {};
     });
     const { title, text } = alertOf(cfg.budgets[id].name, what, need, out.left, totals(out.b, base(id, month), now).limit);
-    if (first) await io.tell(title, text, `budget-${id}-${day}`).catch((error) => console.error("Alert failed", error?.name));
+    // An alert that wasn't taken gives the day's one back, so the next refusal tries again
+    if (first) await io.tell(title, text, `budget-${id}-${day}`).catch(async (error) => {
+      console.error("Alert failed", error?.name);
+      await edit(month, (state) => ({ state: { ...state, told: { ...state.told, [id]: undefined } } }));
+    });
   }
 
   const no = (id, need, left) => ({ ok: false, reason: "over_budget", budget: id, needMicro: need, leftMicro: left, message: `${cfg.budgets[id].name}: needs about ${usd(need)}, ${usd(left)} left this month. Add to this budget in admin under Financials.` });
@@ -200,12 +204,13 @@ export function meter(io, cfg = config, clock = () => new Date()) {
     const metered = {};
     for (const e of await io.logs(month, 1000)) if ((e.kind === "spent" || e.kind === "corrected") && (e.for ?? e.at) >= from && (e.for ?? e.at) < until) metered[e.budget] = (metered[e.budget] ?? 0) + e.micro;
     const found = reconcile(metered, await io.bill(from, until));
+    // Noted first: a run cut short between the two leaves the meter high, never lowered twice
+    for (const [id, r] of Object.entries(found)) if (r.correction) await io.log({ at: now.toISOString(), for: from, month, kind: "corrected", budget: id, micro: r.correction, what: `AWS billed ${usd(r.billed)}, the meter had ${usd(r.metered)}` });
     await edit(month, (s) => {
       let next = s;
       for (const [id, r] of Object.entries(found)) if (ids.includes(id)) { const b = part(next, id); next = withPart(next, id, { ...b, spent: Math.max(0, b.spent + r.correction), billed: { micro: r.billed, metered: r.metered + r.correction, from, until } }); }
       return { state: next };
     });
-    for (const [id, r] of Object.entries(found)) if (r.correction) await io.log({ at: now.toISOString(), for: from, month, kind: "corrected", budget: id, micro: r.correction, what: `AWS billed ${usd(r.billed)}, the meter had ${usd(r.metered)}` });
     return { ok: true, compared: true, from, until, found };
   }
 

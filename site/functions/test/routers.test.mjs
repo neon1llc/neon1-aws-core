@@ -260,7 +260,9 @@ function loadWith(name, keys) {
 
 test("catchall: any address is the site's not-found page, and only the files it loads pass", async () => {
   const catchall = loadWith("catchall.js", {});
-  const page = (await site(event("/nope"))).body.data;
+  // The same page, with links that leave these hosts for neon1.tech
+  const page = (await site(event("/nope"))).body.data.replaceAll("<a href=/", "<a href=https://neon1.tech/");
+  assert.match(page, /<a href=https:\/\/neon1\.tech\/1NEON\/>/);
   for (const uri of ["/", "/1NEON/api/me", "/index.html", "/.env", "/shared/site.js"]) {
     const r = await catchall(event(uri, { host: "test.neon1.tech" }));
     assert.equal(r.statusCode, 404, uri);
