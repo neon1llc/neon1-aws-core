@@ -99,6 +99,19 @@ test("a phone that stays out of reach is tried three times, not all month", asyn
   assert.equal(s.tries, 6);
 });
 
+test("an alert waits, however long, for a notify that doesn't answer", async () => {
+  const s = dev();
+  pool(s, 15);
+  const { aws } = globalThis;
+  for (const broken of [() => { throw new Error("throttled"); }, () => ({ FunctionError: "Unhandled", Payload: Buffer.from('{"errorMessage":"x"}') })]) {
+    globalThis.aws = async (name, input) => (name === "InvokeCommand" ? broken() : aws(name, input));
+    for (let i = 0; i < 5; i++) await assert.rejects(handler());
+  }
+  globalThis.aws = aws;
+  await handler();
+  assert.equal(s.alerts.length, 2);
+});
+
 test("dev's spend and the free AI pool alert without each other", async () => {
   const unread = dev({ GetMetricStatisticsCommand: () => { throw new Error("no metrics"); } });
   pool(unread, 15);

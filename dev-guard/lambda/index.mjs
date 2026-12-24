@@ -160,31 +160,28 @@ const toldOn = async (when) => (await db.send(new GetCommand({ TableName: config
 
 const remember = (when, told) => db.send(new PutCommand({ TableName: config.meter, Item: { pk: "TOLD", sk: when, told } }));
 
-// Returns what became of the push: "sent", or "skipped:deduped" when neon1-notify took the same key in the last ten minutes
+// Returns what became of the push: "sent", "skipped:deduped" when neon1-notify took the same key in the last ten minutes, or
+// how it failed. Throws when neon1-notify itself didn't answer, so nothing went out
 async function tell(title, text, dedupeKey, url = "https://console.aws.amazon.com/costmanagement/home#/budgets/overview") {
   const notice = { severity: "important", title, text, source: "dev-guard", url, dedupeKey };
   const out = await lambda.send(new InvokeCommand({ FunctionName: config.notify, Payload: Buffer.from(JSON.stringify(notice)) }));
   const result = JSON.parse(Buffer.from(out.Payload ?? []).toString() || "{}");
   console.log(JSON.stringify({ event: "notice", title, delivered: result.delivered }));
-  const push = result.delivered?.push;
-  if (out.FunctionError || (push !== "sent" && push !== "skipped:deduped")) throw new Error("neon1-notify did not send the push");
-  return push;
+  if (out.FunctionError || !result.delivered?.push) throw new Error("neon1-notify did not answer");
+  return result.delivered.push;
 }
 
 // Sends an alert and remembers it only once its push was sent. A push that fails is tried again, up to three times in all,
-// because each try also emails; neon1-notify's ten minutes for one key space them out
+// because each try also emails; neon1-notify's ten minutes for one key space them out. When neon1-notify doesn't answer, nothing
+// was sent and nothing is counted
 const TRIES = 3;
 async function alertOnce(when, told, due, { title, text, url }) {
   const marks = told.filter((mark) => mark !== "try");
-  const done = () => remember(when, [...new Set([...marks, ...due])]);
-  let push;
-  try {
-    push = await tell(title, text, `${when}-${due.at(-1)}`, url);
-  } catch (error) {
-    await (told.length - marks.length + 1 >= TRIES ? done() : remember(when, [...told, "try"]));
-    throw error;
-  }
-  if (push === "sent") await done();
+  const push = await tell(title, text, `${when}-${due.at(-1)}`, url);
+  if (push === "skipped:deduped") return;
+  const last = push === "sent" || told.length - marks.length + 1 >= TRIES;
+  await remember(when, last ? [...new Set([...marks, ...due])] : [...told, "try"]);
+  if (push !== "sent") throw new Error(`The push failed: ${push}`);
 }
 
 // Alerts the phone when a pool runs low and when it runs out, once a month each
@@ -223,7 +220,8 @@ export async function handler(event = {}) {
 
   if (event.do === "stop") {
     await stop(state, steps);
-    await tell("Dev is stopped", `Stopped by hand. Production is not affected. ${HOW}`);
+    const push = await tell("Dev is stopped", `Stopped by hand. Production is not affected. ${HOW}`);
+    if (push !== "sent") console.error("The stop's push was not sent", push);
     return state;
   }
 
