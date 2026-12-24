@@ -1,0 +1,8 @@
+{
+  "name": "neon1-aws-core",
+  "private": true,
+  "description": "Build tools for the edge functions: esbuild minifies dev-router.js under CloudFront's size limit",
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

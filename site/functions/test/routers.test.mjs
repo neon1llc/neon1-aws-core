@@ -158,17 +158,17 @@ const devStore = { session: "k".repeat(40), release: "aaaaaaaaaaaa", "branch:fea
 function loadDev() {
   const cf = { kvs: () => ({ get: async (key) => { const v = devStore[key]; if (v === undefined) throw new Error("not found"); return v; } }) };
   const ctx = { cf, crypto };
-  const code = readFileSync(new URL("../dev-router.js", import.meta.url), "utf8").replace(/^import .*$/gm, "");
+  const code = readFileSync(new URL("../dev-router.js", import.meta.url), "utf8").replace(/import \w+ from ?["'][\w-]+["'];?/g, "");
   vm.runInNewContext(code, ctx);
   return ctx.handler;
 }
 const dev = loadDev();
 
 /** A dev request with cookies (name -> value) */
-function devEvent(uri, { cookies = {}, qs = {} } = {}) {
+function devEvent(uri, { cookies = {}, qs = {}, method = "GET" } = {}) {
   const c = {};
   for (const [k, v] of Object.entries(cookies)) c[k] = { value: v };
-  return { request: { uri, headers: { host: { value: "dev.neon1.tech" } }, querystring: qs, cookies: c } };
+  return { request: { uri, method, headers: { host: { value: "dev.neon1.tech" } }, querystring: qs, cookies: c } };
 }
 
 /** The cookie dev-auth.mjs sets after a sign-in, signed with the store's session key */
@@ -185,6 +185,18 @@ test("dev: nothing is served without the cookie, and a wrong key or forged cooki
   assert.equal((await dev(devEvent("/__signin", { qs: { k: { value: devStore.session } } }))).statusCode, 404);
   const future = Math.floor(Date.now() / 1000) + 1000;
   assert.equal((await dev(devEvent("/", { cookies: { n1dev: `${future}.deadbeef` } }))).statusCode, 404);
+});
+
+test("dev: only Stripe's exact webhook POST passes without the cookie", async () => {
+  assert.equal((await dev(devEvent("/1NEON/api/billing/stripe", { method: "POST" }))).uri, "/1NEON/api/billing/stripe");
+  assert.equal((await dev(devEvent("/bright/api/credits/webhook", { method: "POST" }))).uri, "/bright/api/credits/webhook");
+  for (const [uri, method] of [["/bright/api/credits/webhook", "GET"], ["/bright/api/credits/webhook/", "POST"], ["/bright/api/credits/webhookx", "POST"], ["/bright/api/me/credits", "POST"]]) {
+    assert.equal((await dev(devEvent(uri, { method }))).statusCode, 404, `${method} ${uri} stays behind the gate`);
+  }
+  for (const [uri, method] of [
+    ["/1NEON/api/billing/stripe", "GET"], ["/1NEON/api/billing/stripe/", "POST"], ["/1NEON/api/billing/stripex", "POST"],
+    ["/1NEON/api/billing/stripe/x", "POST"], ["/1NEON/api/billing", "POST"], ["/1NEON/api/me", "POST"], ["/chat/api/x", "POST"], ["/", "POST"],
+  ]) assert.equal((await dev(devEvent(uri, { method }))).statusCode, 404, method + " " + uri);
 });
 
 test("dev: a stranger gets neon1.tech's not-found page, and only the files it loads", async () => {
@@ -393,7 +405,7 @@ test("the functions never put await inside a call's arguments, which CloudFront 
 test("every function that reads the store imports cloudfront", () => {
   for (const name of ["site-router", "portal-router", "catchall", "standby-guard", "dev-router"]) {
     const code = readFileSync(new URL(`../${name}.js`, import.meta.url), "utf8");
-    if (/\bcf\.kvs\(/.test(code)) assert.match(code, /^import cf from 'cloudfront';$/m, `${name}.js uses cf without importing it`);
+    if (/\bcf\.kvs\(/.test(code)) assert.match(code, /(^|;)import cf from ?["']cloudfront["'];/m, `${name}.js uses cf without importing it`);
   }
 });
 
@@ -415,4 +427,38 @@ test("visit counting answers 503 while standby is on", async () => {
   } finally {
     delete store.standby;
   }
+});
+
+test("dev: Bright routes stay behind the gate and preserve other paths", async () => {
+  const cookies = { n1dev: await signIn() };
+  const course = "/bright/courses/chalk-and-code/";
+  const lessons = ["logic-and-circuits.true-or-false.statements", "coding.telling-a-computer.instructions-in-order",
+    "coding.telling-a-computer.acting-and-debugging", "coding.telling-a-computer.arrow-card-routes",
+    "coding.loops-and-patterns.repeat-blocks", "coding.loops-and-patterns.spotting-patterns", "coding.loops-and-patterns.drawing-shapes"];
+  const lessonPaths = lessons.flatMap(id => ["learn", "try", "overview"].map(view => course + "lessons/" + id + "/" + view + "/"));
+  for (const uri of ["/bright/", "/bright/courses/", course, ...lessonPaths, "/bright/family/", "/bright/join/invite/", "/bright/learners/"]) {
+    assert.equal((await dev(devEvent(uri))).statusCode, 404);
+    assert.equal((await dev(devEvent(uri, { cookies }))).uri, "/bright/index.html");
+  }
+  assert.equal((await dev(devEvent("/bright", { cookies }))).headers.location.value, "/bright/");
+  for (const uri of ["/bright/assets/index-abcd.js", "/bright/fonts/figtree-latin-wght-normal.woff2"]) {
+    assert.equal((await dev(devEvent(uri))).statusCode, 404);
+    assert.equal((await dev(devEvent(uri, { cookies }))).uri, uri);
+  }
+  // The pinned sims are static files; a sim's folder opens its page
+  for (const uri of ["/bright/sims/fraction-bars/index.html", "/bright/sims/fraction-bars/preview.png", "/bright/sims/lib/p5.min.js"]) {
+    assert.equal((await dev(devEvent(uri))).statusCode, 404);
+    assert.equal((await dev(devEvent(uri, { cookies }))).uri, uri);
+  }
+  assert.equal((await dev(devEvent("/bright/sims/fraction-bars/", { cookies }))).uri, "/bright/sims/fraction-bars/index.html");
+  // PhET's pinned builds: one file per sim and version
+  assert.equal((await dev(devEvent("/bright/sims/phet/ohms-law/1.4.12/ohms-law_en.html"))).statusCode, 404);
+  assert.equal((await dev(devEvent("/bright/sims/phet/ohms-law/1.4.12/ohms-law_en.html", { cookies }))).uri, "/bright/sims/phet/ohms-law/1.4.12/ohms-law_en.html");
+  // The API answers for itself behind its own behavior
+  assert.equal((await dev(devEvent("/bright/api/me"))).statusCode, 404);
+  assert.equal((await dev(devEvent("/bright/api/me", { cookies }))).uri, "/bright/api/me");
+  for (const uri of ["/bright/assets/../secret", "/bright/index.php", "/bright/a b/", "/bright/sims/../secret", "/bright/sims/a/b/c.js", "/bright/sims/phet/ohms-law/../x_en.html", "/bright/sims/phet/ohms-law/1.4.12/other.js"]) {
+    assert.equal((await dev(devEvent(uri, { cookies }))).statusCode, 404);
+  }
+  assert.equal((await dev(devEvent("/1NEON/", { cookies }))).uri, "/1NEON/index.html");
 });

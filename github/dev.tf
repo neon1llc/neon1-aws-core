@@ -98,6 +98,13 @@ data "aws_iam_policy_document" "site_dev_deploy" {
     ]
     resources = [data.aws_ssm_parameter.site_dev["store_arn"].value]
   }
+
+  # Asks the spending meter for room before a deploy (dev-guard/budgets.tf). It can't add to a budget
+  statement {
+    sid       = "AskMeter"
+    actions   = ["lambda:InvokeFunction"]
+    resources = ["arn:aws:lambda:us-east-1:${local.account}:function:neon1-dev-budgets-job"]
+  }
 }
 
 
@@ -151,6 +158,13 @@ data "aws_iam_policy_document" "portal_dev_deploy" {
     sid       = "FindDev"
     actions   = ["ssm:GetParameter"]
     resources = ["arn:aws:ssm:us-east-1:${local.account}:parameter/neon1-site/dev/distribution_id"]
+  }
+
+  # Asks the spending meter for room before a deploy (dev-guard/budgets.tf). It can't add to a budget
+  statement {
+    sid       = "AskMeter"
+    actions   = ["lambda:InvokeFunction"]
+    resources = ["arn:aws:lambda:us-east-1:${local.account}:function:neon1-dev-budgets-job"]
   }
 }
 
@@ -237,7 +251,7 @@ data "aws_iam_policy_document" "boundary_portal_dev" {
   # Only a pool tagged Environment=dev; production's carries Environment=prod
   statement {
     sid       = "Directory"
-    actions   = ["cognito-idp:AdminGetUser", "cognito-idp:AdminCreateUser", "cognito-idp:AdminDisableUser", "cognito-idp:AdminEnableUser", "cognito-idp:AdminUserGlobalSignOut"]
+    actions   = ["cognito-idp:AdminGetUser", "cognito-idp:AdminCreateUser", "cognito-idp:AdminDisableUser", "cognito-idp:AdminEnableUser", "cognito-idp:AdminUserGlobalSignOut", "cognito-idp:AdminDeleteUser"]
     resources = ["arn:aws:cognito-idp:us-east-1:${local.account}:userpool/*"]
     condition {
       test     = "StringEquals"
@@ -276,6 +290,13 @@ data "aws_iam_policy_document" "boundary_portal_dev" {
     sid       = "Trin"
     actions   = ["bedrock:InvokeModel"]
     resources = ["arn:aws:bedrock:us-east-1:${local.account}:inference-profile/us.${var.portal_trin_model_id}", "arn:aws:bedrock:us-*::foundation-model/${var.portal_trin_model_id}", "arn:aws:bedrock:us-east-1::foundation-model/${var.portal_trin_embed_id}"]
+  }
+
+  # The shared AI credit ledger (Trin charges it); no table management
+  statement {
+    sid       = "Credits"
+    actions   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:Query"]
+    resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-credits-dev", "arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-credits-dev/index/*"]
   }
 
 }

@@ -21,6 +21,14 @@ data "aws_iam_policy_document" "boundary_portal" {
     resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/${local.portal_prefix}*"]
   }
 
+  # The shared AI credit ledger (one table per stage, neon1-credits-<stage>): reads, and appends of entries. It is shared with
+  # Bright and admin, so one account has one balance; 1NEON's Neo and Trin charge it. No table management
+  statement {
+    sid       = "Credits"
+    actions   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:Query"]
+    resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-credits-*", "arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-credits-*/index/*"]
+  }
+
   # Objects in its own (production) buckets, including the scanner's tags and versions; dev's buckets end in -dev
   statement {
     sid = "Objects"
@@ -66,7 +74,7 @@ data "aws_iam_policy_document" "boundary_portal" {
   # Invites and account switches in 1NEON's user pool only
   statement {
     sid       = "Directory"
-    actions   = ["cognito-idp:AdminGetUser", "cognito-idp:AdminCreateUser", "cognito-idp:AdminDisableUser", "cognito-idp:AdminEnableUser", "cognito-idp:AdminUserGlobalSignOut"]
+    actions   = ["cognito-idp:AdminGetUser", "cognito-idp:AdminCreateUser", "cognito-idp:AdminDisableUser", "cognito-idp:AdminEnableUser", "cognito-idp:AdminUserGlobalSignOut", "cognito-idp:AdminDeleteUser"]
     resources = ["arn:aws:cognito-idp:us-east-1:${local.account}:userpool/${var.portal_user_pool_id}"]
   }
 
@@ -129,7 +137,7 @@ data "aws_iam_policy_document" "boundary_chat" {
   statement {
     sid       = "Logs"
     actions   = ["logs:CreateLogStream", "logs:PutLogEvents"]
-    resources = ["arn:aws:logs:us-east-1:${local.account}:log-group:/aws/lambda/${local.chat_prefix}*"]
+    resources = ["arn:aws:logs:us-east-1:${local.account}:log-group:/aws/lambda/${local.chat_prefix}*", "arn:aws:logs:us-east-1:${local.account}:log-group:/aws/lambda/neon1-chat-dev*"]
   }
 
   # Model calls only, to the one model the assistant is set up with (directly or through its US
@@ -143,7 +151,7 @@ data "aws_iam_policy_document" "boundary_chat" {
   statement {
     sid       = "Counters"
     actions   = ["dynamodb:UpdateItem"]
-    resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/${local.chat_prefix}"]
+    resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/${local.chat_prefix}", "arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-chat-dev"]
   }
 }
 

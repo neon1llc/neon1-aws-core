@@ -9,6 +9,8 @@
 //      dev.neon1.tech, so Cognito's own page on auth-dev can't use them.
 //   3. The email's link is /__auth#code=<code>. It finishes the sign-in in the browser that asked
 //      for the code, which holds the email and Cognito's session in a short-lived signed cookie.
+//   4. Automation (dev machine sign-in, neon1-1NEON infra/modules/machine-auth) posts machine=start, then
+//      machine=answer with its signed reply to the pool's custom challenge, on the same keyed address.
 //   Any way in, a person in the dev-access group gets the 30-day n1dev cookie that dev-gate.js
 //   checks on every other request.
 // Every failure is the same not-found page dev-gate.js gives.
@@ -56,14 +58,14 @@ function cookies(request) {
 const header = (key, value) => [{ key, value }];
 
 // The not-found page; must match NOT_FOUND in site-router.js (a test checks)
-const NOT_FOUND = '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
-  '<meta name="viewport" content="width=device-width, initial-scale=1">' +
-  '<title>neon1 · not found</title><meta name="robots" content="noindex">' +
-  '<link rel="stylesheet" href="/shared/neon1.css"><link rel="stylesheet" href="/shared/not-found.css">' +
-  '</head><body><canvas id="rain" aria-hidden="true"></canvas><canvas id="lens" aria-hidden="true"></canvas>' +
-  '<main class="nf glass glass-pane"><h1 class="glitch" data-text="404">404</h1>' +
-  '<p>There\'s nothing at this address.</p><a href="https://neon1.tech/">Back to neon1.tech</a></main>' +
-  '<script type="module" src="/shared/not-found.js"></script></body></html>';
+const NOT_FOUND = '<!doctype html><html lang=en><head><meta charset=utf-8>' +
+  '<meta name=viewport content="width=device-width,initial-scale=1">' +
+  '<title>neon1 · not found</title><meta name=robots content=noindex>' +
+  '<link rel=stylesheet href=/shared/neon1.css><link rel=stylesheet href=/shared/not-found.css>' +
+  '</head><body><canvas id=rain aria-hidden=true></canvas><canvas id=lens aria-hidden=true></canvas>' +
+  '<main class="nf glass glass-pane"><h1 class="glitch" data-text=404>404</h1>' +
+  '<p>There\'s nothing at this address.<a href=/>Home</a><a href=/knowledge/>Knowledge Center</a><a href=/1NEON/>1NEON</a><a href=/#contact>Contact</a></main>' +
+  '<script type=module src=/shared/not-found.js></script>';
 
 /** The not-found page dev-gate.js gives, never cached and never indexed */
 function closed() {
@@ -139,11 +141,11 @@ const esc = (text) => String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 
 /** The private sign-in screen: the bar, one panel holding the given step, and the legal strip */
 function card(panel, setCookie) {
-  const body = '<!doctype html><html lang="en" data-style="sentinel" data-theme="awake"><head><meta charset="utf-8">' +
+  const body = '<!doctype html><html lang=en data-style="sentinel" data-theme="awake"><head><meta charset=utf-8>' +
     '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="referrer" content="no-referrer">' +
-    `<title>Sign in · neon1 dev</title><meta name="robots" content="noindex">${TAB}` +
-    '<link rel="stylesheet" href="/shared/neon1.css"><style>' + CSS + '</style><script type="module">' + JS + '</script></head><body><main class="signin">' +
-    '<canvas id="rain" aria-hidden="true"></canvas><canvas id="lens" aria-hidden="true"></canvas><div class="veil"></div>' +
+    `<title>Sign in · neon1 dev</title><meta name=robots content=noindex>${TAB}` +
+    '<link rel=stylesheet href=/shared/neon1.css><style>' + CSS + '</style><script type="module">' + JS + '</script></head><body><main class="signin">' +
+    '<canvas id=rain aria-hidden=true></canvas><canvas id=lens aria-hidden=true></canvas><div class="veil"></div>' +
     `<header class="n1-bar pub-bar alone"><div class="n1-inner"><a class="n1-logo" href="${SITE}/" aria-label="neon1.tech home">${LOGO}<span><span class="ne">neon</span><span class="one">1</span></span></a>` +
     `<button class="theme-sw" type="button" role="switch" aria-checked="false" aria-label="Dark mode" title="light or dark">${SUN}${MOON}<span class="theme-knob" aria-hidden="true"></span></button></div></header>` +
     '<div class="panel">' + MARK + '<h1 class="signin-h">neon1 dev</h1>' + panel + '</div>' +
@@ -322,6 +324,29 @@ export function makeHandler({ config, keys, idp, now = () => Date.now() }) {
 
   const digits = (text) => String(text || "").replace(/\s/g, "");
 
+  // Machine sign-in: the custom challenge's nonce goes back as JSON, and a right answer gets the cookie like any
+  // other way in. A refusal is the same 404 as everything else here
+  async function machine(k, form, email) {
+    try {
+      if (form.get("machine") === "start") {
+        const r = await idp("InitiateAuth", { ClientId: config.clientId, AuthFlow: "CUSTOM_AUTH", AuthParameters: { USERNAME: email } });
+        const p = r.ChallengeParameters || {};
+        if (r.ChallengeName !== "CUSTOM_CHALLENGE" || !r.Session || !p.nonce) return closed();
+        return {
+          status: "200",
+          statusDescription: "OK",
+          headers: { "content-type": header("Content-Type", "application/json"), "cache-control": header("Cache-Control", "no-store") },
+          body: JSON.stringify({ step: "machine", nonce: p.nonce, pool: p.pool, scheme: p.scheme, session: r.Session }),
+        };
+      }
+      const answer = form.get("answer") || "";
+      if (!/^[0-9a-f]{64}$/.test(answer)) return closed();
+      return enter(k, await respond(email, "CUSTOM_CHALLENGE", form.get("session") || "", { ANSWER: answer }));
+    } catch {
+      return closed();
+    }
+  }
+
   // The email's link: only the browser holding the signed cookie, which the key-gated form set
   async function fromLink(request, jar, k) {
     if (signedIn(jar, k)) return redirect("/", []);
@@ -340,6 +365,7 @@ export function makeHandler({ config, keys, idp, now = () => Date.now() }) {
     if (!form) return closed();
     const email = (form.get("username") || "").trim().slice(0, 128);
     if (!email) return first();
+    if (form.get("machine")) return machine(k, form, email);
     const session = form.get("session") || "";
     if (form.get("again")) return send(k, email);
     if (!session) return begin(k, email);

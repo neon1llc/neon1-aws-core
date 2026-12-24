@@ -29,11 +29,23 @@ locals {
     "form-action 'self'",
     "frame-ancestors 'none'",
   ]
+  bright_files = "https://bright-dev-materials-${data.aws_caller_identity.current.account_id}.s3.us-east-1.amazonaws.com https://bright-dev-materials-${data.aws_caller_identity.current.account_id}.s3.amazonaws.com"
   csp = {
     # The sign-in screen: its own styles and script, by hash, with the shared stylesheet, rain, and fonts. Without a key the same address
     # answers with the site's not-found page, which loads its own styles and script from /shared
     signin = "default-src 'none'; style-src 'self' 'sha256-${base64sha256(file("${path.module}/../site/functions/signin.css"))}'; script-src 'self' 'sha256-${base64sha256(file("${path.module}/../site/functions/signin.js"))}'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
     site   = join("; ", concat(local.csp_common, ["connect-src 'self'", "upgrade-insecure-requests"]))
+    # Bright uploads and shows a learner's materials straight from its private bucket, by short-lived signed links,
+    # and reaches LiveKit Cloud for the room's audio and video
+    bright = join("; ", concat(
+      [for d in local.csp_common : d == "img-src 'self' data:" ? "img-src 'self' data: blob: ${local.bright_files}" : d],
+      ["media-src 'self' blob: ${local.bright_files}", "connect-src 'self' ${local.bright_files} wss://*.livekit.cloud https://*.livekit.cloud", "upgrade-insecure-requests"],
+    ))
+    # Bright's simulations (pinned Chalk & Code sims): embedded by Bright's own pages only. A few sims carry inline styles
+    bright_sims = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'; upgrade-insecure-requests"
+    # PhET's sims, pinned by checksum in neon1-bright: each build is one file with inline scripts, and newer builds compile
+    # code at load, so this path alone allows both. Nothing may load from or report to another site, which also stops PhET's own analytics
+    bright_phet = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'; upgrade-insecure-requests"
     # The portal also loads Cloudflare Turnstile, the bot check on its sign-up form (script and its frame)
     portal = join("; ", concat(
       [for d in local.csp_common : d == "script-src 'self'" ? "script-src 'self' https://challenges.cloudflare.com" : d],
@@ -138,11 +150,11 @@ data "aws_acm_certificate" "site" {
 }
 
 
-# The assistant's API and the secret header it requires (neon1-chat's Terraform). Dev uses the live
-# assistant: it only answers questions, so nothing dev does can change it
+# The assistant's API and the secret header it requires: dev's own copy (neon1-chat's Terraform, env = dev),
+# so the dev corpus and the live one can differ
 data "aws_ssm_parameter" "chat" {
   for_each = toset(["api_domain", "origin_secret"])
-  name     = "/neon1-chat/prod/${each.key}"
+  name     = "/neon1-chat/dev/${each.key}"
 }
 
 
@@ -152,10 +164,46 @@ data "aws_cloudfront_origin_request_policy" "chat" {
 }
 
 
+# Amplify's dev collector (neon1-amplify infra/environments/dev) and the secret header it requires
+data "aws_ssm_parameter" "amplify" {
+  for_each = toset(["api_domain", "origin-secret"])
+  name     = "/neon1-amplify/dev/${each.key}"
+}
+
+# Only the consent receipt and the two headers the collector checks or reads
+resource "aws_cloudfront_origin_request_policy" "amplify_dev" {
+  name    = "neon1-amplify-api-dev"
+  comment = "Visit counting on dev: the consent cookie, content type, and origin"
+
+  cookies_config {
+    cookie_behavior = "whitelist"
+    cookies {
+      items = ["amplify_consent"]
+    }
+  }
+
+  headers_config {
+    header_behavior = "whitelist"
+    headers {
+      items = ["content-type", "origin"]
+    }
+  }
+
+  query_strings_config {
+    query_string_behavior = "none"
+  }
+}
+
 # 1NEON's dev backend (neon1-1NEON infra/envs/dev), when portal is on
 data "aws_ssm_parameter" "portal" {
   for_each = var.portal ? toset(["app_bucket_domain", "api_domain", "origin_secret"]) : toset([])
   name     = "/1neon/dev/${each.key}"
+}
+
+# Bright's dev backend (neon1-bright infra/envs/dev), when bright is on
+data "aws_ssm_parameter" "bright" {
+  for_each = var.bright ? toset(["api_domain", "origin_secret"]) : toset([])
+  name     = "/bright/dev/${each.key}"
 }
 
 # The portal API's request policy: every cookie and query string, the few headers the API reads, and
@@ -230,7 +278,7 @@ resource "aws_cloudfront_response_headers_policy" "dev" {
     }
     content_type_options { override = true }
     frame_options {
-      frame_option = "DENY"
+      frame_option = contains(["bright_sims", "bright_phet"], each.key) ? "SAMEORIGIN" : "DENY"
       override     = true
     }
     referrer_policy {
@@ -241,8 +289,9 @@ resource "aws_cloudfront_response_headers_policy" "dev" {
 
   custom_headers_config {
     items {
-      header   = "Permissions-Policy"
-      value    = local.permissions_rule
+      header = "Permissions-Policy"
+      # Bright's room uses the camera, microphone, and screen sharing on its own pages
+      value    = each.key == "bright" ? "camera=(self), microphone=(self), display-capture=(self), geolocation=(), payment=(), usb=()" : local.permissions_rule
       override = true
     }
     items {
@@ -371,6 +420,163 @@ resource "aws_cloudfront_distribution" "dev" {
     function_association {
       event_type   = "viewer-request"
       function_arn = aws_cloudfront_function.dev_router.arn
+    }
+  }
+
+  # --- Visit counting: same origin, never cached ---
+
+  origin {
+    origin_id   = "neon1-amplify-api-dev"
+    domain_name = data.aws_ssm_parameter.amplify["api_domain"].value
+
+    custom_header {
+      name  = "x-neon1-origin"
+      value = data.aws_ssm_parameter.amplify["origin-secret"].value
+    }
+
+    custom_origin_config {
+      http_port              = 80
+      https_port             = 443
+      origin_protocol_policy = "https-only"
+      origin_ssl_protocols   = ["TLSv1.2"]
+    }
+  }
+
+  ordered_cache_behavior {
+    path_pattern               = "/amplify/v1/*"
+    target_origin_id           = "neon1-amplify-api-dev"
+    viewer_protocol_policy     = "https-only"
+    allowed_methods            = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
+    cached_methods             = ["GET", "HEAD"]
+    compress                   = true
+    cache_policy_id            = local.caching_disabled_policy
+    origin_request_policy_id   = aws_cloudfront_origin_request_policy.amplify_dev.id
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.dev["site"].id
+
+    function_association {
+      event_type   = "viewer-request"
+      function_arn = aws_cloudfront_function.dev_router.arn
+    }
+  }
+
+  # --- Bright's dev API, when wired in; its app is under bright/ in the site bucket ---
+
+  dynamic "origin" {
+    for_each = var.bright ? [1] : []
+    content {
+      origin_id   = "bright-api-dev"
+      domain_name = data.aws_ssm_parameter.bright["api_domain"].value
+
+      # The API refuses anything without it
+      custom_header {
+        name  = "x-origin-verify"
+        value = data.aws_ssm_parameter.bright["origin_secret"].value
+      }
+
+      custom_origin_config {
+        http_port              = 80
+        https_port             = 443
+        origin_protocol_policy = "https-only"
+        origin_ssl_protocols   = ["TLSv1.2"]
+      }
+    }
+  }
+
+  # Never cached; cookies and the headers it reads forwarded with the portal API's policy
+  dynamic "ordered_cache_behavior" {
+    for_each = var.bright && var.portal ? [1] : []
+    content {
+      path_pattern               = "/bright/api/*"
+      target_origin_id           = "bright-api-dev"
+      viewer_protocol_policy     = "https-only"
+      allowed_methods            = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
+      cached_methods             = ["GET", "HEAD"]
+      compress                   = true
+      cache_policy_id            = local.caching_disabled_policy
+      origin_request_policy_id   = aws_cloudfront_origin_request_policy.portal_api_dev[0].id
+      response_headers_policy_id = aws_cloudfront_response_headers_policy.dev["site"].id
+
+      function_association {
+        event_type   = "viewer-request"
+        function_arn = aws_cloudfront_function.dev_router.arn
+      }
+    }
+  }
+
+  # PhET's pinned sims, listed before /bright/sims/* so they get their own policy
+  dynamic "ordered_cache_behavior" {
+    for_each = var.bright ? [1] : []
+    content {
+      path_pattern               = "/bright/sims/phet/*"
+      target_origin_id           = "s3-dev"
+      viewer_protocol_policy     = "redirect-to-https"
+      allowed_methods            = ["GET", "HEAD"]
+      cached_methods             = ["GET", "HEAD"]
+      compress                   = true
+      cache_policy_id            = local.caching_optimized_policy
+      response_headers_policy_id = aws_cloudfront_response_headers_policy.dev["bright_phet"].id
+
+      function_association {
+        event_type   = "viewer-request"
+        function_arn = aws_cloudfront_function.dev_router.arn
+      }
+
+      lambda_function_association {
+        event_type   = "origin-response"
+        lambda_arn   = aws_lambda_function.dev_not_found.qualified_arn
+        include_body = false
+      }
+    }
+  }
+  # Bright's simulations, framed by Bright's Try view; listed before /bright* so they keep their own policy
+  dynamic "ordered_cache_behavior" {
+    for_each = var.bright ? [1] : []
+    content {
+      path_pattern               = "/bright/sims/*"
+      target_origin_id           = "s3-dev"
+      viewer_protocol_policy     = "redirect-to-https"
+      allowed_methods            = ["GET", "HEAD"]
+      cached_methods             = ["GET", "HEAD"]
+      compress                   = true
+      cache_policy_id            = local.caching_optimized_policy
+      response_headers_policy_id = aws_cloudfront_response_headers_policy.dev["bright_sims"].id
+
+      function_association {
+        event_type   = "viewer-request"
+        function_arn = aws_cloudfront_function.dev_router.arn
+      }
+
+      lambda_function_association {
+        event_type   = "origin-response"
+        lambda_arn   = aws_lambda_function.dev_not_found.qualified_arn
+        include_body = false
+      }
+    }
+  }
+
+  # Bright's app: the site's behavior with Bright's policy, after its API so /bright/api/* keeps its own
+  dynamic "ordered_cache_behavior" {
+    for_each = var.bright ? [1] : []
+    content {
+      path_pattern               = "/bright*"
+      target_origin_id           = "s3-dev"
+      viewer_protocol_policy     = "redirect-to-https"
+      allowed_methods            = ["GET", "HEAD"]
+      cached_methods             = ["GET", "HEAD"]
+      compress                   = true
+      cache_policy_id            = local.caching_optimized_policy
+      response_headers_policy_id = aws_cloudfront_response_headers_policy.dev["bright"].id
+
+      function_association {
+        event_type   = "viewer-request"
+        function_arn = aws_cloudfront_function.dev_router.arn
+      }
+
+      lambda_function_association {
+        event_type   = "origin-response"
+        lambda_arn   = aws_lambda_function.dev_not_found.qualified_arn
+        include_body = false
+      }
     }
   }
 
@@ -525,13 +731,29 @@ locals {
   cost_alert_topic = "arn:aws:sns:us-east-1:${data.aws_caller_identity.current.account_id}:neon1-cost-alerts"
 }
 
-# $5 a month: email and the topic at 80% spent and at a forecast overrun
+# December 2026 keeps $5 above the $25.82 its test runs had already spent; later months are $5.
+# AWS takes twelve planned months at a time: extend by November 2027. Amounts are written as AWS returns them ("5.0"), or
+# every plan shows all twelve months removed and added back
+locals {
+  dev_month_usd = merge(
+    { "2026-12" = "31.0" },
+    { for m in range(1, 12) : format("2027-%02d", m) => "5.0" },
+  )
+}
+
 resource "aws_budgets_budget" "dev" {
-  name         = "neon1-dev"
-  budget_type  = "COST"
-  limit_amount = "5"
-  limit_unit   = "USD"
-  time_unit    = "MONTHLY"
+  name        = "neon1-dev"
+  budget_type = "COST"
+  time_unit   = "MONTHLY"
+
+  dynamic "planned_limit" {
+    for_each = local.dev_month_usd
+    content {
+      start_time = "${planned_limit.key}-01_00:00"
+      amount     = planned_limit.value
+      unit       = "USD"
+    }
+  }
 
   cost_filter {
     name   = "TagKeyValue"
@@ -552,6 +774,30 @@ resource "aws_budgets_budget" "dev" {
     threshold                  = 100
     threshold_type             = "PERCENTAGE"
     notification_type          = "FORECASTED"
+    subscriber_email_addresses = [var.alert_email]
+    subscriber_sns_topic_arns  = [local.cost_alert_topic]
+  }
+}
+
+# A day's dev spend, so a runaway test loop shows the next day instead of in the monthly total. Heavy
+# deploy days run about $1.20. AWS updates billing a few times a day, so this can trail by up to a day
+resource "aws_budgets_budget" "dev_daily" {
+  name         = "neon1-dev-daily"
+  budget_type  = "COST"
+  limit_amount = "1.5"
+  limit_unit   = "USD"
+  time_unit    = "DAILY"
+
+  cost_filter {
+    name   = "TagKeyValue"
+    values = ["user:Environment$dev"]
+  }
+
+  notification {
+    comparison_operator        = "GREATER_THAN"
+    threshold                  = 100
+    threshold_type             = "PERCENTAGE"
+    notification_type          = "ACTUAL"
     subscriber_email_addresses = [var.alert_email]
     subscriber_sns_topic_arns  = [local.cost_alert_topic]
   }

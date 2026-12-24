@@ -253,6 +253,37 @@ test("missing or short keys keep everything closed, as the not-found page", asyn
   const r = await handler(event("/anything-else"));
   assert.equal(r.status, "404");
   const router = readFileSync(new URL("../site-router.js", import.meta.url), "utf8");
-  const page = (code) => /NOT_FOUND = ([\s\S]*?<\/html>';)/.exec(code)[1];
+  const page = (code) => /NOT_FOUND = ([\s\S]*?<\/script>';)/.exec(code)[1];
   assert.equal(r.body, new Function("return " + page(router))());
+});
+
+
+// --- Dev machine sign-in: the pool's custom challenge on the same keyed address ---
+
+
+test("machine start returns the challenge's nonce as JSON, and only with the link key", async () => {
+  called = [];
+  pool = () => ({ ChallengeName: "CUSTOM_CHALLENGE", Session: "sess", ChallengeParameters: { nonce: "n", pool: "p", scheme: "machine-signin-v1" } });
+  const r = await submit({ username: "ops@example.com", machine: "start" });
+  assert.equal(r.status, "200");
+  assert.deepEqual(JSON.parse(r.body), { step: "machine", nonce: "n", pool: "p", scheme: "machine-signin-v1", session: "sess" });
+  assert.equal(called[0].body.AuthFlow, "CUSTOM_AUTH");
+  called = [];
+  assert.equal((await submit({ username: "ops@example.com", machine: "start" }, "k=wrong")).status, "404");
+  assert.equal(called.length, 0);
+});
+
+test("a member's right machine answer gets the cookie; a refusal, a non-member, or a malformed answer gets the 404", async () => {
+  const answer = "a".repeat(64);
+  pool = () => ({ AuthenticationResult: { IdToken: idToken() } });
+  const ok = await submit({ username: "ops@example.com", machine: "answer", session: "sess", answer });
+  assert.equal(ok.status, "303");
+  assert.match(set(ok)[0], /^n1dev=/);
+  pool = () => ({ AuthenticationResult: { IdToken: idToken({ "cognito:groups": [] }) } });
+  assert.equal((await submit({ username: "x@example.com", machine: "answer", session: "sess", answer })).status, "404");
+  pool = refuse("NotAuthorizedException");
+  assert.equal((await submit({ username: "ops@example.com", machine: "answer", session: "sess", answer })).status, "404");
+  called = [];
+  assert.equal((await submit({ username: "ops@example.com", machine: "answer", session: "sess", answer: "guess" })).status, "404");
+  assert.equal(called.length, 0);
 });

@@ -41,9 +41,10 @@ resource "aws_cognito_user_pool_client" "dev_gate" {
   allowed_oauth_scopes                 = ["openid", "email"]
   callback_urls                        = ["https://${local.host}/__auth"]
   supported_identity_providers         = ["COGNITO"]
-  explicit_auth_flows                  = ["ALLOW_USER_AUTH", "ALLOW_REFRESH_TOKEN_AUTH"]
-  prevent_user_existence_errors        = "ENABLED"
-  enable_token_revocation              = true
+  # CUSTOM_AUTH: dev machine sign-in, the pool's custom challenge (neon1-1NEON infra/modules/machine-auth)
+  explicit_auth_flows           = ["ALLOW_USER_AUTH", "ALLOW_REFRESH_TOKEN_AUTH", "ALLOW_CUSTOM_AUTH"]
+  prevent_user_existence_errors = "ENABLED"
+  enable_token_revocation       = true
 
   # The cookie carries the session; Cognito's tokens are used once and dropped
   access_token_validity  = 5

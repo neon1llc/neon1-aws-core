@@ -28,3 +28,6 @@ tfplan
 
 # Zips Terraform builds (edge-dev sign-in function)
 **/.build/
+
+# Node build tools (package.json)
+node_modules/
