@@ -163,6 +163,8 @@ Watch after: `neon1-site-down`.
 
 `dev` is 986 commits ahead of v0.29.1. Promotion is `release-control.yml`; `deploy.yml` applies `infra/envs/prod`, updates `1neon-prod-api` and `1neon-prod-auth-trigger`, syncs the web app, invalidates `/1NEON/*`, verifies, and tags.
 
+**Production needs these fixes.** v0.29.1 lets a handover step be accepted twice, can draft two final invoices or none (and one before every step is accepted), and records a repeated hand payment twice. All are fixed on `dev` from `db1bd960`, so promote that commit or a later one. A credit on v0.29.1 is also never billed again. That is the rule, not a defect.
+
 ### Before promotion
 
 1. **Stripe dashboard (live mode), by hand:**

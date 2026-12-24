@@ -459,6 +459,7 @@ Rule (preamble): "A patch fixes, rewords, or polishes what exists (copy, layout,
 - The four layers in the menu and rail. Old layer addresses open Projects filtered to that layer.
 
 ### Fixed
+- Production v0.29.1 has these today, so it needs them. A handover step can't be accepted twice, two acceptances at once make exactly one final-invoice draft, and the draft waits until every step is accepted. A hand payment sent twice is recorded once.
 - The outbox is no longer read whole on every write and every minute. That had cost millions of read units a night once a backlog built up. The worker now delivers up to 200 due rows a pass, eight at a time.
 - Every Stripe call names the API version it was tested on, so a Stripe account upgrade can't break Pay again.
 - An invoice bills exactly the hours in its draft, and voiding it frees them. A credit that covers what's left settles the invoice, and voiding that credit opens the invoice again. An invoice taken off its automatic charge is due on the agreement's terms.
