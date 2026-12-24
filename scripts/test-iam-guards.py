@@ -111,6 +111,14 @@ def check_prod_ceiling(boundaries: str) -> None:
             raise AssertionError(f"the production 1NEON boundary must not match dev resources ({loose})")
 
 
+# Fail when the operator role could rewrite a policy attached to an identity that has no boundary.
+def check_attached_policies(source: str) -> None:
+    fixed = statement_block(source, "AttachedPoliciesAreFixed")
+    for part in ('"Deny"', "iam:CreatePolicyVersion", "policy/neon1-dev-spend-stop*", "policy/neon1-bedrock-deny"):
+        if part not in fixed:
+            raise AssertionError(f"the operator role must deny {part}")
+
+
 # Report both source checks only after every guard has passed.
 def main() -> int:
     """Run both checks on the github stack and report success only after every guard passes."""
@@ -123,6 +131,7 @@ def main() -> int:
     check_plan_denies(source)
     check_function_exposure(source)
     check_prod_ceiling(boundaries)
+    check_attached_policies((root / "account" / "sso.tf").read_text())
     print("IAM trust and boundary source checks passed")
     return 0
 

@@ -56,8 +56,11 @@ case "${1:-status}" in
   check)
     # Every role tagged Environment=dev must be on the guard's list
     listed=$(aws lambda get-function-configuration --function-name neon1-dev-guard --query Environment.Variables.CONFIG --output text)
+    # Listed first, on their own lines, so a failed call stops the check instead of passing it
+    tagged=$(aws resourcegroupstaggingapi get-resources --resource-type-filters iam:role --tag-filters Key=Environment,Values=dev --query 'ResourceTagMappingList[].ResourceARN' --output text)
+    named=$(aws iam list-roles --query 'Roles[?contains(RoleName,`-dev`)].Arn' --output text)
     missing=0
-    for role in $(aws resourcegroupstaggingapi get-resources --resource-type-filters iam:role --tag-filters Key=Environment,Values=dev --query 'ResourceTagMappingList[].ResourceARN' --output text; aws iam list-roles --query 'Roles[?contains(RoleName,`-dev`)].Arn' --output text); do
+    for role in $tagged $named; do
       name=${role##*/}
       case "$name" in neon1-dev-guard* | neon1-dev-budgets*) continue ;; esac
       grep -q "\"$name\"" <<<"$listed" || { echo "not covered: $name"; missing=1; }

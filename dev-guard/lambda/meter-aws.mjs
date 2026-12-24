@@ -46,7 +46,8 @@ const io = {
   setPool: (month, addition) => db.send(new PutCommand({ TableName: credits, Item: { pk: "CPOOL", sk: `${month}#added`, ...addition } })),
   tell: async (title, text, dedupeKey) => {
     const out = await new LambdaClient({}).send(new InvokeCommand({ FunctionName: process.env.NOTIFY, Payload: Buffer.from(JSON.stringify({ severity: "important", source: "budgets", title, text, url: process.env.ADMIN_LINK, dedupeKey })) }));
-    if (out.FunctionError) throw new Error("neon1-notify failed");
+    const reply = out.Payload ? JSON.parse(Buffer.from(out.Payload).toString() || "null") : null;
+    if (out.FunctionError || reply?.delivered?.push === "error") throw new Error("neon1-notify failed");
   },
   // One Cost Explorer request ($0.01), by service and environment
   bill: async (Start, End) => {

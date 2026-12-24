@@ -60,6 +60,8 @@ data "aws_iam_policy_document" "connector" {
       "cognito-idp:ListUsers", "cognito-idp:ListUsersInGroup", "cognito-idp:AdminGetUser", "cognito-idp:DescribeUserPoolClient",
       "logs:GetLogEvents", "logs:FilterLogEvents", "logs:StartQuery", "logs:GetQueryResults", "logs:StartLiveTail", "logs:GetLogRecord",
       "sts:AssumeRole",
+      # CloudFront's configuration returns origin header secrets in plain text
+      "cloudfront:GetDistribution", "cloudfront:GetDistributionConfig", "cloudfront:ListDistributions*",
     ]
     resources = ["*"]
   }
@@ -124,6 +126,21 @@ data "aws_iam_policy_document" "operator" {
     sid       = "OwnPolicies"
     actions   = ["iam:CreatePolicy", "iam:CreatePolicyVersion", "iam:DeletePolicyVersion", "iam:DeletePolicy", "iam:TagPolicy", "iam:UntagPolicy"]
     resources = local.own_policies
+  }
+  # The stop and spend-ceiling policies are attached to identities with no boundary, so editing one would
+  # hand out whatever was written into it
+  statement {
+    sid       = "AttachedPoliciesAreFixed"
+    effect    = "Deny"
+    actions   = ["iam:CreatePolicyVersion", "iam:SetDefaultPolicyVersion", "iam:DeletePolicyVersion", "iam:DeletePolicy"]
+    resources = ["${local.iam}:policy/neon1-dev-spend-stop*", "${local.iam}:policy/neon1-bedrock-deny"]
+  }
+  # The audit trail's own bucket can be read and never changed
+  statement {
+    sid       = "AuditLogsStay"
+    effect    = "Deny"
+    actions   = ["s3:Delete*", "s3:Put*", "s3:BypassGovernanceRetention"]
+    resources = ["arn:aws:s3:::neon1-audit-trail", "arn:aws:s3:::neon1-audit-trail/*"]
   }
   # The ceilings, the people, the audit trail, and the account itself need full admin
   statement {

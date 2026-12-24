@@ -65,6 +65,7 @@ async function handler(event) {
       "cache-control": { value: "no-store" },
       "x-robots-tag": { value: "noindex, nofollow" },
     },
-    body: { encoding: "text", data: NOT_FOUND },
+    // These hosts serve only this page, so its links name neon1.tech
+    body: { encoding: "text", data: NOT_FOUND.replace(/<a href=\//g, '<a href=https://neon1.tech/') },
   };
 }

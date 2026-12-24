@@ -215,3 +215,14 @@ test("a smaller bill lowers the count once; a bigger one only shows", async () =
 test("a bill that isn't in yet changes nothing", () => {
   assert.equal(reconcile({ replays: D }, []).replays.correction, 0);
 });
+
+test("an alert the phone never got is sent on the next refusal", async () => {
+  let fail = true;
+  const sent = [];
+  const { m } = setup(undefined, { tell: async (title) => { if (fail) throw new Error("down"); sent.push(title); } });
+  await m.job(ask("replays", 1.5));
+  fail = false;
+  await m.job(ask("replays", 1.5));
+  await m.job(ask("replays", 1.5));
+  assert.equal(sent.length, 1);
+});
