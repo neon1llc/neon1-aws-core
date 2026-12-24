@@ -224,6 +224,7 @@ resource "aws_lambda_function" "guard" {
         meter         = aws_dynamodb_table.budgets.name
         devBudgets    = [for id, b in local.budgets : [id, b.limit] if b.dev]
         credits       = "neon1-credits-dev"
+        admin         = "https://admin-dev.neon1.tech/#financials"
         pools         = [for id, b in local.budgets : [id, b.name, b.limit] if b.pool]
       })
     }

@@ -160,12 +160,31 @@ const toldOn = async (when) => (await db.send(new GetCommand({ TableName: config
 
 const remember = (when, told) => db.send(new PutCommand({ TableName: config.meter, Item: { pk: "TOLD", sk: when, told } }));
 
-async function tell(title, text, dedupeKey) {
-  const notice = { severity: "important", title, text, source: "dev-guard", url: "https://console.aws.amazon.com/costmanagement/home#/budgets/overview", dedupeKey };
+// Returns what became of the push: "sent", or "skipped:deduped" when neon1-notify took the same key in the last ten minutes
+async function tell(title, text, dedupeKey, url = "https://console.aws.amazon.com/costmanagement/home#/budgets/overview") {
+  const notice = { severity: "important", title, text, source: "dev-guard", url, dedupeKey };
   const out = await lambda.send(new InvokeCommand({ FunctionName: config.notify, Payload: Buffer.from(JSON.stringify(notice)) }));
   const result = JSON.parse(Buffer.from(out.Payload ?? []).toString() || "{}");
   console.log(JSON.stringify({ event: "notice", title, delivered: result.delivered }));
-  if (out.FunctionError || result.delivered?.push === "error") throw new Error("neon1-notify did not send the push");
+  const push = result.delivered?.push;
+  if (out.FunctionError || (push !== "sent" && push !== "skipped:deduped")) throw new Error("neon1-notify did not send the push");
+  return push;
+}
+
+// Sends an alert and remembers it only once its push was sent. A push that fails is tried again, up to three times in all,
+// because each try also emails; neon1-notify's ten minutes for one key space them out
+const TRIES = 3;
+async function alertOnce(when, told, due, { title, text, url }) {
+  const marks = told.filter((mark) => mark !== "try");
+  const done = () => remember(when, [...new Set([...marks, ...due])]);
+  let push;
+  try {
+    push = await tell(title, text, `${when}-${due.at(-1)}`, url);
+  } catch (error) {
+    await (told.length - marks.length + 1 >= TRIES ? done() : remember(when, [...told, "try"]));
+    throw error;
+  }
+  if (push === "sent") await done();
 }
 
 // Alerts the phone when a pool runs low and when it runs out, once a month each
@@ -174,9 +193,7 @@ async function watchPools(month, now) {
     const when = `${month}#${pool.id}`;
     const told = await toldOn(when);
     const due = poolAlert(pool.name, { ...pool, told });
-    if (!due) continue;
-    await tell(due.title, due.text, `pool-${when}-${due.marks.at(-1)}`);
-    await remember(when, [...new Set([...told, ...due.marks])]);
+    if (due) await alertOnce(when, told, due.marks, { ...due, url: config.admin });
   }
 }
 
@@ -217,24 +234,24 @@ export async function handler(event = {}) {
     return state;
   }
 
-  const told = await toldOn(day);
-  const spent = estimate(await usage(now));
-  const limits = {
-    day: config.day,
-    month: limitFor(day.slice(0, 7), config.month) + (await additions(day.slice(0, 7), now)),
-    told,
-  };
-  console.log(JSON.stringify({ event: "estimate", today: spent.today, month: spent.month, byKind: spent.byKind, stopped: !!state.stopped }));
-  await share(day.slice(0, 7), spent.month, now);
-  if (event.do === "status") return { spent, limits, state, pools: await pools(day.slice(0, 7), now) };
-
-  if (state.stopped) return { stopped: true };
+  if (event.do === "status") return { ...(await measure(day, now, state)), state, pools: await pools(day.slice(0, 7), now) };
 
   // Neither alert waits on the other: what went wrong with the pools is thrown once dev's own spend is handled
-  const failed = await watchPools(day.slice(0, 7), now).then(() => undefined, (error) => error);
-  const done = await watchSpend(day, spent, limits);
+  const failed = state.stopped ? undefined : await watchPools(day.slice(0, 7), now).then(() => undefined, (error) => error);
+  const { spent, limits } = await measure(day, now, state);
+  const done = state.stopped ? { stopped: true } : await watchSpend(day, spent, limits);
   if (failed) throw failed;
   return done;
+}
+
+// What dev has spent and the amounts that alert; the estimate goes to the log and to admin
+async function measure(day, now, state) {
+  const month = day.slice(0, 7);
+  const spent = estimate(await usage(now));
+  const limits = { day: config.day, month: limitFor(month, config.month) + (await additions(month, now)), told: await toldOn(day) };
+  console.log(JSON.stringify({ event: "estimate", today: spent.today, month: spent.month, byKind: spent.byKind, stopped: !!state.stopped }));
+  await share(month, spent.month, now);
+  return { spent, limits };
 }
 
 // Alerts the phone at each amount dev passes, once a day each
@@ -245,7 +262,6 @@ async function watchSpend(day, spent, limits) {
   const monthly = due.includes("month");
   const title = monthly ? `Dev has passed $${limits.month.toFixed(2)} this month` : `Dev has spent $${spent.today.toFixed(2)} today`;
   const text = monthly ? `It has used about $${spent.month.toFixed(2)}. ${detail}` : `Past the $${Math.max(...due).toFixed(2)} alert. ${detail}`;
-  await tell(title, text, `alert-${day}-${due.at(-1)}`);
-  await remember(day, [...limits.told, ...due]);
+  await alertOnce(day, limits.told, due, { title, text });
   return { today: spent.today, alerted: due };
 }
