@@ -1,12 +1,12 @@
 // dev-guard/lambda/stop.test.mjs - A stop that fails at any step can be lifted, and a lift restores only what was on.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { lift, stop, withTold } from "./stop.mjs";
+import { lift, stop } from "./stop.mjs";
 
 // Schedules a and b are on and c is off. `fail` names the step that throws once: "pause:b", "deny", "save2"
 function dev(fail) {
   const rules = { a: true, b: true, c: false };
-  const s = { rules, denied: false, saved: { told: [], paused: [], stopped: false }, saves: 0 };
+  const s = { rules, denied: false, saved: { paused: [], stopped: false }, saves: 0 };
   const step = (name) => { if (fail === name) { fail = undefined; throw new Error(name); } };
   s.io = {
     running: async () => { step("running"); return Object.keys(rules).filter((n) => rules[n]); },
@@ -54,8 +54,4 @@ test("a lift that fails partway can run again", async () => {
     await s.lift();
     assert.deepEqual([s.rules, s.denied], [BEFORE, false]);
   }
-});
-
-test("recording an alert keeps the paused schedules", () => {
-  assert.deepEqual(withTold({ day: "2026-12-24", told: [0.25], paused: ["a"], stopped: true }, [0.5]), { day: "2026-12-24", told: [0.25, 0.5], paused: ["a"], stopped: true });
 });

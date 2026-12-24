@@ -21,6 +21,3 @@ export async function lift(state, io) {
   state.stopped = false;
   await io.save(state);
 }
-
-// Adds the alerts just sent, and leaves the rest of the saved state alone
-export const withTold = (state, due) => ({ ...state, told: [...state.told, ...due] });

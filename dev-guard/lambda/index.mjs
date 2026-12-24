@@ -13,7 +13,7 @@ import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient, GetCommand, PutCommand } from "@aws-sdk/lib-dynamodb";
 import { baseOf, part, totals } from "./budgets.mjs";
 import { alerts, estimate, largest, limitFor } from "./estimate.mjs";
-import { lift, stop, withTold } from "./stop.mjs";
+import { lift, stop } from "./stop.mjs";
 
 const config = JSON.parse(process.env.CONFIG ?? "{}");
 const cloudwatch = new CloudWatchClient({});
@@ -138,13 +138,18 @@ async function share(month, dollars, now) {
 // --- State and alerts ---
 
 
-async function load(day) {
-  const state = JSON.parse((await ssm.send(new GetParameterCommand({ Name: config.state }))).Parameter.Value);
-  // Alerts repeat each UTC day; a stop lasts until someone lifts it
-  return state.day === day ? state : { day, told: [], paused: state.paused, stopped: state.stopped };
-}
+// What a stop paused and whether it holds, until someone lifts it. Only a stop and a lift write this
+const load = async () => {
+  const { paused = [], stopped = false } = JSON.parse((await ssm.send(new GetParameterCommand({ Name: config.state }))).Parameter.Value);
+  return { paused, stopped };
+};
 
 const save = (state) => ssm.send(new PutParameterCommand({ Name: config.state, Value: JSON.stringify(state), Type: "String", Overwrite: true }));
+
+// The amounts alerted so far in a UTC day, kept apart so the five-minute check never writes a stop's list
+const toldOn = async (day) => (await db.send(new GetCommand({ TableName: config.meter, Key: { pk: "TOLD", sk: day } }))).Item?.told ?? [];
+
+const remember = (day, told) => db.send(new PutCommand({ TableName: config.meter, Item: { pk: "TOLD", sk: day, told } }));
 
 async function tell(title, text, dedupeKey) {
   const notice = { severity: "important", title, text, source: "dev-guard", url: "https://console.aws.amazon.com/costmanagement/home#/budgets/overview", dedupeKey };
@@ -163,7 +168,7 @@ const HOW = "To lift it: make dev-lift in neon1-aws-core.";
 export async function handler(event = {}) {
   const now = new Date();
   const day = now.toISOString().slice(0, 10);
-  const state = await load(day);
+  const state = await load();
 
   // Stop, then lift, the throwaway role and rule only, reading the result back
   if (event.do === "test") {
@@ -191,11 +196,12 @@ export async function handler(event = {}) {
     return state;
   }
 
+  const told = await toldOn(day);
   const spent = estimate(await usage(now));
   const limits = {
     day: config.day,
     month: limitFor(day.slice(0, 7), config.month) + (await additions(day.slice(0, 7), now)),
-    told: state.told,
+    told,
   };
   console.log(JSON.stringify({ event: "estimate", today: spent.today, month: spent.month, byKind: spent.byKind, stopped: !!state.stopped }));
   await share(day.slice(0, 7), spent.month, now);
@@ -210,7 +216,6 @@ export async function handler(event = {}) {
   const title = monthly ? `Dev has passed $${limits.month.toFixed(2)} this month` : `Dev has spent $${spent.today.toFixed(2)} today`;
   const text = monthly ? `It has used about $${spent.month.toFixed(2)}. ${detail}` : `Past the $${Math.max(...due).toFixed(2)} alert. ${detail}`;
   await tell(title, text, `alert-${day}-${due.at(-1)}`);
-  // Read again: a stop may have saved its paused schedules since this run began
-  await save(withTold(await load(day), due));
+  await remember(day, [...told, ...due]);
   return { today: spent.today, alerted: due };
 }
