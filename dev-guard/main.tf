@@ -98,7 +98,7 @@ data "archive_file" "guard" {
   type        = "zip"
   output_path = "${path.module}/.terraform/dev-guard.zip"
   dynamic "source" {
-    for_each = toset(["index.mjs", "estimate.mjs"])
+    for_each = toset(["index.mjs", "estimate.mjs", "budgets.mjs"])
     content {
       filename = source.value
       content  = file("${path.module}/lambda/${source.value}")
@@ -158,6 +158,11 @@ data "aws_iam_policy_document" "guard" {
     actions   = ["events:DescribeRule", "events:DisableRule", "events:EnableRule"]
     resources = [for r in concat(local.rules, [aws_cloudwatch_event_rule.canary.name]) : "${local.rule_arn}${r}"]
   }
+  # The owner's additions raise the month's alert, and admin shows the estimate
+  statement {
+    actions   = ["dynamodb:GetItem", "dynamodb:PutItem"]
+    resources = [aws_dynamodb_table.budgets.arn]
+  }
   statement {
     actions   = ["ssm:GetParameter", "ssm:PutParameter"]
     resources = [aws_ssm_parameter.state.arn]
@@ -206,6 +211,8 @@ resource "aws_lambda_function" "guard" {
         notify        = local.notify
         day           = var.day_alerts_usd
         month         = var.month_alert_usd
+        meter         = aws_dynamodb_table.budgets.name
+        devBudgets    = [for id, b in local.budgets : [id, b.limit] if b.dev]
       })
     }
   }

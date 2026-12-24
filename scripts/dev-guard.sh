@@ -59,7 +59,7 @@ case "${1:-status}" in
     missing=0
     for role in $(aws resourcegroupstaggingapi get-resources --resource-type-filters iam:role --tag-filters Key=Environment,Values=dev --query 'ResourceTagMappingList[].ResourceARN' --output text; aws iam list-roles --query 'Roles[?contains(RoleName,`-dev`)].Arn' --output text); do
       name=${role##*/}
-      case "$name" in neon1-dev-guard*) continue ;; esac
+      case "$name" in neon1-dev-guard* | neon1-dev-budgets*) continue ;; esac
       grep -q "\"$name\"" <<<"$listed" || { echo "not covered: $name"; missing=1; }
     done
     [ "$missing" = 0 ] && echo "every dev role is covered"

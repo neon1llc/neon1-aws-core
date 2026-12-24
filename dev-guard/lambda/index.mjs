@@ -9,6 +9,9 @@ import { DescribeRuleCommand, DisableRuleCommand, EnableRuleCommand, EventBridge
 import { AttachRolePolicyCommand, AttachUserPolicyCommand, DetachRolePolicyCommand, DetachUserPolicyCommand, IAMClient, ListAttachedRolePoliciesCommand } from "@aws-sdk/client-iam";
 import { InvokeCommand, LambdaClient } from "@aws-sdk/client-lambda";
 import { GetParameterCommand, PutParameterCommand, SSMClient } from "@aws-sdk/client-ssm";
+import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
+import { DynamoDBDocumentClient, GetCommand, PutCommand } from "@aws-sdk/lib-dynamodb";
+import { baseOf, part, totals } from "./budgets.mjs";
 import { alerts, estimate, largest, limitFor } from "./estimate.mjs";
 
 const config = JSON.parse(process.env.CONFIG ?? "{}");
@@ -17,6 +20,7 @@ const events = new EventBridgeClient({});
 const iam = new IAMClient({});
 const lambda = new LambdaClient({});
 const ssm = new SSMClient({});
+const db = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 
 
 // --- Usage ---
@@ -106,6 +110,33 @@ async function lift(state) {
 }
 
 
+// --- The spending meter ---
+
+
+// Dollars the owner added this month to dev's own budgets. The limit stays as it is when they can't be read
+async function additions(month, now) {
+  try {
+    const state = (await db.send(new GetCommand({ TableName: config.meter, Key: { pk: "MONTH", sk: month } }))).Item ?? {};
+    return config.devBudgets.reduce((sum, [id, limit]) => sum + totals(part(state, id), baseOf({ limit }, month), now).counted, 0) / 1e6;
+  } catch (error) {
+    console.error("Additions unread", error?.name);
+    return 0;
+  }
+}
+
+// The month's estimate, for admin; written when it moves by a cent
+async function share(month, dollars, now) {
+  try {
+    const micro = Math.round(dollars * 1e6);
+    const seen = (await db.send(new GetCommand({ TableName: config.meter, Key: { pk: "DEV", sk: month } }))).Item;
+    if (seen && Math.abs(seen.micro - micro) < 1e4) return;
+    await db.send(new PutCommand({ TableName: config.meter, Item: { pk: "DEV", sk: month, micro, at: now.toISOString() } }));
+  } catch (error) {
+    console.error("Estimate not shared", error?.name);
+  }
+}
+
+
 // --- State and alerts ---
 
 
@@ -166,10 +197,11 @@ export async function handler(event = {}) {
   const spent = estimate(await usage(now));
   const limits = {
     day: config.day,
-    month: limitFor(day.slice(0, 7), config.month),
+    month: limitFor(day.slice(0, 7), config.month) + (await additions(day.slice(0, 7), now)),
     told: state.told,
   };
   console.log(JSON.stringify({ event: "estimate", today: spent.today, month: spent.month, byKind: spent.byKind, stopped: !!state.stopped }));
+  await share(day.slice(0, 7), spent.month, now);
   if (event.do === "status") return { spent, limits, state };
 
   if (state.stopped) return { stopped: true };
