@@ -29,6 +29,13 @@ data "aws_iam_policy_document" "boundary_portal" {
     resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-credits-*", "arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-credits-*/index/*"]
   }
 
+  # Who may not sign up, shared with Bright and admin: read at sign-up, and review requests written
+  statement {
+    sid       = "SignupGuard"
+    actions   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:Query"]
+    resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-signup-guard-prod"]
+  }
+
   # Objects in its own (production) buckets, including the scanner's tags and versions; dev's buckets end in -dev
   statement {
     sid = "Objects"

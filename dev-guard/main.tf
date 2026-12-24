@@ -25,7 +25,7 @@ locals {
     "neon1-amplify-dev-growth-daily", "neon1-amplify-dev-growth-send", "neon1-amplify-dev-raw-expiration",
   ]
 
-  tables = ["1neon-dev", "bright-dev", "neon1-admin-dev-snapshots", "neon1-amplify-dev", "neon1-credits-dev", "neon1-notify-dev"]
+  tables = ["1neon-dev", "bright-dev", "neon1-signup-guard-dev", "neon1-admin-dev-snapshots", "neon1-amplify-dev", "neon1-credits-dev", "neon1-notify-dev"]
 
   # Function memory in MB, for its compute cost
   functions = {
