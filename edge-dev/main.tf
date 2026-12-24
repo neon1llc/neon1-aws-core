@@ -732,11 +732,12 @@ locals {
 }
 
 # December 2026 keeps $5 above the $25.82 its test runs had already spent; later months are $5.
-# AWS takes twelve planned months at a time: extend by November 2027
+# AWS takes twelve planned months at a time: extend by November 2027. Amounts are written as AWS returns them ("5.0"), or
+# every plan shows all twelve months removed and added back
 locals {
   dev_month_usd = merge(
-    { "2026-12" = "31" },
-    { for m in range(1, 12) : format("2027-%02d", m) => "5" },
+    { "2026-12" = "31.0" },
+    { for m in range(1, 12) : format("2027-%02d", m) => "5.0" },
   )
 }
 
