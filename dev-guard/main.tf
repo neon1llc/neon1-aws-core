@@ -98,7 +98,7 @@ data "archive_file" "guard" {
   type        = "zip"
   output_path = "${path.module}/.terraform/dev-guard.zip"
   dynamic "source" {
-    for_each = toset(["index.mjs", "estimate.mjs", "budgets.mjs", "stop.mjs"])
+    for_each = toset(["index.mjs", "estimate.mjs", "budgets.mjs", "pool.mjs", "stop.mjs"])
     content {
       filename = source.value
       content  = file("${path.module}/lambda/${source.value}")
@@ -163,6 +163,16 @@ data "aws_iam_policy_document" "guard" {
     actions   = ["dynamodb:GetItem", "dynamodb:PutItem"]
     resources = [aws_dynamodb_table.budgets.arn]
   }
+  # Free AI use is counted in the credit ledger's pool rows; no account's rows are readable
+  statement {
+    actions   = ["dynamodb:GetItem"]
+    resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-credits-dev"]
+    condition {
+      test     = "ForAllValues:StringEquals"
+      variable = "dynamodb:LeadingKeys"
+      values   = ["CPOOL"]
+    }
+  }
   statement {
     actions   = ["ssm:GetParameter", "ssm:PutParameter"]
     resources = [aws_ssm_parameter.state.arn]
@@ -213,6 +223,8 @@ resource "aws_lambda_function" "guard" {
         month         = var.month_alert_usd
         meter         = aws_dynamodb_table.budgets.name
         devBudgets    = [for id, b in local.budgets : [id, b.limit] if b.dev]
+        credits       = "neon1-credits-dev"
+        pools         = [for id, b in local.budgets : [id, b.name, b.limit] if b.pool]
       })
     }
   }

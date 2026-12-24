@@ -18,7 +18,7 @@ const code = (names) => names.map((name) => `export class ${name} { constructor(
   + "\nexport const DynamoDBDocumentClient = { from: () => ({ send: (c) => globalThis.aws(c.constructor.name, c.input) }) };";
 registerHooks({ resolve: (name, context, next) => NAMES[name] ? { url: `data:text/javascript,${encodeURIComponent(code(NAMES[name]))}`, shortCircuit: true } : next(name, context) });
 
-process.env.CONFIG = JSON.stringify({ tables: ["t"], functions: {}, apis: [], distributions: [], roles: ["dev-role"], rules: ["a", "b"], operator: "me", denyApp: "deny", denyOperator: "deny-me", canary: { role: "canary", rule: "canary" }, state: "/state", meter: "meter", notify: "notify", day: [0.25], month: { default: 5 }, devBudgets: [] });
+process.env.CONFIG = JSON.stringify({ tables: ["t"], functions: {}, apis: [], distributions: [], roles: ["dev-role"], rules: ["a", "b"], operator: "me", denyApp: "deny", denyOperator: "deny-me", canary: { role: "canary", rule: "canary" }, state: "/state", meter: "meter", notify: "notify", day: [0.25], month: { default: 5 }, devBudgets: [], credits: "credits", pools: [["free-ai", "Free AI use", { default: 15e6 }]] });
 const { handler } = await import("./index.mjs");
 
 // Two schedules on, a table busy enough to pass $0.25 today, and an `on` hook for a command
@@ -29,7 +29,7 @@ function dev(on = {}) {
     DescribeRuleCommand: ({ Name }) => ({ State: s.rules[Name] }), DisableRuleCommand: ({ Name }) => { s.rules[Name] = "DISABLED"; }, EnableRuleCommand: ({ Name }) => { s.rules[Name] = "ENABLED"; },
     GetParameterCommand: () => ({ Parameter: { Value: JSON.stringify(s.param) } }), PutParameterCommand: ({ Value }) => { s.param = JSON.parse(Value); },
     GetCommand: ({ Key }) => ({ Item: s.rows.get(`${Key.pk}|${Key.sk}`) }), PutCommand: ({ Item }) => { s.rows.set(`${Item.pk}|${Item.sk}`, Item); },
-    InvokeCommand: ({ Payload }) => { s.alerts.push(JSON.parse(Payload.toString()).title); return { Payload: Buffer.from('{"delivered":{"push":"sent"}}') }; },
+    InvokeCommand: ({ Payload }) => { s.alerts.push(JSON.parse(Payload.toString())); return { Payload: Buffer.from('{"delivered":{"push":"sent"}}') }; },
   };
   globalThis.aws = async (name, input) => { const once = on[name]; delete on[name]; await once?.(); return answers[name]?.(input) ?? {}; };
   return s;
@@ -41,6 +41,44 @@ test("a check alerts once a day for each amount", async () => {
   const sent = s.alerts.length;
   await handler();
   assert.equal(s.alerts.length, sent);
+});
+
+const MONTH = new Date().toISOString().slice(0, 7);
+const pool = (s, usd) => s.rows.set(`CPOOL|${MONTH}`, { micro: usd * 1e6 });
+const poolTitles = (s) => s.alerts.map((a) => a.title).filter((t) => t.startsWith("Free AI"));
+
+test("free AI use alerts at 80% and when it runs out, once a month each", async () => {
+  const s = dev();
+  for (const usd of [11.9, 12.04, 13, 14.97, 15]) { pool(s, usd); await handler(); }
+  assert.deepEqual(poolTitles(s), ["Free AI use at 80%: $12.04 of $15.00 used this month", "Free AI use paused: $14.97 of $15.00 used this month"]);
+});
+
+test("money the owner adds raises both marks, until it ends", async () => {
+  const s = dev();
+  pool(s, 13);
+  const part = (until) => s.rows.set(`MONTH|${MONTH}`, { budgets: { "free-ai": { added: 5e6, carried: 0, spent: 0, holds: {}, until } } });
+  part(new Date(Date.now() + 36e5).toISOString());
+  await handler();
+  assert.deepEqual(poolTitles(s), []);
+  part(new Date(Date.now() - 1000).toISOString());
+  await handler();
+  assert.deepEqual(poolTitles(s), ["Free AI use at 86%: $13.00 of $15.00 used this month"]);
+});
+
+test("a free AI alert that fails is sent next time, and dev's own alert still goes", async () => {
+  const s = dev({ InvokeCommand: () => { throw new Error("no push"); } });
+  pool(s, 15);
+  await assert.rejects(handler(), /no push/);
+  assert.equal(s.alerts.length, 1);
+  await handler();
+  assert.deepEqual(poolTitles(s), ["Free AI use paused: $15.00 of $15.00 used this month"]);
+});
+
+test("status shows the pools and alerts nobody", async () => {
+  const s = dev();
+  pool(s, 15);
+  assert.deepEqual((await handler({ do: "status" })).pools, [{ id: "free-ai", name: "Free AI use", spent: 15, limit: 15 }]);
+  assert.equal(s.alerts.length, 0);
 });
 
 for (const during of ["InvokeCommand", "PutCommand", "GetMetricStatisticsCommand"]) {

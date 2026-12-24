@@ -4,7 +4,7 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 ## Unreleased
 
-- `dev-guard/`: a spending meter with four monthly budgets: test replays $1.50, AI evals $3, free AI use $15, and dev deploys $2.50. Work asks for room first, and at a limit only that kind pauses; dev, production, and paid AI credit never do. An urgent deploy goes past the limit and still counts. The owner can add up to $10 a month in neon1-admin, each addition for a set time and signed with a passkey. `n1 budget` shows what's left. Applied.
+- `dev-guard/`: a spending meter with four monthly budgets: test replays $1.50, AI evals $3, free AI use $15, and dev deploys $2.50. Work asks for room first, and at a limit only that kind pauses; dev, production, and paid AI credit never do. An urgent deploy goes past the limit and still counts. The owner can add up to $10 a month in neon1-admin, each addition for a set time and signed with a passkey. `n1 budget` shows what's left. Free AI use alerts the phone at 80% and when it runs out. Applied.
 - `dev-guard/`: `make dev-stop` saves which schedules are on before it pauses them, so `make dev-lift` restores them after a stop that failed partway. Applied.
 - `dev-guard/` (new): a function estimates dev's spend from usage counts every five minutes and alerts the phone at $0.25, $0.50, and $1.00 in a day, and at the monthly limit. It never stops dev by itself; `make dev-stop` and `make dev-lift` do that by hand. Applied.
 - `edge-dev/`: the dev budget is $5 a month from January 2027 and $31 for December 2026, which had already spent $25.82. A second budget emails when a day passes $1.50. Applied to dev.

@@ -13,6 +13,7 @@ import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient, GetCommand, PutCommand } from "@aws-sdk/lib-dynamodb";
 import { baseOf, part, totals } from "./budgets.mjs";
 import { alerts, estimate, largest, limitFor } from "./estimate.mjs";
+import { poolAlert } from "./pool.mjs";
 import { lift, stop } from "./stop.mjs";
 
 const config = JSON.parse(process.env.CONFIG ?? "{}");
@@ -122,6 +123,14 @@ async function additions(month, now) {
   }
 }
 
+// Each shared pool's month: what the apps counted in the credit ledger, and its limit with the owner's additions
+async function pools(month, now) {
+  const row = async (TableName, pk, sk) => (await db.send(new GetCommand({ TableName, Key: { pk, sk } }))).Item;
+  const state = (await row(config.meter, "MONTH", month)) ?? {};
+  const micro = Number((await row(config.credits, "CPOOL", month))?.micro ?? 0);
+  return config.pools.map(([id, name, limit]) => ({ id, name, spent: micro / 1e6, limit: totals({ ...part(state, id), spent: micro }, baseOf({ limit }, month), now).limit / 1e6 }));
+}
+
 // The month's estimate, for admin; written when it moves by a cent
 async function share(month, dollars, now) {
   try {
@@ -146,10 +155,10 @@ const load = async () => {
 
 const save = (state) => ssm.send(new PutParameterCommand({ Name: config.state, Value: JSON.stringify(state), Type: "String", Overwrite: true }));
 
-// The amounts alerted so far in a UTC day, kept apart so the five-minute check never writes a stop's list
-const toldOn = async (day) => (await db.send(new GetCommand({ TableName: config.meter, Key: { pk: "TOLD", sk: day } }))).Item?.told ?? [];
+// What was alerted, by UTC day or by month and budget, kept apart so the five-minute check never writes a stop's list
+const toldOn = async (when) => (await db.send(new GetCommand({ TableName: config.meter, Key: { pk: "TOLD", sk: when } }))).Item?.told ?? [];
 
-const remember = (day, told) => db.send(new PutCommand({ TableName: config.meter, Item: { pk: "TOLD", sk: day, told } }));
+const remember = (when, told) => db.send(new PutCommand({ TableName: config.meter, Item: { pk: "TOLD", sk: when, told } }));
 
 async function tell(title, text, dedupeKey) {
   const notice = { severity: "important", title, text, source: "dev-guard", url: "https://console.aws.amazon.com/costmanagement/home#/budgets/overview", dedupeKey };
@@ -157,6 +166,18 @@ async function tell(title, text, dedupeKey) {
   const result = JSON.parse(Buffer.from(out.Payload ?? []).toString() || "{}");
   console.log(JSON.stringify({ event: "notice", title, delivered: result.delivered }));
   if (out.FunctionError || result.delivered?.push === "error") throw new Error("neon1-notify did not send the push");
+}
+
+// Alerts the phone when a pool runs low and when it runs out, once a month each
+async function watchPools(month, now) {
+  for (const pool of await pools(month, now)) {
+    const when = `${month}#${pool.id}`;
+    const told = await toldOn(when);
+    const due = poolAlert(pool.name, { ...pool, told });
+    if (!due) continue;
+    await tell(due.title, due.text, `pool-${when}-${due.marks.at(-1)}`);
+    await remember(when, [...new Set([...told, ...due.marks])]);
+  }
 }
 
 const HOW = "To lift it: make dev-lift in neon1-aws-core.";
@@ -205,10 +226,19 @@ export async function handler(event = {}) {
   };
   console.log(JSON.stringify({ event: "estimate", today: spent.today, month: spent.month, byKind: spent.byKind, stopped: !!state.stopped }));
   await share(day.slice(0, 7), spent.month, now);
-  if (event.do === "status") return { spent, limits, state };
+  if (event.do === "status") return { spent, limits, state, pools: await pools(day.slice(0, 7), now) };
 
   if (state.stopped) return { stopped: true };
 
+  // Neither alert waits on the other: what went wrong with the pools is thrown once dev's own spend is handled
+  const failed = await watchPools(day.slice(0, 7), now).then(() => undefined, (error) => error);
+  const done = await watchSpend(day, spent, limits);
+  if (failed) throw failed;
+  return done;
+}
+
+// Alerts the phone at each amount dev passes, once a day each
+async function watchSpend(day, spent, limits) {
   const due = alerts(spent, limits);
   if (!due.length) return { today: spent.today, alerted: [] };
   const detail = `Largest today: ${largest(spent.byKind) || "nothing over a cent"}. Dev is still running.`;
@@ -216,6 +246,6 @@ export async function handler(event = {}) {
   const title = monthly ? `Dev has passed $${limits.month.toFixed(2)} this month` : `Dev has spent $${spent.today.toFixed(2)} today`;
   const text = monthly ? `It has used about $${spent.month.toFixed(2)}. ${detail}` : `Past the $${Math.max(...due).toFixed(2)} alert. ${detail}`;
   await tell(title, text, `alert-${day}-${due.at(-1)}`);
-  await remember(day, [...told, ...due]);
+  await remember(day, [...limits.told, ...due]);
   return { today: spent.today, alerted: due };
 }

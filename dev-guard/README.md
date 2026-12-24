@@ -20,7 +20,7 @@ Replays, evals, and deploys ask `neon1-dev-budgets-job` for room before they sta
 | Free AI use | $15 | AI on the free allowance |
 | Dev deploys | $2.50 | Deploys not marked urgent |
 
-Dev itself, production, and paid AI credit never pause. The first replay, eval, or deploy a budget refuses each day sends a phone alert. Free AI use running out sends none.
+Dev itself, production, and paid AI credit never pause. The first replay, eval, or deploy a budget refuses each day sends a phone alert. Free AI use alerts at 80% and when it runs out, once a month each.
 
 - **See what's left:** `n1 budget` in neon1-harness, or Budgets in neon1-admin's Financials.
 - **Ship an urgent deploy:** put `[urgent]` in the commit message or tick the workflow's `urgent` box (site and 1NEON), or run `scripts/deploy-dev.sh --urgent` (admin and bright). It goes past the limit and still counts.
