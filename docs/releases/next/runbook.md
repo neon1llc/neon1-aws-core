@@ -22,27 +22,28 @@ Production is untouched: no repository's `main` has moved since Dec 23. Every re
 4. **1NEON billing** changed in about 40 commits on Dec 24 alone, many of them fixes to fixes the same day. Let them settle on `dev`, and promote only a commit whose full CI run is green.
 5. **Neo** is still built from an untagged corpus commit (`a9e1c1d`); it is rebuilt from the corpus tag first (step 2b).
 
-**Only Pradeep can do:** answer D1 to D6 below; check the Stripe live key's permissions and add the webhook events (step 5); write the two neon1-amplify parameters after applying that stack; say "deploy"; and choose the day. The neon1 project leans toward a day after Christmas, and so do I, since no client is on the invoice paths yet and 1NEON's billing work is still moving.
+**Only Pradeep can do:** say whether D1's hold stands (it blocks the corpus, site, and 1NEON until counsel answers) or ship the December legal text unreviewed; answer D7; check the Stripe live key's permissions and add the webhook events (step 5); write the two neon1-amplify parameters after applying that stack; say "deploy"; and choose the day. The neon1 project leans toward a day after Christmas, and so do I, since no client is on the invoice paths yet and 1NEON's billing work is still moving.
 
 ## Before you start
 
-These decide what this release is. Each one changes steps below.
+These decide what this release is. Each one changes steps below. On Dec 23 Pradeep took the suggested answer on D1 to D6 ("Do everything neon1 related you recommend", in his main chat, 9:14 AM ET); the Status column records it. D1's suggestion named two paths, so the hold it leads with is what stands until he says otherwise.
 
-| # | Decision | Recommendation | Affects |
-|---|---|---|---|
-| D1 | Ship the December legal editions (privacy 6.9, terms 1.17, cookie notice 3.5, service agreement 2.6, accessibility 1.4) before counsel reviews them? `CHANGES-LEGAL.md` marks every December entry "Not yet reviewed by a lawyer". | Hold the corpus, site, and 1NEON steps until counsel answers the lawyer packet, or ship them knowing the text is unreviewed. | Steps 2, 4, 5 |
-| D2 | Turn on visit counting in production (`VISIT_COUNTING`)? `release/next-dec24` adds the `/amplify/v1/*` route to production `site/`, which then needs the Amplify production stack whether or not counting is on. Counting is opt-out. | Off for this release; apply the Amplify stack only so `site/` can plan. | Steps 1, 4 |
-| D3 | Switch on Neo's Project tab (formerly Trin) and the shared AI credit in production 1NEON? It needs a `neon1-credits-prod` table, `trin_model` and `credits_table_*` in 1NEON's `infra/envs/prod`, and the ledger in the 1NEON ceiling. | Ship them off, as `dev`'s production Terraform already does. | Steps 1, 5 |
-| D4 | Launch Bright in production? Every children's-data gate in step 7 is open. | Not in this release. If yes, a Learning-only preview with no accounts, or adults only. | Steps 1, 5, 7 |
-| D5 | Number Neo v0.5.1 (the project's runbook) or v0.6.0? The release adds a command and two options and drops price ranges, which the standard counts as a minor. (The $25 Bedrock ceiling from #18 is now on `release/next-dec24`.) | v0.6.0. | Step 2b |
-| D6 | Tell clients before release that their next approval in 1NEON needs a service agreement 2.6 signature? | Yes, once D1 is settled. | Step 5 |
+| # | Decision | Recommendation | Affects | Status |
+|---|---|---|---|---|
+| D1 | Ship the December legal editions (privacy 6.9, terms 1.17, cookie notice 3.5, service agreement 2.6, accessibility 1.4) before counsel reviews them? `CHANGES-LEGAL.md` marks every December entry "Not yet reviewed by a lawyer". | Hold the corpus, site, and 1NEON steps until counsel answers the lawyer packet, or ship them knowing the text is unreviewed. | Steps 2, 4, 5 | Taken: hold until counsel answers |
+| D2 | Turn on visit counting in production (`VISIT_COUNTING`)? `release/next-dec24` adds the `/amplify/v1/*` route to production `site/`, which then needs the Amplify production stack whether or not counting is on. Counting is opt-out. | Off for this release; apply the Amplify stack only so `site/` can plan. | Steps 1, 4 | Taken: off |
+| D3 | Switch on Neo's Project tab (formerly Trin) and the shared AI credit in production 1NEON? It needs a `neon1-credits-prod` table, `trin_model` and `credits_table_*` in 1NEON's `infra/envs/prod`, and the ledger in the 1NEON ceiling. | Ship them off, as `dev`'s production Terraform already does. | Steps 1, 5 | Taken: off |
+| D4 | Launch Bright in production? Every children's-data gate in step 7 is open. | Not in this release. If yes, a Learning-only preview with no accounts, or adults only. | Steps 1, 5, 7 | Taken: not in this release |
+| D5 | Merge neon1-aws-core #18 (the $25 shared Bedrock ceiling)? | Merge it. | Step 1 | Taken; its amounts are on `release/next-dec24` |
+| D6 | Tell clients before release that their next approval in 1NEON needs a service agreement 2.6 signature? | Yes, once D1 is settled. | Step 5 | Taken: yes, once D1 is settled |
+| D7 | Number Neo v0.5.1 (the project's runbook) or v0.6.0? The release adds a command and two options and drops price ranges, which the standard counts as a minor. | v0.6.0. | Step 2b | New, open |
 
 ## Order at a glance
 
 | Step | Repository | What ships | Waits on |
 |---|---|---|---|
 | 1 | neon1-aws-core | `release/next-dec24` merged into `main`; production grants; tag v0.15.0 | The Amplify production parameters |
-| 2 | neon1-corpus, neon1-chat | Corpus v0.55.0, then Neo rebuilt from it | D1, D5; step 1 (`neon1-cost-alerts` for Neo) |
+| 2 | neon1-corpus, neon1-chat | Corpus v0.55.0, then Neo rebuilt from it | D1, D7; step 1 (`neon1-cost-alerts` for Neo) |
 | 3 | neon1-notify | Shared module, project replies, test notices | Nothing; it can run before step 2 (see below) |
 | 4 | neon1-site | v0.90.0 | Step 2's corpus tag, within 15 minutes |
 | 5 | neon1-1NEON | v0.30.0 and `retire-legacy` | Steps 1 and 3; Stripe; D1, D3, D6 |
@@ -103,7 +104,7 @@ The corpus has no `dev` branch. `content-clean` is 277 commits ahead of `main`, 
    **Check:** `npm run check:corpus` passes against v0.55.0. **Undo:** Revert the commit.
 2. **Run the judged eval gate**, as the README requires before a release that changes the prompt or corpus: a `bedrock` run, then `npm run eval -- judge` and `npm run eval -- gate`. The newest recorded run is from 2026-11-23.
    **Check:** The gate passes; review every miss. **Undo:** No change.
-3. **In one commit:** `## Unreleased` becomes `## v0.6.0 - <date>` (or v0.5.1, per D5) with the entries from [changelog.md](changelog.md) (the corpus line names v0.55.0), and `package.json` and `package-lock.json` read 0.6.0.
+3. **In one commit:** `## Unreleased` becomes `## v0.6.0 - <date>` (or v0.5.1, per D7) with the entries from [changelog.md](changelog.md) (the corpus line names v0.55.0), and `package.json` and `package-lock.json` read 0.6.0.
    **Check:** CI's "Check the release number" step passes. **Undo:** Revert.
 4. **Merge `release/next` into `main` with `--no-ff`.** `deploy.yml` packages the function, applies `infra/`, verifies, and tags. It needs `neon1-cost-alerts` (step 1): without it the budget update fails mid-apply. The plan should show the budget, alert topic, subscription, and failure metric filter moving to `[0]` (they gained `count`), `PER_DAY` 60 to 70, and the budget 5 to 25, with nothing destroyed. Stop if it would destroy the alert subscription, which needs a fresh email confirmation.
    **Check:** `node scripts/verify-release.mjs https://neon1.tech/chat/api/health` (the deploy's own step) passes. `GET https://neon1.tech/chat/api/health` is 200 with the release commit and corpus digest. A request to the API domain without CloudFront's header is 403. Asked about cost, Neo gives no dollar figure and links the pricing page; booking links are `calendly.com/book-neon1/initial`; asked whether neon1 offers tutoring, it says yes, through Bright, not open yet. A `POST` to `/chat/api/chat` with `content-type: text/plain` is 415. Tag v0.6.0 exists. The `neon1-chat-prod` budget lists the email and `neon1-cost-alerts` subscribers. **Undo:** `release-control.yml` with `action=rollback`, `target=v0.5.0`. It keeps `infra/`, so the Node.js 24 runtime stays.
@@ -270,7 +271,7 @@ Checked on Dec 24 against the project's `RUNBOOK.md` (revision of 12:47 UTC). Wh
 - **Step 1 branch:** it checks out `release/next-dec21`. Use `release/next-dec24`, which holds all of `dec21` plus `dev`. From `dec21`, `account/` would set the Bedrock budgets to $1 and $10 (`account/variables.tf`; live amounts $2 and $25 per `e457c6a`) and `github/` would drop the ledger, `AdminDeleteUser`, Neo dev, and budget meter grants.
 - **Step 1 counts:** it expects `account` 2 add, 2 change; `site` 4 change; `github` 2 change. On `dec24`, `account/` also has `sso.tf` (11 Identity Center resources), `site/` adds two resources, and `github/` adds the Amplify production ceiling. Re-read the plans against `dec24`.
 - **Amplify parameters:** neither runbook had them before Dec 24. `site/` reads them unconditionally, so they come first (step 1.1 here).
-- **Neo version:** v0.5.1 there, v0.6.0 by the standard (D5). The site's `scripts/whats-new-notes.json` key follows whichever is chosen.
+- **Neo version:** v0.5.1 there, v0.6.0 by the standard (D7). The site's `scripts/whats-new-notes.json` key follows whichever is chosen.
 - **Judged eval:** skipped there unless asked; required by neon1-chat's README for this release.
 - **Notify plan:** "3 change" there; the code gives 4.
 - **Order:** there, Neo deploys before notify and the site. Neo's new answers link Knowledge Center pages that exist only after the site step, so for those minutes some links 404. Either order works if the gap is accepted.
