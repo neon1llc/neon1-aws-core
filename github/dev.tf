@@ -299,6 +299,13 @@ data "aws_iam_policy_document" "boundary_portal_dev" {
     resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-credits-dev", "arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-credits-dev/index/*"]
   }
 
+  # Who may not sign up (@neon1llc/signup-guard): read at sign-up, and review requests written
+  statement {
+    sid       = "SignupGuard"
+    actions   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:DeleteItem", "dynamodb:Query"]
+    resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-signup-guard-dev"]
+  }
+
 }
 
 resource "aws_iam_policy" "boundary_portal_dev" {
