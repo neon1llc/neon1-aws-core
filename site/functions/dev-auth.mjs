@@ -58,14 +58,14 @@ function cookies(request) {
 const header = (key, value) => [{ key, value }];
 
 // The not-found page; must match NOT_FOUND in site-router.js (a test checks)
-const NOT_FOUND = '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
-  '<meta name="viewport" content="width=device-width, initial-scale=1">' +
-  '<title>neon1 · not found</title><meta name="robots" content="noindex">' +
-  '<link rel="stylesheet" href="/shared/neon1.css"><link rel="stylesheet" href="/shared/not-found.css">' +
-  '</head><body><canvas id="rain" aria-hidden="true"></canvas><canvas id="lens" aria-hidden="true"></canvas>' +
-  '<main class="nf glass glass-pane"><h1 class="glitch" data-text="404">404</h1>' +
-  '<p>There\'s nothing at this address.</p><a href="https://neon1.tech/">Back to neon1.tech</a></main>' +
-  '<script type="module" src="/shared/not-found.js"></script></body></html>';
+const NOT_FOUND = '<!doctype html><html lang=en><head><meta charset=utf-8>' +
+  '<meta name=viewport content="width=device-width,initial-scale=1">' +
+  '<title>neon1 · not found</title><meta name=robots content=noindex>' +
+  '<link rel=stylesheet href=/shared/neon1.css><link rel=stylesheet href=/shared/not-found.css>' +
+  '</head><body><canvas id=rain aria-hidden=true></canvas><canvas id=lens aria-hidden=true></canvas>' +
+  '<main class="nf glass glass-pane"><h1 class="glitch" data-text=404>404</h1>' +
+  '<p>There\'s nothing at this address.<a href=/>Home</a><a href=/knowledge/>Knowledge Center</a><a href=/1NEON/>1NEON</a><a href=/#contact>Contact</a></main>' +
+  '<script type=module src=/shared/not-found.js></script>';
 
 /** The not-found page dev-gate.js gives, never cached and never indexed */
 function closed() {
@@ -141,11 +141,11 @@ const esc = (text) => String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 
 /** The private sign-in screen: the bar, one panel holding the given step, and the legal strip */
 function card(panel, setCookie) {
-  const body = '<!doctype html><html lang="en" data-style="sentinel" data-theme="awake"><head><meta charset="utf-8">' +
+  const body = '<!doctype html><html lang=en data-style="sentinel" data-theme="awake"><head><meta charset=utf-8>' +
     '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="referrer" content="no-referrer">' +
-    `<title>Sign in · neon1 dev</title><meta name="robots" content="noindex">${TAB}` +
-    '<link rel="stylesheet" href="/shared/neon1.css"><style>' + CSS + '</style><script type="module">' + JS + '</script></head><body><main class="signin">' +
-    '<canvas id="rain" aria-hidden="true"></canvas><canvas id="lens" aria-hidden="true"></canvas><div class="veil"></div>' +
+    `<title>Sign in · neon1 dev</title><meta name=robots content=noindex>${TAB}` +
+    '<link rel=stylesheet href=/shared/neon1.css><style>' + CSS + '</style><script type="module">' + JS + '</script></head><body><main class="signin">' +
+    '<canvas id=rain aria-hidden=true></canvas><canvas id=lens aria-hidden=true></canvas><div class="veil"></div>' +
     `<header class="n1-bar pub-bar alone"><div class="n1-inner"><a class="n1-logo" href="${SITE}/" aria-label="neon1.tech home">${LOGO}<span><span class="ne">neon</span><span class="one">1</span></span></a>` +
     `<button class="theme-sw" type="button" role="switch" aria-checked="false" aria-label="Dark mode" title="light or dark">${SUN}${MOON}<span class="theme-knob" aria-hidden="true"></span></button></div></header>` +
     '<div class="panel">' + MARK + '<h1 class="signin-h">neon1 dev</h1>' + panel + '</div>' +

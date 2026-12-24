@@ -1,0 +1,166 @@
+# account/sso.tf - Two ways into this account through IAM Identity Center that are not root and not the break-glass key:
+# a look-only role for the AWS MCP connector, and a scoped role for daily command-line work. Both belong to one group;
+# the person in it is added by hand in the console, so no account is created from here.
+
+
+data "aws_ssoadmin_instances" "this" {}
+
+data "aws_caller_identity" "current" {}
+
+locals {
+  sso_instance   = one(data.aws_ssoadmin_instances.this.arns)
+  identity_store = one(data.aws_ssoadmin_instances.this.identity_store_ids)
+  iam            = "arn:aws:iam::${data.aws_caller_identity.current.account_id}"
+  # Names this account's own stacks use
+  own_roles    = [for p in ["neon1-*", "1neon-*", "bright-*"] : "${local.iam}:role/${p}"]
+  own_policies = [for p in ["neon1-*", "1neon-*", "bright-*"] : "${local.iam}:policy/${p}"]
+  boundaries   = "${local.iam}:policy/neon1-boundary-*"
+}
+
+
+resource "aws_identitystore_group" "operators" {
+  identity_store_id = local.identity_store
+  display_name      = "neon1-operators"
+  description       = "Daily access: the connector's look-only role and the scoped operator role"
+}
+
+
+# --- Connector: sees how things are set up, never what they hold ---
+
+resource "aws_ssoadmin_permission_set" "connector" {
+  name             = "neon1-connector-read"
+  description      = "AWS MCP connector: configuration only, no data and no changes"
+  instance_arn     = local.sso_instance
+  session_duration = "PT8H"
+}
+
+resource "aws_ssoadmin_managed_policy_attachment" "connector" {
+  for_each = toset([
+    "arn:aws:iam::aws:policy/job-function/ViewOnlyAccess",
+    "arn:aws:iam::aws:policy/SecurityAudit",
+    # Lets AWS Sign-In authorize the MCP server for this identity; it grants nothing else
+    "arn:aws:iam::aws:policy/AWSMCPSignInOAuthAccessPolicy",
+  ])
+  instance_arn       = local.sso_instance
+  permission_set_arn = aws_ssoadmin_permission_set.connector.arn
+  managed_policy_arn = each.value
+}
+
+data "aws_iam_policy_document" "connector" {
+  # Client files, records, sign-in accounts, secrets and logs stay unreadable whatever the AWS-managed policies later add.
+  # Lambda's own read calls are here because they return environment variables
+  statement {
+    sid    = "NoData"
+    effect = "Deny"
+    actions = [
+      "s3:GetObject*",
+      "dynamodb:GetItem", "dynamodb:BatchGetItem", "dynamodb:Query", "dynamodb:Scan", "dynamodb:PartiQL*", "dynamodb:GetRecords", "dynamodb:ExportTableToPointInTime",
+      "ssm:GetParameter*", "secretsmanager:GetSecretValue", "secretsmanager:BatchGetSecretValue", "kms:Decrypt",
+      "lambda:GetFunction", "lambda:GetFunctionConfiguration", "lambda:ListFunctions", "lambda:ListVersionsByFunction",
+      "cognito-idp:ListUsers", "cognito-idp:ListUsersInGroup", "cognito-idp:AdminGetUser", "cognito-idp:DescribeUserPoolClient",
+      "logs:GetLogEvents", "logs:FilterLogEvents", "logs:StartQuery", "logs:GetQueryResults", "logs:StartLiveTail", "logs:GetLogRecord",
+      "sts:AssumeRole",
+    ]
+    resources = ["*"]
+  }
+}
+
+resource "aws_ssoadmin_permission_set_inline_policy" "connector" {
+  instance_arn       = local.sso_instance
+  permission_set_arn = aws_ssoadmin_permission_set.connector.arn
+  inline_policy      = data.aws_iam_policy_document.connector.json
+}
+
+
+# --- Operator: daily command-line and Terraform work ---
+
+resource "aws_ssoadmin_permission_set" "operator" {
+  name             = "neon1-operator"
+  description      = "Daily CLI: everything but identity, account and audit controls"
+  instance_arn     = local.sso_instance
+  session_duration = "PT8H"
+}
+
+resource "aws_ssoadmin_managed_policy_attachment" "operator" {
+  instance_arn       = local.sso_instance
+  permission_set_arn = aws_ssoadmin_permission_set.operator.arn
+  managed_policy_arn = "arn:aws:iam::aws:policy/PowerUserAccess"
+}
+
+data "aws_iam_policy_document" "operator" {
+  statement {
+    sid       = "ReadIdentity"
+    actions   = ["iam:Get*", "iam:List*", "iam:Simulate*"]
+    resources = ["*"]
+  }
+  # A role gets permissions only under one of the boundaries, so this role can't make itself a stronger one
+  statement {
+    sid       = "RolesUnderABoundary"
+    actions   = ["iam:CreateRole", "iam:PutRolePolicy", "iam:AttachRolePolicy", "iam:PutRolePermissionsBoundary"]
+    resources = local.own_roles
+    condition {
+      test     = "ArnLike"
+      variable = "iam:PermissionsBoundary"
+      values   = [local.boundaries]
+    }
+  }
+  statement {
+    sid       = "KeepOwnRoles"
+    actions   = ["iam:DeleteRole", "iam:DeleteRolePolicy", "iam:DetachRolePolicy", "iam:UpdateRole", "iam:UpdateRoleDescription", "iam:TagRole", "iam:UntagRole"]
+    resources = local.own_roles
+  }
+  # Services may be handed these roles; people and other accounts may not
+  statement {
+    sid       = "HandRolesToServices"
+    actions   = ["iam:PassRole"]
+    resources = local.own_roles
+    condition {
+      test     = "StringEquals"
+      variable = "iam:PassedToService"
+      values   = ["lambda.amazonaws.com", "scheduler.amazonaws.com", "events.amazonaws.com", "apigateway.amazonaws.com", "ses.amazonaws.com"]
+    }
+  }
+  statement {
+    sid       = "OwnPolicies"
+    actions   = ["iam:CreatePolicy", "iam:CreatePolicyVersion", "iam:DeletePolicyVersion", "iam:DeletePolicy", "iam:TagPolicy", "iam:UntagPolicy"]
+    resources = local.own_policies
+  }
+  # The ceilings, the people, the audit trail, and the account itself need full admin
+  statement {
+    sid       = "BoundariesAreFixed"
+    effect    = "Deny"
+    actions   = ["iam:CreatePolicy", "iam:CreatePolicyVersion", "iam:SetDefaultPolicyVersion", "iam:DeletePolicyVersion", "iam:DeletePolicy"]
+    resources = [local.boundaries]
+  }
+  statement {
+    sid    = "NotDailyWork"
+    effect = "Deny"
+    actions = [
+      "iam:CreateUser", "iam:CreateAccessKey", "iam:CreateLoginProfile", "iam:UpdateAssumeRolePolicy", "iam:DeleteRolePermissionsBoundary",
+      "organizations:*", "account:*", "sso:*", "sso-directory:*", "identitystore:*", "aws-portal:*", "payments:*",
+      "cloudtrail:StopLogging", "cloudtrail:DeleteTrail", "cloudtrail:UpdateTrail", "cloudtrail:PutEventSelectors", "access-analyzer:DeleteAnalyzer",
+    ]
+    resources = ["*"]
+  }
+}
+
+resource "aws_ssoadmin_permission_set_inline_policy" "operator" {
+  instance_arn       = local.sso_instance
+  permission_set_arn = aws_ssoadmin_permission_set.operator.arn
+  inline_policy      = data.aws_iam_policy_document.operator.json
+}
+
+
+# The group holds both roles in this account; being in the group is the only way to get either
+resource "aws_ssoadmin_account_assignment" "operators" {
+  for_each = {
+    connector = aws_ssoadmin_permission_set.connector.arn
+    operator  = aws_ssoadmin_permission_set.operator.arn
+  }
+  instance_arn       = local.sso_instance
+  permission_set_arn = each.value
+  principal_id       = aws_identitystore_group.operators.group_id
+  principal_type     = "GROUP"
+  target_id          = data.aws_caller_identity.current.account_id
+  target_type        = "AWS_ACCOUNT"
+}

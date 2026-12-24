@@ -150,11 +150,11 @@ data "aws_acm_certificate" "site" {
 }
 
 
-# The assistant's API and the secret header it requires (neon1-chat's Terraform). Dev uses the live
-# assistant: it only answers questions, so nothing dev does can change it
+# The assistant's API and the secret header it requires: dev's own copy (neon1-chat's Terraform, env = dev),
+# so the dev corpus and the live one can differ
 data "aws_ssm_parameter" "chat" {
   for_each = toset(["api_domain", "origin_secret"])
-  name     = "/neon1-chat/prod/${each.key}"
+  name     = "/neon1-chat/dev/${each.key}"
 }
 
 
@@ -731,12 +731,29 @@ locals {
   cost_alert_topic = "arn:aws:sns:us-east-1:${data.aws_caller_identity.current.account_id}:neon1-cost-alerts"
 }
 
+# December 2026 keeps $5 above the $25.82 its test runs had already spent; later months are $5.
+# AWS takes twelve planned months at a time: extend by November 2027. Amounts are written as AWS returns them ("5.0"), or
+# every plan shows all twelve months removed and added back
+locals {
+  dev_month_usd = merge(
+    { "2026-12" = "31.0" },
+    { for m in range(1, 12) : format("2027-%02d", m) => "5.0" },
+  )
+}
+
 resource "aws_budgets_budget" "dev" {
-  name         = "neon1-dev"
-  budget_type  = "COST"
-  limit_amount = "5"
-  limit_unit   = "USD"
-  time_unit    = "MONTHLY"
+  name        = "neon1-dev"
+  budget_type = "COST"
+  time_unit   = "MONTHLY"
+
+  dynamic "planned_limit" {
+    for_each = local.dev_month_usd
+    content {
+      start_time = "${planned_limit.key}-01_00:00"
+      amount     = planned_limit.value
+      unit       = "USD"
+    }
+  }
 
   cost_filter {
     name   = "TagKeyValue"
@@ -757,6 +774,30 @@ resource "aws_budgets_budget" "dev" {
     threshold                  = 100
     threshold_type             = "PERCENTAGE"
     notification_type          = "FORECASTED"
+    subscriber_email_addresses = [var.alert_email]
+    subscriber_sns_topic_arns  = [local.cost_alert_topic]
+  }
+}
+
+# A day's dev spend, so a runaway test loop shows the next day instead of in the monthly total. Heavy
+# deploy days run about $1.20. AWS updates billing a few times a day, so this can trail by up to a day
+resource "aws_budgets_budget" "dev_daily" {
+  name         = "neon1-dev-daily"
+  budget_type  = "COST"
+  limit_amount = "1.5"
+  limit_unit   = "USD"
+  time_unit    = "DAILY"
+
+  cost_filter {
+    name   = "TagKeyValue"
+    values = ["user:Environment$dev"]
+  }
+
+  notification {
+    comparison_operator        = "GREATER_THAN"
+    threshold                  = 100
+    threshold_type             = "PERCENTAGE"
+    notification_type          = "ACTUAL"
     subscriber_email_addresses = [var.alert_email]
     subscriber_sns_topic_arns  = [local.cost_alert_topic]
   }

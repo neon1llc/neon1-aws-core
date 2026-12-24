@@ -98,6 +98,13 @@ data "aws_iam_policy_document" "site_dev_deploy" {
     ]
     resources = [data.aws_ssm_parameter.site_dev["store_arn"].value]
   }
+
+  # Asks the spending meter for room before a deploy (dev-guard/budgets.tf). It can't add to a budget
+  statement {
+    sid       = "AskMeter"
+    actions   = ["lambda:InvokeFunction"]
+    resources = ["arn:aws:lambda:us-east-1:${local.account}:function:neon1-dev-budgets-job"]
+  }
 }
 
 
@@ -150,6 +157,13 @@ data "aws_iam_policy_document" "portal_dev_deploy" {
     sid       = "FindDev"
     actions   = ["ssm:GetParameter"]
     resources = ["arn:aws:ssm:us-east-1:${local.account}:parameter/neon1-site/dev/distribution_id"]
+  }
+
+  # Asks the spending meter for room before a deploy (dev-guard/budgets.tf). It can't add to a budget
+  statement {
+    sid       = "AskMeter"
+    actions   = ["lambda:InvokeFunction"]
+    resources = ["arn:aws:lambda:us-east-1:${local.account}:function:neon1-dev-budgets-job"]
   }
 }
 

@@ -50,10 +50,11 @@ run "dev_bucket_and_budget_stay_bounded" {
       aws_s3_bucket_public_access_block.dev.block_public_policy,
       aws_s3_bucket_public_access_block.dev.ignore_public_acls,
       aws_s3_bucket_public_access_block.dev.restrict_public_buckets,
-      aws_budgets_budget.dev.limit_amount == "5",
-      aws_budgets_budget.dev.limit_unit == "USD",
+      # Planned months: December 2026 is $31 (already $25.82 spent), every later month $5
+      alltrue([for m, usd in local.dev_month_usd : usd == (m == "2026-12" ? "31.0" : "5.0")]),
+      alltrue([for p in aws_budgets_budget.dev.planned_limit : p.unit == "USD"]),
       aws_budgets_budget.dev.time_unit == "MONTHLY",
     ])
-    error_message = "The dev origin must stay private and its budget must remain a five-dollar monthly alert."
+    error_message = "The dev origin must stay private and its budget must remain a five-dollar monthly alert after December 2026."
   }
 }

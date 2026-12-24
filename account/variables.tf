@@ -53,11 +53,11 @@ variable "alert_emails" {
 variable "bedrock_daily_usd" {
   description = "Daily Bedrock spend that sends an email."
   type        = number
-  default     = 1
+  default     = 2
 }
 
 variable "bedrock_monthly_usd" {
-  description = "Monthly Bedrock spend at which model calls from the human admin user are denied. Ten keeps Bedrock and the rest of the account inside the $15 budget."
+  description = "Monthly Bedrock spend at which model calls from the human admin user and the eval role are denied: the one shared AI ceiling across Neo, Trin, bright and evals (Pradeep, 2026-12-22)."
   type        = number
-  default     = 10
+  default     = 25
 }
