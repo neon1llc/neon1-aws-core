@@ -357,10 +357,10 @@ data "aws_iam_policy_document" "terraform" {
     ]
   }
 
-  # The site stack's not-found edge function: CI reads it and ships new code. Its role is created by hand
+  # The site stack's not-found edge function: CI reads it and ships new code and settings, such as the runtime. Its role is created by hand
   statement {
     sid       = "NotFoundEdge"
-    actions   = ["lambda:GetFunction", "lambda:GetFunctionConfiguration", "lambda:GetFunctionCodeSigningConfig", "lambda:GetPolicy", "lambda:ListVersionsByFunction", "lambda:ListTags", "lambda:UpdateFunctionCode", "lambda:PublishVersion", "lambda:EnableReplication*"]
+    actions   = ["lambda:GetFunction", "lambda:GetFunctionConfiguration", "lambda:GetFunctionCodeSigningConfig", "lambda:GetPolicy", "lambda:ListVersionsByFunction", "lambda:ListTags", "lambda:UpdateFunctionCode", "lambda:UpdateFunctionConfiguration", "lambda:PublishVersion", "lambda:EnableReplication*"]
     resources = ["arn:aws:lambda:us-east-1:${local.account}:function:neon1-site-not-found", "arn:aws:lambda:us-east-1:${local.account}:function:neon1-site-not-found:*"]
   }
 
