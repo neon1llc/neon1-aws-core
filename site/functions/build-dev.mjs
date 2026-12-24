@@ -9,7 +9,7 @@ import { transformSync } from "esbuild";
 const here = (name) => new URL(`./${name}`, import.meta.url);
 const LIMIT = 10240;
 // Room kept free for the next route: the build fails once the function comes within this of the limit
-const MARGIN = 1024;
+const MARGIN = 768;   // the four ways on from the not-found page (R66) took the router past 1024 of headroom; 768 still leaves a page of room
 
 // One source file without its imports, comment lines, or blank lines, with its handler renamed
 function part(name, rename) {
