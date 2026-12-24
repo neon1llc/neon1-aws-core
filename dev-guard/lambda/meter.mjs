@@ -10,7 +10,18 @@ import { add, baseOf, closeStale, extend, forecast, monthOf, part, reconcile, re
 const config = JSON.parse(process.env.BUDGETS ?? '{"budgets":{}}');
 const TRIES = 10;
 const pause = (attempt) => new Promise((done) => setTimeout(done, Math.random() * Math.min(400, 20 * 2 ** attempt)));
-const usd = (micro) => `$${(micro / 1e6).toFixed(2)}`;
+// Under a cent keeps three places, so a small deploy never reads "$0.00"
+const usd = (micro) => `$${(micro / 1e6).toFixed(micro > 0 && micro < 10_000 ? 3 : 2)}`;
+
+// What the phone shows: what paused, how much of the month is used, and what to do. A job too big for a budget with plenty
+// left pauses alone, and says so
+export function alertOf(name, what, need, left, limit) {
+  const nearlyOut = left < limit * 0.1;
+  return {
+    title: nearlyOut ? `${name} paused: ${usd(limit - left)} of ${usd(limit)} used this month` : `${name}: one large job paused`,
+    text: `${what} needs about ${usd(need)}${nearlyOut ? "" : `, and ${usd(left)} of ${usd(limit)} is left this month`}. Dev is still up. Add budget in admin.`,
+  };
+}
 
 
 // --- The month's row and its log ---
@@ -38,17 +49,20 @@ export function meter(io, cfg = config, clock = () => new Date()) {
   const amount = (micro) => Number.isInteger(micro) && micro >= 0 && micro <= 100e6;
   const known = (id) => ids.includes(id) && !cfg.budgets[id].pool;
 
-  // Alerts the phone the first time a budget refuses work each day; a failed alert never changes the answer
-  async function refused(month, id, what, need, left) {
+  // Alerts the phone the first time a budget refuses work each day; a failed alert never changes the answer. A job marked
+  // `test` never alerts, and leaves the day's one alert for a real job
+  async function refused(month, id, what, need, out, test) {
     const now = clock();
     const day = now.toISOString().slice(0, 10);
     await io.log({ at: now.toISOString(), month, kind: "blocked", budget: id, micro: need, what });
+    if (test) return;
     let first = false;
     await edit(month, (state) => {
       first = state.told?.[id] !== day;
       return first ? { state: { ...state, told: { ...state.told, [id]: day } } } : {};
     });
-    if (first) await io.tell(`${cfg.budgets[id].name} stopped`, `This job needs about ${usd(need)} and ${usd(left)} is left this month: ${what}. Everything else is still running.`, `budget-${id}-${day}`).catch((error) => console.error("Alert failed", error?.name));
+    const { title, text } = alertOf(cfg.budgets[id].name, what, need, out.left, totals(out.b, base(id, month), now).limit);
+    if (first) await io.tell(title, text, `budget-${id}-${day}`).catch((error) => console.error("Alert failed", error?.name));
   }
 
   const no = (id, need, left) => ({ ok: false, reason: "over_budget", budget: id, needMicro: need, leftMicro: left, message: `${cfg.budgets[id].name}: needs about ${usd(need)}, ${usd(left)} left this month. Add to this budget in admin under Financials.` });
@@ -59,7 +73,8 @@ export function meter(io, cfg = config, clock = () => new Date()) {
 
   async function job(event = {}) {
     const now = clock();
-    const what = String(event.what ?? "").slice(0, 200);
+    const test = event.test === true;
+    const what = `${test && event.what ? "Test: " : ""}${event.what ?? ""}`.slice(0, 200);
 
     if (event.do === "reserve" || event.do === "spend") {
       const { budget: id, micro, urgent } = event;
@@ -74,7 +89,7 @@ export function meter(io, cfg = config, clock = () => new Date()) {
         const b = r.ok && event.do === "spend" ? settle(r.b, { id: hold }).b : r.b;
         return { ...r, state: withPart(state, id, b) };
       });
-      if (!out.ok) { await refused(month, id, what, micro, out.left); return no(id, micro, out.left); }
+      if (!out.ok) { await refused(month, id, what, micro, out, test); return no(id, micro, out.left); }
       if (event.do === "spend") await io.log({ at: now.toISOString(), month, kind: "spent", budget: id, micro, what });
       return { ok: true, id: `${month}~${id}~${hold}`, leftMicro: Math.max(0, out.left ?? 0) };
     }
@@ -93,7 +108,7 @@ export function meter(io, cfg = config, clock = () => new Date()) {
         await io.log({ at: now.toISOString(), month, kind: "spent", budget: id, micro: out.used, what: out.what });
         return { ok: true, usedMicro: out.used };
       }
-      if (!out.ok) { await refused(month, id, out.b.blocked.what, event.micro, out.left); return no(id, event.micro, out.left); }
+      if (!out.ok) { await refused(month, id, out.b.blocked.what, event.micro, out, out.b.blocked.what.startsWith("Test: ")); return no(id, event.micro, out.left); }
       return { ok: true, leftMicro: out.left };
     }
 

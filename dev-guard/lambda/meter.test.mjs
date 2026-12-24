@@ -46,6 +46,27 @@ test("a job past the limit is refused, only its budget stops, and the phone hear
   assert.equal((await one("evals")).stopped, false);
 });
 
+test("the phone alert says what paused, how much is used, that dev is up, and what to do", async () => {
+  const { s, m } = setup();
+  await m.job(ask("deploys", 1.996, { do: "spend" }));
+  await m.job(ask("deploys", 0.005, { what: "site dev 1cf44b8" }));
+  assert.deepEqual(s.told[0].slice(0, 2), ["Dev deploys paused: $2.00 of $2.00 used this month", "site dev 1cf44b8 needs about $0.005. Dev is still up. Add budget in admin."]);
+  // One job too big for a budget that has room doesn't read as an empty budget
+  await m.job(ask("evals", 3.5, { what: "full eval" }));
+  assert.deepEqual(s.told[1].slice(0, 2), ["AI evals: one large job paused", "full eval needs about $3.50, and $3.00 of $3.00 is left this month. Dev is still up. Add budget in admin."]);
+});
+
+test("a test job never reaches the phone, and leaves the day's alert for a real one", async () => {
+  const { s, m } = setup();
+  assert.equal((await m.job(ask("replays", 2, { test: true }))).reason, "over_budget");
+  const small = await m.job(ask("replays", 0.5, { test: true }));
+  assert.equal((await m.job({ do: "extend", id: small.id, micro: 2 * D })).reason, "over_budget");
+  assert.equal(s.told.length, 0);
+  assert.equal(s.lines[0].what, "Test: job");
+  await m.job(ask("replays", 2));
+  assert.equal(s.told.length, 1);
+});
+
 test("jobs that start together can't both take the last of a budget", async () => {
   const { m } = setup();
   const all = await Promise.all(Array.from({ length: 5 }, () => m.job(ask("replays", 0.4))));
