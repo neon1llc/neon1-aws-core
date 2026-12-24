@@ -67,6 +67,18 @@ mock_provider "aws" {
       json = "{\"Version\":\"2012-10-17\",\"Statement\":[]}"
     }
   }
+  # Identity Center (sso.tf): one instance, as the account has
+  mock_data "aws_ssoadmin_instances" {
+    defaults = {
+      arns               = ["arn:aws:sso:::instance/ssoins-0000000000000000"]
+      identity_store_ids = ["d-0000000000"]
+    }
+  }
+  mock_data "aws_caller_identity" {
+    defaults = {
+      account_id = "000000000000"
+    }
+  }
 }
 
 # Model the pre-existing imported objects without calling AWS or attempting import through a mock.
