@@ -488,7 +488,10 @@ locals {
   plan_stacks = ["account", "catchall", "dns", "github", "site", "edge-dev"]
   plan_parameters = concat(
     [for name in ["bucket", "store_arn", "distribution_id", "distribution_arn", "gate_client_id"] : "/neon1-site/dev/${name}"],
-    [for name in ["api_domain", "origin_secret"] : "/neon1-chat/prod/${name}"],
+    flatten([for env in ["prod", "dev"] : [for name in ["api_domain", "origin_secret"] : "/neon1-chat/${env}/${name}"]]),
+    # Visit counting's origin, read by site (prod) and edge-dev (dev); bright's dev origin, read by edge-dev
+    flatten([for env in ["prod", "dev"] : [for name in ["api_domain", "origin-secret"] : "/neon1-amplify/${env}/${name}"]]),
+    [for name in ["api_domain", "origin_secret"] : "/bright/dev/${name}"],
     ["/1neon/dev/sms/sender_arn"],
     flatten([for env in ["prod", "dev"] : [for name in ["app_bucket_domain", "api_domain", "origin_secret"] : "/1neon/${env}/${name}"]]),
   )
