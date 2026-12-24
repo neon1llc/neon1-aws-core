@@ -4,6 +4,7 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 ## Unreleased
 
+- `signup-guard-prod/`: the production table of who may not sign up, applied by hand before 1NEON. Not applied.
 - `github/`: CI may change the not-found function's settings, so the release can move it to Node 24 instead of stopping partway through `site/`. Apply `github/` before the merge. Not applied.
 - neon1.tech serves visit counting at `/amplify/v1/*`: only the consent and events routes, under the collector's own path, never cached, with the consent cookie, content type, and origin forwarded and a secret header added at the edge. Amplify prod functions get their own permissions boundary.
 - `account/`: the daily operator role can no longer edit the dev-stop or Bedrock-ceiling policies, which are attached to identities with no boundary, or change the audit-trail bucket, and the look-only connector can no longer read CloudFront's configuration, which returns origin secrets. Not applied.
