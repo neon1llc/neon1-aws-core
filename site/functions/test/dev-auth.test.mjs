@@ -252,7 +252,7 @@ test("missing or short keys keep everything closed, as the not-found page", asyn
   const r = await handler(event("/anything-else"));
   assert.equal(r.status, "404");
   const router = readFileSync(new URL("../site-router.js", import.meta.url), "utf8");
-  const page = (code) => /NOT_FOUND = ([\s\S]*?<\/html>';)/.exec(code)[1];
+  const page = (code) => /NOT_FOUND = ([\s\S]*?<\/script>';)/.exec(code)[1];
   assert.equal(r.body, new Function("return " + page(router))());
 });
 
