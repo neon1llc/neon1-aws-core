@@ -9,9 +9,29 @@ Watches what dev costs and alerts the phone. It never stops dev by itself, and i
 
 `make dev-status` shows today's estimate and what it was spent on.
 
+## The spending meter
+
+Work that can run up a cost asks `neon1-dev-budgets-job` for room before it starts. At its limit, only that kind of work pauses.
+
+| Budget | A month | What pauses at the limit |
+| --- | --- | --- |
+| Test replays | $1.50 | Replays and bulk seeding on dev |
+| AI evals | $3 | Evaluation runs |
+| Free AI use | $15 | AI on the free allowance |
+| Dev deploys | $2.50 | Deploys not marked urgent |
+
+Dev itself, production, and paid AI credit never pause. The first refusal of the day in each budget sends a phone alert.
+
+- **See what's left:** `n1 budget` in neon1-harness, or Budgets in neon1-admin's Financials.
+- **Ship an urgent deploy:** put `[urgent]` in the commit message or tick the workflow's `urgent` box (site and 1NEON), or run `scripts/deploy-dev.sh --urgent` (admin and bright). It goes past the limit and still counts.
+- **Add money:** Budgets in neon1-admin, for a day or a time you choose, signed with a passkey. A month's additions stop at $10. What isn't used goes back when the time ends.
+- **Try the meter:** set `N1_BUDGET_TEST=1` for `n1`, so a refusal doesn't alert the phone.
+
+If the meter can't be read, replays, seeding, and evals wait, and deploys go ahead. Limits are `budgets` in `variables.tf`. Once a week the meter corrects its count from the AWS bill.
+
 ## Stop dev by hand
 
-`make dev-stop` is for a runaway cost that can't be ended at its source. It denies every dev role all AWS access, pauses dev's schedules, and denies the admin user dev's tables, functions, and uploads. Data stays as it is. `make dev-lift` starts dev again.
+`make dev-stop` is for a runaway cost that can't be ended at its source. It denies every dev role all AWS access, pauses dev's schedules, and denies the admin user dev's tables, functions, and uploads. Data stays as it is. `make dev-lift` starts dev again, also after a stop that failed partway.
 
 ## What it can't see
 

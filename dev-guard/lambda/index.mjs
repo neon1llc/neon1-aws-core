@@ -13,6 +13,7 @@ import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient, GetCommand, PutCommand } from "@aws-sdk/lib-dynamodb";
 import { baseOf, part, totals } from "./budgets.mjs";
 import { alerts, estimate, largest, limitFor } from "./estimate.mjs";
+import { lift, stop, withTold } from "./stop.mjs";
 
 const config = JSON.parse(process.env.CONFIG ?? "{}");
 const cloudwatch = new CloudWatchClient({});
@@ -74,16 +75,14 @@ const gone = (error) => { if (error.name !== "NoSuchEntityException") throw erro
 
 const detach = (roles) => Promise.all(roles.map((RoleName) => iam.send(new DetachRolePolicyCommand({ RoleName, PolicyArn: config.denyApp })).catch(gone)));
 
-// Pause each rule that is on and return their names, so a lift turns on only those
-async function pause(rules) {
+// Which rules are on now, so a lift turns on only those
+const running = async (rules) => {
   const on = [];
-  for (const Name of rules) {
-    if ((await events.send(new DescribeRuleCommand({ Name }))).State !== "ENABLED") continue;
-    await events.send(new DisableRuleCommand({ Name }));
-    on.push(Name);
-  }
+  for (const Name of rules) if ((await events.send(new DescribeRuleCommand({ Name }))).State === "ENABLED") on.push(Name);
   return on;
-}
+};
+
+const pause = async (rules) => { for (const Name of rules) await events.send(new DisableRuleCommand({ Name })); };
 
 const resume = (rules) => Promise.all(rules.map((Name) => events.send(new EnableRuleCommand({ Name }))));
 
@@ -92,22 +91,21 @@ async function denied(RoleName) {
   return out.AttachedPolicies.some((policy) => policy.PolicyArn === config.denyApp);
 }
 
-// The paused list is saved first, so a stop that fails partway can still be lifted and is retried next run
-async function stop(state) {
-  state.paused = [...new Set([...(state.paused ?? []), ...(await pause(config.rules))])];
-  await save(state);
-  await attach(config.roles);
-  await iam.send(new AttachUserPolicyCommand({ UserName: config.operator, PolicyArn: config.denyOperator }));
-  state.stopped = true;
-}
-
-async function lift(state) {
-  await detach(config.roles);
-  await iam.send(new DetachUserPolicyCommand({ UserName: config.operator, PolicyArn: config.denyOperator })).catch(gone);
-  await resume(state.paused ?? []);
-  state.paused = [];
-  state.stopped = false;
-}
+// The order both follow is in stop.mjs
+const steps = {
+  running: () => running(config.rules),
+  pause,
+  resume,
+  save: (state) => save(state),
+  deny: async () => {
+    await attach(config.roles);
+    await iam.send(new AttachUserPolicyCommand({ UserName: config.operator, PolicyArn: config.denyOperator }));
+  },
+  allow: async () => {
+    await detach(config.roles);
+    await iam.send(new DetachUserPolicyCommand({ UserName: config.operator, PolicyArn: config.denyOperator })).catch(gone);
+  },
+};
 
 
 // --- The spending meter ---
@@ -171,7 +169,8 @@ export async function handler(event = {}) {
   if (event.do === "test") {
     if (event.hold) {
       await attach([config.canary.role]);
-      const paused = await pause([config.canary.rule]);
+      const paused = await running([config.canary.rule]);
+      await pause(paused);
       return { denied: await denied(config.canary.role), paused };
     }
     await detach([config.canary.role]);
@@ -180,8 +179,7 @@ export async function handler(event = {}) {
   }
 
   if (event.do === "stop") {
-    await stop(state);
-    await save(state);
+    await stop(state, steps);
     await tell("Dev is stopped", `Stopped by hand. Production is not affected. ${HOW}`);
     return state;
   }
@@ -189,8 +187,7 @@ export async function handler(event = {}) {
   if (event.do === "lift") {
     await detach([config.canary.role]);
     await resume([config.canary.rule]);
-    await lift(state);
-    await save(state);
+    await lift(state, steps);
     return state;
   }
 
@@ -213,7 +210,7 @@ export async function handler(event = {}) {
   const title = monthly ? `Dev has passed $${limits.month.toFixed(2)} this month` : `Dev has spent $${spent.today.toFixed(2)} today`;
   const text = monthly ? `It has used about $${spent.month.toFixed(2)}. ${detail}` : `Past the $${Math.max(...due).toFixed(2)} alert. ${detail}`;
   await tell(title, text, `alert-${day}-${due.at(-1)}`);
-  state.told = [...state.told, ...due];
-  await save(state);
+  // Read again: a stop may have saved its paused schedules since this run began
+  await save(withTold(await load(day), due));
   return { today: spent.today, alerted: due };
 }

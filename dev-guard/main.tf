@@ -98,7 +98,7 @@ data "archive_file" "guard" {
   type        = "zip"
   output_path = "${path.module}/.terraform/dev-guard.zip"
   dynamic "source" {
-    for_each = toset(["index.mjs", "estimate.mjs", "budgets.mjs"])
+    for_each = toset(["index.mjs", "estimate.mjs", "budgets.mjs", "stop.mjs"])
     content {
       filename = source.value
       content  = file("${path.module}/lambda/${source.value}")
