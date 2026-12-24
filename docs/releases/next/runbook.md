@@ -16,26 +16,28 @@ Production is untouched: no repository's `main` has moved since Dec 23. Every re
 
 **Still blocks it:**
 
-1. **aws-core:** release from `release/next-dec24`, not `release/next-dec21`. `dec21` sets the Bedrock budgets back to $1 a day and $10 a month (live: $2 and $25) and removes the ledger, account-deletion, and Neo dev grants from the roles.
-2. **aws-core `site/`** reads `/neon1-amplify/prod/api_domain` and `/neon1-amplify/prod/origin-secret` with no fallback, so the neon1-amplify production stack has to be applied and both written before `site/` can plan, even with visit counting off.
-3. **1NEON `dev` still holds commit `3874846f`, authored "Claude".** Promoting `dev` puts it on `main`, against the no-AI-attribution rule. Removing it means rewriting `dev`'s history, which is Pradeep's call.
-4. **1NEON billing** changed in about 40 commits on Dec 24 alone, many of them fixes to fixes the same day. Let them settle on `dev`, and promote only a commit whose full CI run is green.
-5. **Neo** is still built from an untagged corpus commit (`a9e1c1d`); it is rebuilt from the corpus tag first (step 2b).
+1. **The 11 must-fix items of the Dec 24 release review** (neon1-handoffs, `2026-12-24-release-review/`; verdict "don't release yet", 11 must-fix and 82 findings). The neon1 project said at 2:12 PM ET that all 11 are real. Its report at 2:38 PM ET, not checked here: the four billing fixes are on 1NEON `dev`, with the full test run not finished; the aws-core CI permission is fixed for the next release; the rollback fix passed its tests; the other six go to 1NEON `dev` in its next push. Promote 1NEON only from a `dev` commit that holds all of them and whose full CI run is green.
+2. **aws-core:** release from `release/next-dec24`, not `release/next-dec21`. `dec21` sets the Bedrock budgets back to $1 a day and $10 a month (live: $2 and $25) and removes the ledger, account-deletion, and Neo dev grants from the roles.
+3. **aws-core `site/`** reads `/neon1-amplify/prod/api_domain` and `/neon1-amplify/prod/origin-secret` with no fallback, so the neon1-amplify production stack has to be applied and both written before `site/` can plan, even with visit counting off.
+4. **1NEON `dev` still holds commit `3874846f`, authored "Claude".** Promoting `dev` puts it on `main`, against the no-AI-attribution rule. Removing it means rewriting `dev`'s history, which is Pradeep's call.
+5. **1NEON billing** changed in about 40 commits on Dec 24 alone, many of them fixes to fixes the same day. Let them settle on `dev`, and promote only a commit whose full CI run is green.
+6. **Neo** is still built from an untagged corpus commit (`a9e1c1d`); it is rebuilt from the corpus tag first (step 2b).
+7. **Corpus:** the neon1 project cut `release/v0.55.0` (head `d18d076`, privacy 6.11). `content-clean` has moved on since: three 1NEON billing pages (`baf3e71`, `d16a01f`, `16c1515`) are not on the release branch, and `feat/signup-guard-privacy` (`7067c21`, off `content-clean` at privacy 6.10) numbers its own change 6.11 too. One commit has to hold both before the tag, or one of them becomes 6.12.
 
-**Only Pradeep can do:** say whether D1's hold stands (it blocks the corpus, site, and 1NEON until counsel answers) or ship the December legal text unreviewed; answer D7; check the Stripe live key's permissions and add the webhook events (step 5); write the two neon1-amplify parameters after applying that stack; say "deploy"; and choose the day. The neon1 project leans toward a day after Christmas, and so do I, since no client is on the invoice paths yet and 1NEON's billing work is still moving.
+**Only Pradeep can do:** answer D7; check the Stripe live key's permissions and add the webhook events (step 5); write the two neon1-amplify parameters after applying that stack; say "deploy"; and choose the day. The neon1 project leans toward a day after Christmas, and so do I, since no client is on the invoice paths yet and 1NEON's billing work is still moving.
 
 ## Before you start
 
-These decide what this release is. Each one changes steps below. On Dec 23 Pradeep took the suggested answer on D1 to D6 ("Do everything neon1 related you recommend", in his main chat, 9:14 AM ET); the Status column records it. D1's suggestion named two paths, so the hold it leads with is what stands until he says otherwise.
+These decide what this release is. Each one changes steps below. On Dec 23 Pradeep took the suggested answer on D1 to D6 ("Do everything neon1 related you recommend", in his main chat, 9:14 AM ET); the Status column records it. On Dec 24 he settled D1: the release doesn't wait for legal review, which is considered at or near v1.0.0.
 
 | # | Decision | Recommendation | Affects | Status |
 |---|---|---|---|---|
-| D1 | Ship the December legal editions (privacy 6.9, terms 1.17, cookie notice 3.5, service agreement 2.6, accessibility 1.4) before counsel reviews them? `CHANGES-LEGAL.md` marks every December entry "Not yet reviewed by a lawyer". | Hold the corpus, site, and 1NEON steps until counsel answers the lawyer packet, or ship them knowing the text is unreviewed. | Steps 2, 4, 5 | Taken: hold until counsel answers |
+| D1 | Ship the December legal editions (privacy 6.11, terms 1.17, cookie notice 3.5, service agreement 2.6, accessibility 1.4) before a lawyer reviews them? `CHANGES-LEGAL.md` marks every December entry "Not yet reviewed by a lawyer". | Ship them. The text is unreviewed, and the release says so plainly. | Steps 2, 4, 5 | Settled Dec 24: the release doesn't wait for legal review; that is considered at or near v1.0.0 |
 | D2 | Turn on visit counting in production (`VISIT_COUNTING`)? `release/next-dec24` adds the `/amplify/v1/*` route to production `site/`, which then needs the Amplify production stack whether or not counting is on. Counting is opt-out. | Off for this release; apply the Amplify stack only so `site/` can plan. | Steps 1, 4 | Taken: off |
 | D3 | Switch on Neo's Project tab (formerly Trin) and the shared AI credit in production 1NEON? It needs a `neon1-credits-prod` table, `trin_model` and `credits_table_*` in 1NEON's `infra/envs/prod`, and the ledger in the 1NEON ceiling. | Ship them off, as `dev`'s production Terraform already does. | Steps 1, 5 | Taken: off |
 | D4 | Launch Bright in production? Every children's-data gate in step 7 is open. | Not in this release. If yes, a Learning-only preview with no accounts, or adults only. | Steps 1, 5, 7 | Taken: not in this release |
 | D5 | Merge neon1-aws-core #18 (the $25 shared Bedrock ceiling)? | Merge it. | Step 1 | Taken; its amounts are on `release/next-dec24` |
-| D6 | Tell clients before release that their next approval in 1NEON needs a service agreement 2.6 signature? | Yes, once D1 is settled. | Step 5 | Taken: yes, once D1 is settled |
+| D6 | Tell clients before release that their next approval in 1NEON needs a service agreement 2.6 signature? | Yes. | Step 5 | Taken: yes |
 | D7 | Number Neo v0.5.1 (the project's runbook) or v0.6.0? The release adds a command and two options and drops price ranges, which the standard counts as a minor. | v0.6.0. | Step 2b | New, open |
 
 ## Order at a glance
@@ -43,10 +45,10 @@ These decide what this release is. Each one changes steps below. On Dec 23 Prade
 | Step | Repository | What ships | Waits on |
 |---|---|---|---|
 | 1 | neon1-aws-core | `release/next-dec24` merged into `main`; production grants; tag v0.15.0 | The Amplify production parameters |
-| 2 | neon1-corpus, neon1-chat | Corpus v0.55.0, then Neo rebuilt from it | D1, D7; step 1 (`neon1-cost-alerts` for Neo) |
+| 2 | neon1-corpus, neon1-chat | Corpus v0.55.0, then Neo rebuilt from it | D7; step 1 (`neon1-cost-alerts` for Neo) |
 | 3 | neon1-notify | Shared module, project replies, test notices | Nothing; it can run before step 2 (see below) |
 | 4 | neon1-site | v0.90.0 | Step 2's corpus tag, within 15 minutes |
-| 5 | neon1-1NEON | v0.30.0 and `retire-legacy` | Steps 1 and 3; Stripe; D1, D3, D6 |
+| 5 | neon1-1NEON | v0.30.0 and `retire-legacy` | Steps 1 and 3; Stripe; the review fixes; D3, D6 |
 | 6 | neon1-admin | admin-dev apply and tag v0.1.0 | Steps 1 and 3 |
 | 7 | neon1-bright | Not in this release (D4) | Everything above, plus a second pass of steps 1 and 5 |
 
@@ -87,6 +89,8 @@ Watch after: `neon1-site-down` (`account/uptime.tf`), and the next budget alert 
 ### 2a. neon1-corpus
 
 The corpus has no `dev` branch. `content-clean` is 277 commits ahead of `main`, and `main` has nothing that `content-clean` lacks. A release is a tag plus seven bundles on GitHub; nothing here touches AWS.
+
+Which commit is promoted is open (see "Still blocks it", item 7): the neon1 project's `release/v0.55.0` or `content-clean`. Where this section says `content-clean`, read the branch that holds the tagged commit.
 
 1. **Confirm lint and tests on the head.** The Dec 23 failure is fixed (`4c54b60`); on Dec 24 at `a9e1c1d`, lint reported 0 problems in 111 documents and the tests passed 20 of 20.
    **Check:** `node tools/lint.mjs` reports 0 problems and `node --test tools/*.test.mjs` passes 20 of 20. **Undo:** No change.
@@ -229,10 +233,10 @@ Known issue to fix before relying on its alerts: `ROUTINE_ACTOR` in `lambda/aler
 
 Bright has never run in production, and nothing in `main` of any repository creates it. Drafts exist: neon1-bright #14 (`infra/envs/prod`) and neon1-aws-core #22 (Bright at neon1.tech/bright, behind a switch). These gates are open in the repository:
 
-- Counsel hasn't chosen the under-13 consent method (`docs/counsel-items.md`, D-04); the code stores a guardian's click and email as verified.
+- No under-13 consent method is chosen yet (`docs/counsel-items.md`, D-04); the code stores a guardian's click and email as verified.
 - The guardian notice is a fixture (`bright-guardian-v2`) and must match the published privacy edition.
-- Every item of `docs/safeguarding-checklist.md` (D-01 to D-23) waits on a lawyer, including the data inventory, vendor contracts, written security program, incident tabletop, and New York's 30-day known-minor deletion.
-- The privacy edition that covers Bright (now 6.9) exists only on corpus `content-clean`, and the app doesn't link to the privacy policy or terms.
+- Every item of `docs/safeguarding-checklist.md` (D-01 to D-23) is open, including the data inventory, vendor contracts, written security program, incident tabletop, and New York's 30-day known-minor deletion.
+- The privacy edition that covers Bright (now 6.11) exists only on corpus release and working branches, and the app doesn't link to the privacy policy or terms.
 - Erasure doesn't reach backups, `AUDIT#` rows, logs, or LiveKit.
 - No MFA for tutor or guardian accounts; uploads aren't scanned for malware.
 - Whether real digest and nudge emails about minors go to guardians (`DIGEST_DRY_RUN`, `ENGAGE_DRY_RUN`).
@@ -242,7 +246,7 @@ Bright has never run in production, and nothing in `main` of any repository crea
 If D4 is yes, the order is:
 
 1. neon1-aws-core: a `credits-prod` stack (`neon1-credits-prod`); the boundary already allows `neon1-credits-*`.
-2. Corpus v0.55.0 live (privacy 6.9).
+2. Corpus v0.55.0 live (privacy 6.11).
 3. neon1-bright: apply `infra/envs/prod` (#14). Build the API **without** `MACHINE_SIGNIN` and run `node scripts/check-prod-build.mjs`. Before the plan, set by hand: `/bright/prod/livekit_url`, `/bright/prod/livekit_api_key`, `/bright/prod/livekit_api_secret`, and `/1neon/prod/stripe/bright-webhook-secret`. Terraform creates `/bright/prod/api_domain`, `/bright/prod/origin_secret`, `/bright/prod/client_id`, and `/bright/prod/doc_token_secret`. Always set `ORIGIN_SECRET`: without it, the API skips its origin check.
 4. neon1-aws-core: apply `site/` with Bright's behaviors, CSP, Permissions-Policy, and router (#22). This reads step 3's parameters.
 5. neon1-1NEON: a second production apply that passes `bright_client_id` from `/bright/prod/client_id`, so sign-in codes name Bright.
