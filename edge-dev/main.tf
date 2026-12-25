@@ -736,7 +736,7 @@ locals {
 # every plan shows all twelve months removed and added back
 locals {
   dev_month_usd = merge(
-    { "2026-12" = "31.0" },
+    { "2026-12" = "41.0" },
     { for m in range(1, 12) : format("2027-%02d", m) => "5.0" },
   )
 }

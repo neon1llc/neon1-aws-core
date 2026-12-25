@@ -20,7 +20,7 @@ variable "day_alerts_usd" {
 variable "month_alert_usd" {
   description = "Estimated dollars in a month that send a daily phone alert, by month, with a default."
   type        = map(number)
-  default     = { default = 5, "2026-12" = 31 }
+  default     = { default = 5, "2026-12" = 41 }
 }
 
 # Replays and deploys are parts of dev's $5 month; evals and free AI are parts of the $25 Bedrock month
