@@ -67,6 +67,16 @@ jobs:
             apply: true
           - stack: github
             apply: false
+          - stack: credits-dev
+            apply: false
+          - stack: dev-guard
+            apply: false
+          - stack: signup-guard-dev
+            apply: false
+          - stack: signup-guard-prod
+            apply: false
+          - stack: tools
+            apply: false
 
     # One run per stack at a time, and never cancel an apply halfway
     concurrency:

@@ -431,7 +431,7 @@ resource "aws_iam_role" "plan" {
 }
 
 
-# Refreshing six stacks reads across many services, so the role takes AWS's read-only policy, and the policy
+# Refreshing every stack reads across many services, so the role takes AWS's read-only policy, and the policy
 # below denies the stored values and data that policy would also open
 resource "aws_iam_role_policy_attachment" "plan_read" {
   role       = aws_iam_role.plan.name
@@ -485,14 +485,16 @@ data "aws_iam_policy_document" "plan" {
 
 # The stacks a plan refreshes and the parameters they read, for the deny statements above
 locals {
-  plan_stacks = ["account", "catchall", "dns", "github", "site", "edge-dev"]
+  # Each stack's state path, which isn't always its folder name
+  plan_stacks = ["account", "catchall", "credits/dev", "dev-guard", "dns", "github", "site", "edge-dev", "signup-guard/dev", "signup-guard/prod", "tools"]
   plan_parameters = concat(
     [for name in ["bucket", "store_arn", "distribution_id", "distribution_arn", "gate_client_id"] : "/neon1-site/dev/${name}"],
     flatten([for env in ["prod", "dev"] : [for name in ["api_domain", "origin_secret"] : "/neon1-chat/${env}/${name}"]]),
     # Visit counting's origin, read by site (prod) and edge-dev (dev); bright's dev origin, read by edge-dev
     flatten([for env in ["prod", "dev"] : [for name in ["api_domain", "origin-secret"] : "/neon1-amplify/${env}/${name}"]]),
     [for name in ["api_domain", "origin_secret"] : "/bright/dev/${name}"],
-    ["/1neon/dev/sms/sender_arn"],
+    ["/1neon/dev/sms/sender_arn", "/neon1/dev-guard/state"],
+    [for name in ["worker", "stop"] : "/neon1-aws-core/tools/${name}_boundary_arn"],
     flatten([for env in ["prod", "dev"] : [for name in ["app_bucket_domain", "api_domain", "origin_secret"] : "/1neon/${env}/${name}"]]),
   )
 }

@@ -1,0 +1,89 @@
+# site/origins.tf - APIs other stacks publish, and what CloudFront forwards to each.
+
+# Published by the neon1-chat repo's Terraform (infra/). Apply that stack first
+data "aws_ssm_parameter" "chat" {
+  for_each = toset(["api_domain", "origin_secret"])
+  name     = "/neon1-chat/prod/${each.key}"
+}
+
+# The assistant needs no cookies or query strings; the viewer's address feeds its rate limit
+resource "aws_cloudfront_origin_request_policy" "chat" {
+  name    = "neon1-chat-api"
+  comment = "Content type and viewer address for the neon1.tech assistant"
+
+  cookies_config {
+    cookie_behavior = "none"
+  }
+
+  headers_config {
+    header_behavior = "whitelist"
+    headers {
+      items = ["content-type", "CloudFront-Viewer-Address"]
+    }
+  }
+
+  query_strings_config {
+    query_string_behavior = "none"
+  }
+}
+
+# Written by hand after the neon1-amplify prod stack is applied (its runbook): the API's domain and the
+# secret header the collector requires. Apply that stack and write both first
+data "aws_ssm_parameter" "amplify" {
+  for_each = toset(["api_domain", "origin-secret"])
+  name     = "/neon1-amplify/prod/${each.key}"
+}
+
+# Visit counting needs only the consent receipt, the body type, and the Origin it checks exactly
+resource "aws_cloudfront_origin_request_policy" "amplify" {
+  name    = "neon1-amplify-api"
+  comment = "Visit counting: the consent cookie, content type, and origin"
+
+  cookies_config {
+    cookie_behavior = "whitelist"
+    cookies {
+      items = ["amplify_consent"]
+    }
+  }
+
+  headers_config {
+    header_behavior = "whitelist"
+    headers {
+      items = ["content-type", "origin"]
+    }
+  }
+
+  query_strings_config {
+    query_string_behavior = "none"
+  }
+}
+
+# Published by the neon1-1NEON repo's Terraform (infra/envs/prod). Apply that stack first
+data "aws_ssm_parameter" "portal" {
+  for_each = toset(["app_bucket_domain", "api_domain", "origin_secret"])
+  name     = "/1neon/prod/${each.key}"
+}
+
+# The portal API's request policy: every cookie and query string, the few headers the API reads, and
+# CloudFront's own viewer address, which CloudFront always sets itself, so a caller can't choose the
+# address the sign-up and contact limits and signature records see. The Host header stays out, since
+# API Gateway answers only to its own name
+resource "aws_cloudfront_origin_request_policy" "portal_api" {
+  name    = "neon1-1neon-api"
+  comment = "1NEON API: cookies, query strings, the headers it reads, and the viewer address"
+
+  cookies_config {
+    cookie_behavior = "all"
+  }
+
+  headers_config {
+    header_behavior = "whitelist"
+    headers {
+      items = ["content-type", "stripe-signature", "user-agent", "x-1neon", "CloudFront-Viewer-Address"]
+    }
+  }
+
+  query_strings_config {
+    query_string_behavior = "all"
+  }
+}

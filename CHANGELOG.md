@@ -4,6 +4,8 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 ## Unreleased
 
+- Terraform files are grouped by purpose. Resource addresses and state are unchanged.
+- `tools/` (new): permission ceilings for neon1's short-lived job machines and their shutoff, with their own state. Apply `github/` and `tools/` by hand, then re-apply neon1-harness `infra/jobs` to attach them. Not applied.
 - `signup-guard-prod/`: the production table of who may not sign up, applied by hand before 1NEON. Not applied.
 - `github/`: CI may change the not-found function's settings, so the release can move it to Node 24 instead of stopping partway through `site/`. Apply `github/` before the merge. Not applied.
 - neon1.tech serves visit counting at `/amplify/v1/*`: only the consent and events routes, under the collector's own path, never cached, with the consent cookie, content type, and origin forwarded and a secret header added at the edge. Amplify prod functions get their own permissions boundary.

@@ -13,7 +13,10 @@ Each folder with a `versions.tf` is a stack. State for each is in `s3://neon1-tf
 - `catchall/` shows the not-found page on every other `neon1.tech` name through a wildcard record and its own small distribution. It's applied by hand.
 - `github/` lets GitHub Actions reach AWS without stored keys. See [github/README.md](github/README.md).
 - `account/` holds account-wide guardrails: the CloudTrail audit trail and its locked bucket, the recurring-spend and one-time-fee budgets, the Bedrock spend block, uptime and cost alerts (sent on by neon1-notify), and the cost anomaly email. It's applied by hand. See [account/README.md](account/README.md).
-- `site-dev/` hosts dev.neon1.tech, a private copy of the site with its own bucket, distribution, release store, and sign-in. See [site-dev/README.md](site-dev/README.md).
+- `tools/` holds the permission ceilings for neon1's short-lived tool machines. It's applied by hand. See [tools/README.md](tools/README.md).
+- `edge-dev/` hosts dev.neon1.tech, a private copy of the site with its own bucket, distribution, release store, and sign-in. See [edge-dev/README.md](edge-dev/README.md).
+- `credits-dev/` holds dev's shared AI credit table, and `signup-guard-dev/` and `signup-guard-prod/` hold the refused sign-up addresses. Each is applied by hand.
+- `dev-guard/` meters dev's spending and alerts. It's applied by hand. See [dev-guard/README.md](dev-guard/README.md).
 
 The Route 53 zone for neon1.tech is referenced, not owned. Each stack manages only its own records and leaves the rest alone. Credentials come from the environment (`AWS_PROFILE=neon1` locally, OIDC in CI). No profile is set in providers or backends.
 
