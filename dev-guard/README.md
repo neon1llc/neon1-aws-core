@@ -5,7 +5,7 @@ Watches what dev costs and alerts the phone. It never stops dev by itself, and i
 | Amount | What happens | Read from |
 | --- | --- | --- |
 | $0.25, $0.50, and $1.00 in a UTC day | Phone alert and email | Usage counts, every five minutes |
-| $5 in a month ($31 for December 2026) | Phone alert and email, once a day | Usage counts, every five minutes |
+| $5 in a month ($41 for December 2026) | Phone alert and email, once a day | Usage counts, every five minutes |
 
 `make dev-status` shows today's estimate and what it was spent on.
 
