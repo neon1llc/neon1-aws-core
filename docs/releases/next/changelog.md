@@ -261,7 +261,7 @@ Rule (preamble): "A patch fixes, rewords, or polishes what exists (copy, layout,
 
 ## neon1-1NEON: v0.30.0
 
-Rule (preamble): "A patch fixes, rewords, or polishes what exists (copy, layout, styling, UI states)"; new capability is a minor release. This is what production gets from `infra/envs/prod` as written on `dev`. Neo's Project tab (formerly Trin) and AI credit ship switched off there (no `trin_model`, no `credits_table_*`), so their entries are in a second block, to add only if they are switched on.
+Rule (preamble): "A patch fixes, rewords, or polishes what exists (copy, layout, styling, UI states)"; new capability is a minor release. This is what production gets from `infra/envs/prod` as written on `dev`. Neo's Project tab (formerly Trin) and AI credit ship switched off there (no `trin_model`, no `credits_table_*`), so their entries are in a second block, to add only if they are switched on. Sign-up blocking reaches production only once `fix/signup-guard-prod` (`9648b4ca`, `7ec4a132`), which names the production table, is merged into `dev`; the Dec 25 candidate `15c34d00` doesn't hold it yet.
 
 ```markdown
 ## Unreleased
@@ -281,7 +281,7 @@ Rule (preamble): "A patch fixes, rewords, or polishes what exists (copy, layout,
 - The API's web framework, Hono, is patched to 4.13.26.
 
 ### Added
-- Sign-up refuses blocked, temporary, and malicious email addresses, and a refused person can ask neon1 to review it. Production needs `fix/signup-guard-prod` (`9648b4ca`, `7ec4a132`) merged into `dev`, which names the production table; the candidate `15c34d00` doesn't hold it yet.
+- Sign-up refuses blocked, temporary, and malicious email addresses, and a refused person can ask neon1 to review it.
 - **Work**, a project view that lists its work in sections, with state, labels, priority, assignee, dates, deliverable, part, and sub-item progress on each row. It has five layouts: List, Board (drag, or Alt and the arrows), Spreadsheet (edit in place), Calendar, and Timeline. The Timeline opens on today or the nearest bar. Filters, grouping, ordering, and shown properties stay in the address, so a link opens the same view. The old Board and Timeline addresses open Work on that layout.
 - **Plan**, a project view of its deliverables and parts. Each deliverable shows its due date and "3 of 8 done". The current part is at the top with its days left, and Upcoming and Past are below. Overview shows the current part and the next deliverable. Clients read it; neon1 changes it.
 - Work items take a priority, a start date, and labels. A project's labels can nest, and Manage labels renames, recolors, nests, and deletes them. Work statuses add Backlog and Cancelled. Cancelled work is never open, late, or counted as progress. Earlier items read as priority none with no labels.
