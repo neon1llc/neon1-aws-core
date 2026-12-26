@@ -4,6 +4,8 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 ## Unreleased
 
+- `account/`: daily AWS Backup copies of 1NEON production's table and both document buckets, kept 35 days, and copied to a second account once `backup_copy_vault_arn` names its vault (`account/backup-destination/`). Apply by hand with the next release. Not applied.
+- `account/`: an outside check of the 1NEON API (`/1NEON/api/health`), alerting by email like the home page's. Apply by hand with the next release. Not applied.
 - `signup-guard-prod/`: the production table of who may not sign up, applied by hand before 1NEON. Not applied.
 - `github/`: CI may change the not-found function's settings, so the release can move it to Node 24 instead of stopping partway through `site/`. Apply `github/` before the merge. Not applied.
 - neon1.tech serves visit counting at `/amplify/v1/*`: only the consent and events routes, under the collector's own path, never cached, with the consent cookie, content type, and origin forwarded and a secret header added at the edge. Amplify prod functions get their own permissions boundary.

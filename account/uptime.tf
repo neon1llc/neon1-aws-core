@@ -1,6 +1,6 @@
-# account/uptime.tf - An outside check of neon1.tech, so an uptime figure rests on data and not on my guess.
-# Route 53 asks the home page from several places every 30 seconds, and the alarm emails when it fails
-# three checks in a row.
+# account/uptime.tf - Outside checks of neon1.tech and the 1NEON API, so an uptime figure rests on data and
+# not on my guess. Route 53 asks each from several places every 30 seconds, and an alarm emails when one
+# fails three checks in a row.
 
 
 # The home page is served from CloudFront, so a 2xx or 3xx answer means the whole path works
@@ -14,6 +14,21 @@ resource "aws_route53_health_check" "site" {
 
   tags = {
     Name = "neon1-site"
+  }
+}
+
+
+# The portal's API, asked separately: the home page stays up when the API is down
+resource "aws_route53_health_check" "api" {
+  fqdn              = "neon1.tech"
+  port              = 443
+  type              = "HTTPS"
+  resource_path     = "/1NEON/api/health"
+  request_interval  = 30
+  failure_threshold = 3
+
+  tags = {
+    Name = "neon1-1neon-api"
   }
 }
 
@@ -101,7 +116,7 @@ resource "aws_iam_role_policy" "uptime_alert" {
     Version = "2012-10-17"
     Statement = [
       { Effect = "Allow", Action = ["logs:CreateLogStream", "logs:PutLogEvents"], Resource = "${aws_cloudwatch_log_group.uptime_alert.arn}:*" },
-      { Effect = "Allow", Action = "cloudwatch:DescribeAlarmHistory", Resource = "arn:aws:cloudwatch:us-east-1:${local.account}:alarm:neon1-site-down" },
+      { Effect = "Allow", Action = "cloudwatch:DescribeAlarmHistory", Resource = [for name in ["neon1-site-down", "neon1-api-down"] : "arn:aws:cloudwatch:us-east-1:${local.account}:alarm:${name}"] },
       { Effect = "Allow", Action = "lambda:InvokeFunction", Resource = "arn:aws:lambda:us-east-1:${local.account}:function:neon1-notify-prod" },
     ]
   })
@@ -144,6 +159,23 @@ resource "aws_cloudwatch_metric_alarm" "site_down" {
   namespace           = "AWS/Route53"
   metric_name         = "HealthCheckStatus"
   dimensions          = { HealthCheckId = aws_route53_health_check.site.id }
+  statistic           = "Minimum"
+  period              = 60
+  evaluation_periods  = 2
+  comparison_operator = "LessThanThreshold"
+  threshold           = 1
+  treat_missing_data  = "breaching"
+  alarm_actions       = [aws_sns_topic.uptime.arn]
+  ok_actions          = [aws_sns_topic.uptime.arn]
+}
+
+
+# The same rule for the API
+resource "aws_cloudwatch_metric_alarm" "api_down" {
+  alarm_name          = "neon1-api-down"
+  namespace           = "AWS/Route53"
+  metric_name         = "HealthCheckStatus"
+  dimensions          = { HealthCheckId = aws_route53_health_check.api.id }
   statistic           = "Minimum"
   period              = 60
   evaluation_periods  = 2
