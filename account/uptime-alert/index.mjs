@@ -1,10 +1,11 @@
-// account/uptime-alert/index.mjs - Turns the uptime alarm into a short email, sent through neon1-notify: a subject
-// that says what happened, one line, and a link to the site.
+// account/uptime-alert/index.mjs - Turns the uptime alarms, and a failed backup or copy job, into a short email sent
+// through neon1-notify: a subject that says what happened, one line, and a link.
 
 import { CloudWatchClient, DescribeAlarmHistoryCommand } from "@aws-sdk/client-cloudwatch";
 import { InvokeCommand, LambdaClient } from "@aws-sdk/client-lambda";
 
 const SITE = "https://neon1.tech/";
+const BACKUPS = "https://console.aws.amazon.com/backup/home?region=us-east-1#/jobs";
 
 // What each alarm watches, in the words of its email
 const WATCHED = {
@@ -26,10 +27,19 @@ async function wentDown(name) {
 }
 
 
+// The notice for a backup or copy job that didn't finish. The rule in ../backups.tf sends only those
+export function backupMessage(event) {
+  const job = event["detail-type"] === "Copy Job State Change" ? "copy" : "backup";
+  const { state, resourceArn = "", statusMessage = "" } = event.detail;
+  const what = resourceArn.split(/[:/]/).pop() || "1NEON production data";
+  return { severity: "important", key: `${job}-job-${event.id}`, subject: `A ${job} of ${what} failed`, line: `AWS Backup reported ${state} at ${clock(new Date(event.time))}. ${statusMessage}`.trim(), url: BACKUPS };
+}
+
+
 // The same light card as neon1's other mail, holding only the line and the link
-const page = (line) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"></head>
+const page = (line, url, link) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"></head>
 <body style="margin:0;padding:20px 10px;font:16px/1.55 Figtree,-apple-system,'Segoe UI',Roboto,sans-serif">
-<p style="margin:0 0 12px">${line}</p><p style="margin:0"><a href="${SITE}">neon1.tech</a></p></body></html>`;
+<p style="margin:0 0 12px">${line}</p><p style="margin:0"><a href="${url}">${link}</a></p></body></html>`;
 
 
 // The notice for one alarm change, or nothing when there's no news (such as the first reading after setup)
@@ -45,20 +55,33 @@ export function message(change, since) {
 }
 
 
+async function send(mail) {
+  const url = mail.url ?? SITE;
+  const notice = {
+    severity: mail.severity, title: mail.subject, text: mail.line, url, source: "uptime", dedupeKey: mail.key,
+    email: { subject: mail.subject, text: `${mail.line}\n${url}`, html: page(mail.line, url, mail.url ? "Backup jobs" : "neon1.tech"), to: process.env.RECIPIENTS.split(",") },
+  };
+  const out = await lambda.send(new InvokeCommand({ FunctionName: process.env.NOTIFY_FUNCTION, Payload: Buffer.from(JSON.stringify(notice)) }));
+  // A failed send throws, so the caller tries again
+  const result = JSON.parse(Buffer.from(out.Payload ?? []).toString() || "{}");
+  if (out.FunctionError || result.delivered?.email === "error") throw new Error("neon1-notify did not send the email");
+  return result;
+}
+
+
+// Alarms arrive through the uptime topic; backup jobs arrive straight from EventBridge
 export async function handler(event) {
+  if (event.source === "aws.backup") {
+    const result = await send(backupMessage(event));
+    console.log(JSON.stringify({ event: "backup_notice", state: event.detail.state, delivered: result.delivered }));
+    return;
+  }
   for (const record of event.Records) {
     const change = JSON.parse(record.Sns.Message);
     const since = change.NewStateValue === "OK" ? await wentDown(change.AlarmName) : undefined;
     const mail = message(change, since);
     if (!mail) continue;
-    const notice = {
-      severity: mail.severity, title: mail.subject, text: mail.line, url: SITE, source: "uptime", dedupeKey: mail.key,
-      email: { subject: mail.subject, text: `${mail.line}\n${SITE}`, html: page(mail.line), to: process.env.RECIPIENTS.split(",") },
-    };
-    const out = await lambda.send(new InvokeCommand({ FunctionName: process.env.NOTIFY_FUNCTION, Payload: Buffer.from(JSON.stringify(notice)) }));
-    // A failed send throws, so SNS tries again
-    const result = JSON.parse(Buffer.from(out.Payload ?? []).toString() || "{}");
-    if (out.FunctionError || result.delivered?.email === "error") throw new Error("neon1-notify did not send the email");
+    const result = await send(mail);
     console.log(JSON.stringify({ event: "uptime_notice", state: change.NewStateValue, delivered: result.delivered }));
   }
 }

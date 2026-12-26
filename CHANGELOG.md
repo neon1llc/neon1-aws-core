@@ -4,6 +4,7 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 ## Unreleased
 
+- `account/`: a failed backup or copy job emails the alert addresses. Apply by hand with the next release. Not applied.
 - `backup-account/`: a second AWS account in neon1's organization that holds only backup copies, in a vault locked in governance mode. A service control policy stops it deleting copies, using its root, or making users and keys, and only the full administrator can assume into it. A $3 monthly budget emails. Applied.
 - `tools/`: permission ceilings for the short-lived job machines, applied; CI plans the stack and reads its two parameters.
 - `site/`: neon1.tech serves visitor monitoring at `/amplify/v1/*` from Amplify's production collector, with the viewer's location, network, and TLS fingerprint passed to it.
