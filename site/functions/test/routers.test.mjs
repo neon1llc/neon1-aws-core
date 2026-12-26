@@ -334,6 +334,11 @@ test("standby on: every host and path goes to the screen, except .well-known and
   }
 });
 
+test("standby on in dev's store: the dev portal goes to standby-dev, never to production's screen", async () => {
+  const r = await loadWith("portal-router.js", { standby: "on" })(event("/1NEON/me", { host: "dev.neon1.tech" }));
+  assert.equal(r.headers.location.value, SCREEN.replace("standby.", "standby-dev."));
+});
+
 test("standby off: no key, an unknown value, or a failed read changes nothing", async () => {
   for (const keys of [{}, { standby: "off" }, { standby: "" }, { standby: "ON" }, { standby: new Error("down") }]) {
     const k = { release: "0123456789ab", ...keys };

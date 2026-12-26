@@ -3,7 +3,7 @@
 # Usage: AWS_PROFILE=neon1 scripts/standby.sh on|off|status 
 #
 # On sets the "standby" key to "on" in the key value stores that route neon1.tech: the site's release
-# store and the catchall's. Off deletes the key. Dev has no switch: standby-dev.neon1.tech shows the screen itself behind the dev sign-in. Terraform owns the stores,
+# store and the catchall's. Off deletes the key. Dev's switch is in admin-dev (the same key in neon1-site-dev); standby-dev.neon1.tech always shows the screen behind the dev sign-in. Terraform owns the stores,
 # never their keys. Every address then goes to standby.neon1.tech/0.02114327026183836867574769946219965694743118463914.
 
 set -euo pipefail
