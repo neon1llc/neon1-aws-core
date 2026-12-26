@@ -173,19 +173,23 @@ data "aws_ssm_parameter" "amplify" {
 # Only the consent receipt and the two headers the collector checks or reads
 resource "aws_cloudfront_origin_request_policy" "amplify_dev" {
   name    = "neon1-amplify-api-dev"
-  comment = "Visit counting on dev: the consent cookie, content type, and origin"
+  comment = "Visitor monitoring on dev"
 
   cookies_config {
     cookie_behavior = "whitelist"
     cookies {
-      items = ["amplify_consent"]
+      items = ["amplify_consent", "neon1_device"]
     }
   }
 
   headers_config {
     header_behavior = "whitelist"
     headers {
-      items = ["content-type", "origin"]
+      items = [
+        "content-type", "origin", "user-agent", "sec-gpc",
+        "cloudfront-viewer-address", "cloudfront-viewer-country", "cloudfront-viewer-country-region-name",
+        "cloudfront-viewer-city", "cloudfront-viewer-asn", "cloudfront-viewer-ja4-fingerprint",
+      ]
     }
   }
 
