@@ -160,6 +160,13 @@ data "aws_iam_policy_document" "boundary_chat" {
     actions   = ["dynamodb:UpdateItem"]
     resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/${local.chat_prefix}", "arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-chat-dev"]
   }
+
+  # Neo's human check (neon1-verify), on dev; this one function only
+  statement {
+    sid       = "Verify"
+    actions   = ["lambda:InvokeFunction"]
+    resources = ["arn:aws:lambda:us-east-1:${local.account}:function:neon1-verify-dev"]
+  }
 }
 
 resource "aws_iam_policy" "boundary_chat" {
