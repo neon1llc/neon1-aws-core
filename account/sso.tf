@@ -142,6 +142,16 @@ data "aws_iam_policy_document" "operator" {
     actions   = ["s3:Delete*", "s3:Put*", "s3:BypassGovernanceRetention"]
     resources = ["arn:aws:s3:::neon1-audit-trail", "arn:aws:s3:::neon1-audit-trail/*"]
   }
+  # Deleting a backup, or lifting the lock that protects it, takes full admin
+  statement {
+    sid    = "BackupsStay"
+    effect = "Deny"
+    actions = [
+      "backup:DeleteBackupVaultLockConfiguration", "backup:PutBackupVaultLockConfiguration", "backup:DeleteRecoveryPoint",
+      "backup:UpdateRecoveryPointLifecycle", "backup:DisassociateRecoveryPoint", "backup:DeleteBackupVault",
+    ]
+    resources = ["*"]
+  }
   # The ceilings, the people, the audit trail, and the account itself need full admin
   statement {
     sid       = "BoundariesAreFixed"

@@ -2,6 +2,15 @@
 # Usage: terraform -chdir=account test
 
 
+# Plans run offline, so the organization is stood in for
+override_data {
+  target = data.aws_organizations_organization.this
+  values = {
+    accounts = [{ id = "111111111111", name = "neon1-backup" }]
+  }
+}
+
+
 # The audit bucket must stay private and encrypted with the account's managed S3 key.
 run "audit_bucket_stays_private_and_encrypted" {
   command = plan
