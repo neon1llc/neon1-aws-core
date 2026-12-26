@@ -260,6 +260,13 @@ data "aws_iam_policy_document" "boundary_portal_dev" {
     }
   }
 
+  # The site forms' human check (neon1-verify, dev); this one function only
+  statement {
+    sid       = "Verify"
+    actions   = ["lambda:InvokeFunction"]
+    resources = ["arn:aws:lambda:us-east-1:${local.account}:function:neon1-verify-dev"]
+  }
+
   # neon1's own alerts go through the neon1-notify dev function; this one function only
   statement {
     sid       = "Notify"
