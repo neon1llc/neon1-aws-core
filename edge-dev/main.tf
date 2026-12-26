@@ -34,7 +34,11 @@ locals {
     # The sign-in screen: its own styles and script, by hash, with the shared stylesheet, rain, and fonts. Without a key the same address
     # answers with the site's not-found page, which loads its own styles and script from /shared
     signin = "default-src 'none'; style-src 'self' 'sha256-${base64sha256(file("${path.module}/../site/functions/signin.css"))}'; script-src 'self' 'sha256-${base64sha256(file("${path.module}/../site/functions/signin.js"))}'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
-    site   = join("; ", concat(local.csp_common, ["connect-src 'self'", "upgrade-insecure-requests"]))
+    # Public pages also load Cloudflare Turnstile, the bot check on Neo's chat (script and its frame)
+    site = join("; ", concat(
+      [for d in local.csp_common : d == "script-src 'self'" ? "script-src 'self' https://challenges.cloudflare.com" : d],
+      ["frame-src https://challenges.cloudflare.com", "connect-src 'self'", "upgrade-insecure-requests"],
+    ))
     # Bright uploads and shows a learner's materials straight from its private bucket, by short-lived signed links,
     # and reaches LiveKit Cloud for the room's audio and video
     bright = join("; ", concat(
