@@ -1,7 +1,7 @@
 # access-logs/main.tf - CloudFront access logs for security, in a private bucket that expires them.
 #
-# One record per request. Query strings and cookies are left out, so codes and sessions never reach
-# the logs.
+# One record per request. Query strings, cookies, and referring addresses are left out, so codes,
+# sessions, and whatever a referring page's address carries never reach the logs.
 
 
 locals {
@@ -106,7 +106,7 @@ resource "aws_cloudwatch_log_delivery" "cloudfront" {
 
   record_fields = [
     "date", "time", "c-ip", "c-port", "c-country", "asn", "x-host-header", "cs-method", "cs-uri-stem",
-    "cs-protocol", "sc-status", "sc-bytes", "time-taken", "cs(Referer)", "cs(User-Agent)",
+    "cs-protocol", "sc-status", "sc-bytes", "time-taken", "cs(User-Agent)",
     "ssl-protocol", "x-edge-location", "x-edge-result-type",
   ]
 
