@@ -156,7 +156,7 @@ async function handler(event) {
     return closed();
   }
   // Visit counting: only the collector's two public routes, under their own path there
-  if (/^\/amplify\/v1\/(consent|events|visit|replay|choice|device)$/.test(uri)) {
+  if (/^\/amplify\/v1\/(consent|events|visit|replay|choice|device|device\/code)$/.test(uri)) {
     request.uri = uri.slice(8);
     return request;
   }
