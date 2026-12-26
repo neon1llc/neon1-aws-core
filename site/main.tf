@@ -277,7 +277,7 @@ resource "aws_cloudfront_distribution" "site" {
     }
   }
 
-  # Visit counting (neon1-amplify prod). CloudFront adds the secret header the collector checks, so
+  # Visitor monitoring (neon1-amplify prod). CloudFront adds the secret header the collector checks, so
   # it only answers through neon1.tech
   origin {
     origin_id   = "neon1-amplify-api"
@@ -296,7 +296,7 @@ resource "aws_cloudfront_distribution" "site" {
     }
   }
 
-  # Visit counting: never cached; only the consent receipt, the body type, and the page's origin reach it
+  # Visitor monitoring: never cached
   ordered_cache_behavior {
     path_pattern               = "/amplify/v1/*"
     target_origin_id           = "neon1-amplify-api"
@@ -435,7 +435,7 @@ resource "aws_cloudfront_function" "portal_router" {
 resource "aws_cloudfront_function" "amplify_path" {
   name    = "neon1-amplify-path"
   runtime = "cloudfront-js-2.0"
-  comment = "Visit counting: the collector's two public routes only; 503 while standby is on"
+  comment = "Visitor monitoring: the collector's public routes only; 503 while standby is on"
   publish = true
   code    = file("${path.module}/functions/amplify-path.js")
 
@@ -614,10 +614,11 @@ data "aws_ssm_parameter" "amplify" {
   name     = "/neon1-amplify/prod/${each.key}"
 }
 
-# Visit counting needs only the consent receipt, the body type, and the Origin it checks exactly
+# The consent cookie, what the collector checks, and what CloudFront knows about the request: address,
+# place, network, and TLS fingerprint. Ten headers is CloudFront's limit
 resource "aws_cloudfront_origin_request_policy" "amplify" {
   name    = "neon1-amplify-api"
-  comment = "Visit counting: the consent cookie, content type, and origin"
+  comment = "Visitor monitoring: consent cookie, request headers, and viewer location"
 
   cookies_config {
     cookie_behavior = "whitelist"
@@ -629,7 +630,11 @@ resource "aws_cloudfront_origin_request_policy" "amplify" {
   headers_config {
     header_behavior = "whitelist"
     headers {
-      items = ["content-type", "origin"]
+      items = [
+        "content-type", "origin", "user-agent", "sec-gpc", "cloudfront-viewer-address",
+        "cloudfront-viewer-country", "cloudfront-viewer-country-region-name", "cloudfront-viewer-city",
+        "cloudfront-viewer-asn", "cloudfront-viewer-ja4-fingerprint",
+      ]
     }
   }
 
