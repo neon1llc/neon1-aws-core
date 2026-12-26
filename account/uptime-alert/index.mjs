@@ -10,6 +10,12 @@ const SITE = "https://neon1.tech/";
 const WATCHED = {
   "neon1-site-down": { key: "uptime", name: "neon1.tech", what: "The home page" },
   "neon1-api-down": { key: "uptime-api", name: "The 1NEON API", what: "The 1NEON API" },
+  // Not an outage, so it says its own words
+  "neon1-ses-bounce-rate": {
+    key: "ses-bounce",
+    alarm: ["Email bounce rate is high", "Over 1.5% of recent mail bounced; AWS can pause sending above 5%. Check for a flood of codes to made-up addresses."],
+    clear: ["Email bounce rate is back down", "Recent mail is bouncing at under 1.5% again."],
+  },
 };
 const cloudwatch = new CloudWatchClient({});
 const lambda = new LambdaClient({});
@@ -35,7 +41,11 @@ const page = (line) => `<!doctype html><html lang="en"><head><meta charset="utf-
 // The notice for one alarm change, or nothing when there's no news (such as the first reading after setup)
 export function message(change, since) {
   const at = new Date(change.StateChangeTime);
-  const { key, name, what } = WATCHED[change.AlarmName] ?? WATCHED["neon1-site-down"];
+  const { key, name, what, alarm, clear } = WATCHED[change.AlarmName] ?? WATCHED["neon1-site-down"];
+  if (alarm) {
+    const [subject, line] = change.NewStateValue === "ALARM" ? alarm : change.NewStateValue === "OK" && change.OldStateValue === "ALARM" ? clear : [];
+    return subject && { severity: change.NewStateValue === "ALARM" ? "important" : "info", key: `${key}-${change.NewStateValue === "ALARM" ? "high" : "ok"}`, subject, line };
+  }
   if (change.NewStateValue === "ALARM") {
     return { severity: "important", key: `${key}-down`, subject: `${name} is down`, line: `${what} stopped passing its outside check at ${clock(at)}.` };
   }

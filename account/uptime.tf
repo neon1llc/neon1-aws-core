@@ -116,7 +116,7 @@ resource "aws_iam_role_policy" "uptime_alert" {
     Version = "2012-10-17"
     Statement = [
       { Effect = "Allow", Action = ["logs:CreateLogStream", "logs:PutLogEvents"], Resource = "${aws_cloudwatch_log_group.uptime_alert.arn}:*" },
-      { Effect = "Allow", Action = "cloudwatch:DescribeAlarmHistory", Resource = [for name in ["neon1-site-down", "neon1-api-down"] : "arn:aws:cloudwatch:us-east-1:${local.account}:alarm:${name}"] },
+      { Effect = "Allow", Action = "cloudwatch:DescribeAlarmHistory", Resource = [for name in ["neon1-site-down", "neon1-api-down", "neon1-ses-bounce-rate"] : "arn:aws:cloudwatch:us-east-1:${local.account}:alarm:${name}"] },
       { Effect = "Allow", Action = "lambda:InvokeFunction", Resource = "arn:aws:lambda:us-east-1:${local.account}:function:neon1-notify-prod" },
     ]
   })
