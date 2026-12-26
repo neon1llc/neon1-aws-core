@@ -12,13 +12,14 @@ variable "expected_account_id" {
 }
 
 
-# The production distributions: neon1.tech, and the catch-all for every other name
+# neon1.tech, the catch-all for every other name, and dev, whose logs Amplify dev reads
 variable "distributions" {
   description = "CloudFront distribution IDs to log, by name."
   type        = map(string)
   default = {
     site     = "EKL1R4AOR1VRG"
     catchall = "E2PAG85XOKN55T"
+    site-dev = "E3UUHHM5P1UB1A"
   }
 }
 
