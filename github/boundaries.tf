@@ -202,6 +202,19 @@ data "aws_iam_policy_document" "boundary_amplify_dev" {
       values   = ["ssm.us-east-1.amazonaws.com"]
     }
   }
+
+  # The visit analysis pipeline: its downloaded public lists, and starting and running its own state machine
+  statement {
+    sid       = "Lists"
+    actions   = ["s3:GetObject", "s3:PutObject"]
+    resources = ["arn:aws:s3:::neon1-amplify-dev-lists-${local.account}/lists/*"]
+  }
+
+  statement {
+    sid       = "Pipeline"
+    actions   = ["states:StartExecution", "lambda:InvokeFunction"]
+    resources = ["arn:aws:states:us-east-1:${local.account}:stateMachine:neon1-amplify-dev-*", "arn:aws:lambda:us-east-1:${local.account}:function:neon1-amplify-dev-*"]
+  }
 }
 
 # No mail, SMS, or model actions: Amplify drafts outreach but cannot deliver it.
