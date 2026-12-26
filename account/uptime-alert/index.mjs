@@ -16,6 +16,11 @@ const WATCHED = {
     alarm: ["Email bounce rate is high", "Over 1.5% of recent mail bounced; AWS can pause sending above 5%. Check for a flood of codes to made-up addresses."],
     clear: ["Email bounce rate is back down", "Recent mail is bouncing at under 1.5% again."],
   },
+  "neon1-verify-prod-list-refresh": {
+    key: "verify-lists",
+    alarm: ["A blocklist was not refreshed", "neon1-verify kept yesterday's list: a source failed, or a list grew too fast to accept unread. Its log says which."],
+    clear: ["Blocklists are refreshing again", "A day passed with no list held back."],
+  },
 };
 const cloudwatch = new CloudWatchClient({});
 const lambda = new LambdaClient({});
