@@ -67,6 +67,8 @@ jobs:
             apply: true
           - stack: github
             apply: false
+          - stack: tools
+            apply: false
 
     # One run per stack at a time, and never cancel an apply halfway
     concurrency:

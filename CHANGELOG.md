@@ -4,6 +4,13 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 ## Unreleased
 
+- `backup-account/`: a second AWS account in neon1's organization that holds only backup copies, in a vault locked in governance mode. A service control policy stops it deleting copies, using its root, or making users and keys, and only the full administrator can assume into it. A $3 monthly budget emails. Applied.
+- `tools/`: permission ceilings for the short-lived job machines, applied; CI plans the stack and reads its two parameters.
+- `site/`: neon1.tech serves visitor monitoring at `/amplify/v1/*` from Amplify's production collector, with the viewer's location, network, and TLS fingerprint passed to it.
+- `access-logs/`: CloudFront access logs for both production distributions, kept 90 days in a private bucket, without query strings or cookies.
+- `github/`: a permission ceiling for Amplify's production roles, and the CI roles read its two edge parameters.
+- `account/`: daily AWS Backup of 1NEON production's table and both document buckets, kept 35 days in a vault locked in governance mode, so no backup is deleted early. The daily operator role can't lift the lock. Each backup is copied to the backup account. Apply by hand with the next release. Not applied.
+- `account/`: an outside check of the 1NEON API (`/1NEON/api/health`), alerting by email like the home page's. Apply by hand with the next release. Not applied.
 - `signup-guard-prod/`: the production table of who may not sign up, applied by hand before 1NEON. Not applied.
 - `github/`: CI may change the not-found function's settings, so the release can move it to Node 24 instead of stopping partway through `site/`. Apply `github/` before the merge. Not applied.
 - neon1.tech serves visit counting at `/amplify/v1/*`: only the consent and events routes, under the collector's own path, never cached, with the consent cookie, content type, and origin forwarded and a secret header added at the edge. Amplify prod functions get their own permissions boundary.
