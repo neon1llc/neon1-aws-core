@@ -416,7 +416,10 @@ test("visit counting: only consent and events pass, under the collector's /v1 pa
   delete store.standby;
   assert.equal((await amplify(event("/amplify/v1/consent"))).uri, "/v1/consent");
   assert.equal((await amplify(event("/amplify/v1/events"))).uri, "/v1/events");
-  for (const uri of ["/amplify/v1/owner/report", "/amplify/v1/consent/", "/amplify/", "/amplify/v1/../v1/events"]) {
+  assert.equal((await amplify(event("/amplify/v1/visit"))).uri, "/v1/visit");
+  assert.equal((await amplify(event("/amplify/v1/replay"))).uri, "/v1/replay");
+  assert.equal((await amplify(event("/amplify/v1/choice"))).uri, "/v1/choice");
+  for (const uri of ["/amplify/v1/owner/report", "/amplify/v1/owner/visitors", "/amplify/v1/consent/", "/amplify/", "/amplify/v1/../v1/events"]) {
     assert.equal((await amplify(event(uri))).statusCode, 404, uri);
   }
 });

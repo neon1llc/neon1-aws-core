@@ -170,10 +170,11 @@ data "aws_ssm_parameter" "amplify" {
   name     = "/neon1-amplify/dev/${each.key}"
 }
 
-# Only the consent receipt and the two headers the collector checks or reads
+# What the collector checks and records: the page's origin, the browser, and CloudFront's own view of the viewer.
+# A policy takes ten headers at most, so language and time zone come from the page instead
 resource "aws_cloudfront_origin_request_policy" "amplify_dev" {
   name    = "neon1-amplify-api-dev"
-  comment = "Visit counting on dev: the consent cookie, content type, and origin"
+  comment = "Visitor monitoring on dev"
 
   cookies_config {
     cookie_behavior = "whitelist"
@@ -185,7 +186,11 @@ resource "aws_cloudfront_origin_request_policy" "amplify_dev" {
   headers_config {
     header_behavior = "whitelist"
     headers {
-      items = ["content-type", "origin"]
+      items = [
+        "content-type", "origin", "user-agent", "sec-gpc",
+        "cloudfront-viewer-address", "cloudfront-viewer-country", "cloudfront-viewer-country-region-name",
+        "cloudfront-viewer-city", "cloudfront-viewer-asn", "cloudfront-viewer-ja4-fingerprint",
+      ]
     }
   }
 
