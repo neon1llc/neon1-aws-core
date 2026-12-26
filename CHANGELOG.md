@@ -4,6 +4,8 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 ## Unreleased
 
+- `account/`: a failed backup or copy job emails the alert addresses. Apply by hand. Not applied.
+- `site/functions/`: with the standby switch off, standby.neon1.tech's not-found page loads its own styles instead of showing as plain text.
 - `access-logs/`: its own private bucket for log lines that show an attack, expiring after a year. The runbook copies them there, not to a bucket the dev role can read.
 
 ## v0.15.0 - 2026-12-28
