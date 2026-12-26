@@ -284,6 +284,44 @@ data "aws_iam_policy_document" "boundary_amplify_prod" {
       values   = ["ssm.us-east-1.amazonaws.com"]
     }
   }
+
+  # neon1.tech's own access logs, read for security; no other distribution's
+  statement {
+    sid       = "AccessLogs"
+    actions   = ["s3:GetObject"]
+    resources = ["arn:aws:s3:::neon1-access-logs-${local.account}/AWSLogs/${local.account}/CloudFront/site/*"]
+  }
+
+  statement {
+    sid       = "AccessLogList"
+    actions   = ["s3:ListBucket"]
+    resources = ["arn:aws:s3:::neon1-access-logs-${local.account}"]
+    condition {
+      test     = "StringLike"
+      variable = "s3:prefix"
+      values   = ["AWSLogs/${local.account}/CloudFront/site/*"]
+    }
+  }
+
+  # Evidence kept for one incident
+  statement {
+    sid       = "Evidence"
+    actions   = ["s3:PutObject", "s3:GetObject"]
+    resources = ["arn:aws:s3:::neon1-amplify-prod-evidence-${local.account}/*"]
+  }
+
+  # The visit analysis pipeline: its downloaded public lists, and starting and running its own state machine
+  statement {
+    sid       = "Lists"
+    actions   = ["s3:GetObject", "s3:PutObject"]
+    resources = ["arn:aws:s3:::neon1-amplify-prod-lists-${local.account}/lists/*"]
+  }
+
+  statement {
+    sid       = "Pipeline"
+    actions   = ["states:StartExecution", "lambda:InvokeFunction"]
+    resources = ["arn:aws:states:us-east-1:${local.account}:stateMachine:neon1-amplify-prod-*", "arn:aws:lambda:us-east-1:${local.account}:function:neon1-amplify-prod-*"]
+  }
 }
 
 # No mail, SMS, or model actions: Amplify drafts outreach but cannot deliver it.
