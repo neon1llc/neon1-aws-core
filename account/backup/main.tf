@@ -1,8 +1,20 @@
-# account/backup/main.tf - A daily AWS Backup of the named tables and buckets, copied to a second vault
-# when one is given. Point-in-time recovery stays on; this adds a copy that outlives the table or bucket.
+# account/backup/main.tf - A daily AWS Backup of the named tables and buckets into a locked vault. Point-in-time
+# recovery stays on; this adds a copy that outlives the table or bucket and can't be deleted early.
 
 
-# Inputs: what to back up, where to copy it, and how long to keep it
+terraform {
+  required_version = ">= 1.10"
+
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 6.0"
+    }
+  }
+}
+
+
+# Inputs: what to back up and how long to keep it
 variable "name" {
   description = "Name for the vault, plan, selection, and role."
   type        = string
@@ -13,22 +25,29 @@ variable "resources" {
   type        = list(string)
 }
 
-variable "copy_vault_arn" {
-  description = "Vault in the second account to copy each backup to. Empty keeps one copy, here."
-  type        = string
-  default     = ""
-}
-
 variable "keep_days" {
-  description = "Days each backup and each copy is kept."
+  description = "Days each backup is kept, and the least it can be kept."
   type        = number
   default     = 35
 }
 
-module "vault" {
-  source          = "./vault"
-  name            = var.name
-  copy_to_account = var.copy_vault_arn == "" ? "" : split(":", var.copy_vault_arn)[4]
+variable "copy_vault_arn" {
+  description = "Vault in the backup account that gets a copy of each backup. Empty keeps one copy, here."
+  type        = string
+  default     = ""
+}
+
+
+# Encrypted with the AWS managed backup key, which nobody can delete
+resource "aws_backup_vault" "this" {
+  name = var.name
+}
+
+# Vault Lock in governance mode: no backup is deleted or shortened before keep_days unless an administrator
+# removes the lock first. Never add changeable_for_days: that makes it compliance mode, which nobody can undo
+resource "aws_backup_vault_lock_configuration" "this" {
+  backup_vault_name  = aws_backup_vault.this.name
+  min_retention_days = var.keep_days
 }
 
 
@@ -60,7 +79,7 @@ resource "aws_backup_plan" "daily" {
 
   rule {
     rule_name                    = "daily"
-    target_vault_name            = module.vault.name
+    target_vault_name            = aws_backup_vault.this.name
     schedule                     = "cron(0 5 * * ? *)"
     schedule_expression_timezone = "America/New_York"
 
@@ -90,11 +109,11 @@ resource "aws_backup_selection" "daily" {
 }
 
 output "vault_name" {
-  description = "The source vault."
-  value       = module.vault.name
+  description = "The vault."
+  value       = aws_backup_vault.this.name
 }
 
 output "role_arn" {
-  description = "The role backup and copy jobs run as."
+  description = "The role backup jobs run as."
   value       = aws_iam_role.backup.arn
 }
