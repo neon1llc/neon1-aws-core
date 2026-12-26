@@ -204,6 +204,31 @@ data "aws_iam_policy_document" "boundary_amplify_dev" {
   }
 
   # The visit analysis pipeline: its downloaded public lists, and starting and running its own state machine
+  # The dev site's own access logs, read for security; no other distribution's
+  statement {
+    sid       = "DevAccessLogs"
+    actions   = ["s3:GetObject"]
+    resources = ["arn:aws:s3:::neon1-access-logs-${local.account}/AWSLogs/${local.account}/CloudFront/site-dev/*"]
+  }
+
+  statement {
+    sid       = "DevAccessLogList"
+    actions   = ["s3:ListBucket"]
+    resources = ["arn:aws:s3:::neon1-access-logs-${local.account}"]
+    condition {
+      test     = "StringLike"
+      variable = "s3:prefix"
+      values   = ["AWSLogs/${local.account}/CloudFront/site-dev/*"]
+    }
+  }
+
+  # Evidence kept for one incident
+  statement {
+    sid       = "Evidence"
+    actions   = ["s3:PutObject", "s3:GetObject"]
+    resources = ["arn:aws:s3:::neon1-amplify-dev-evidence-${local.account}/*"]
+  }
+
   statement {
     sid       = "Lists"
     actions   = ["s3:GetObject", "s3:PutObject"]
