@@ -623,7 +623,7 @@ resource "aws_cloudfront_origin_request_policy" "amplify" {
   cookies_config {
     cookie_behavior = "whitelist"
     cookies {
-      items = ["amplify_consent"]
+      items = ["amplify_consent", "neon1_device"]
     }
   }
 
