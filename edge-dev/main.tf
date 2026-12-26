@@ -222,7 +222,7 @@ resource "aws_cloudfront_origin_request_policy" "portal_api_dev" {
   headers_config {
     header_behavior = "whitelist"
     headers {
-      items = ["content-type", "stripe-signature", "user-agent", "x-1neon", "CloudFront-Viewer-Address"]
+      items = ["content-type", "stripe-signature", "user-agent", "x-1neon", "CloudFront-Viewer-Address", "CloudFront-Viewer-City", "CloudFront-Viewer-Country", "CloudFront-Viewer-Country-Region-Name"]
     }
   }
 
