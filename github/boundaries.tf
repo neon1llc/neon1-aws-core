@@ -265,6 +265,13 @@ data "aws_iam_policy_document" "boundary_amplify_dev" {
     actions   = ["lambda:InvokeFunction"]
     resources = ["arn:aws:lambda:us-east-1:${local.account}:function:neon1-verify-dev"]
   }
+
+  # Admin's gate: whether an owner request came from the signed-in browser, with admin unlocked
+  statement {
+    sid       = "AdminGate"
+    actions   = ["lambda:InvokeFunction"]
+    resources = ["arn:aws:lambda:us-east-1:${local.account}:function:neon1-admin-dev-gate"]
+  }
 }
 
 # No mail, SMS, or model actions: Amplify drafts outreach but cannot deliver it.
