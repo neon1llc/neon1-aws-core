@@ -251,6 +251,13 @@ data "aws_iam_policy_document" "boundary_amplify_dev" {
     actions   = ["states:StartExecution", "lambda:InvokeFunction"]
     resources = ["arn:aws:states:us-east-1:${local.account}:stateMachine:neon1-amplify-dev-*", "arn:aws:lambda:us-east-1:${local.account}:function:neon1-amplify-dev-*"]
   }
+
+  # The human check: the API asks it to remember a browser after an emailed code
+  statement {
+    sid       = "HumanCheck"
+    actions   = ["lambda:InvokeFunction"]
+    resources = ["arn:aws:lambda:us-east-1:${local.account}:function:neon1-verify-dev"]
+  }
 }
 
 # No mail, SMS, or model actions: Amplify drafts outreach but cannot deliver it.
