@@ -160,8 +160,19 @@ data "aws_iam_policy_document" "boundary_chat" {
     actions   = ["dynamodb:UpdateItem"]
     resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/${local.chat_prefix}", "arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-chat-dev"]
   }
+}
 
-  # Neo's human check (neon1-verify), on dev; this one function only
+resource "aws_iam_policy" "boundary_chat" {
+  name        = "neon1-boundary-chat"
+  description = "Ceiling for the neon1-chat function role"
+  policy      = data.aws_iam_policy_document.boundary_chat.json
+}
+
+# Dev Neo's own ceiling: the same, plus the human check. The shared one above also holds production
+data "aws_iam_policy_document" "boundary_chat_dev" {
+  source_policy_documents = [data.aws_iam_policy_document.boundary_chat.json]
+
+  # Neo's human check (neon1-verify), this one function only
   statement {
     sid       = "Verify"
     actions   = ["lambda:InvokeFunction"]
@@ -169,10 +180,10 @@ data "aws_iam_policy_document" "boundary_chat" {
   }
 }
 
-resource "aws_iam_policy" "boundary_chat" {
-  name        = "neon1-boundary-chat"
-  description = "Ceiling for the neon1-chat function role"
-  policy      = data.aws_iam_policy_document.boundary_chat.json
+resource "aws_iam_policy" "boundary_chat_dev" {
+  name        = "neon1-boundary-chat-dev"
+  description = "Ceiling for the dev neon1-chat function role"
+  policy      = data.aws_iam_policy_document.boundary_chat_dev.json
 }
 
 
