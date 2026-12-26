@@ -4,6 +4,9 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 ## Unreleased
 
+- `site/`: neon1.tech serves visitor monitoring at `/amplify/v1/*` from Amplify's production collector, with the viewer's location, network, and TLS fingerprint passed to it.
+- `access-logs/`: CloudFront access logs for both production distributions, kept 90 days in a private bucket, without query strings or cookies.
+- `github/`: a permission ceiling for Amplify's production roles, and the CI roles read its two edge parameters.
 - `site/functions/`: `make dev-router` minifies dev.neon1.tech's function with esbuild (whitespace only, pinned in `package-lock.json`), from 10,225 to about 9,100 bytes of CloudFront's 10,240, and the build fails once it comes within 1 KB of the limit. `make test` installs it with `npm ci`.
 - `edge-dev/`: Stripe's test-mode webhook reaches 1NEON dev. The dev gate lets one request through without the sign-in cookie: `POST /1NEON/api/billing/stripe`, exact path, which 1NEON accepts only with Stripe's signature. Every other unsigned request is still the not-found page. Production needs no change: its API path has no gate. Applied to dev.
 - `github/`: CI roles read only the parameters they use: the main Terraform role names the five site-stack values instead of all of `/1neon/prod/` and `/neon1-chat/prod/` (which hold Stripe's keys), and neither CI role can read the dev gate's sign-in or session keys. The plan role is denied edge store key reads. The 1NEON and chat Terraform roles can no longer rewrite a function role's trust, grant invoke to anything but the AWS services they wire up, or make a function URL. Production 1NEON's permission ceiling names `-prod` buckets and `/1neon/prod/` parameters, so it no longer matches dev's. `scripts/test-iam-guards.py` checks each.
