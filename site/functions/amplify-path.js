@@ -9,7 +9,7 @@ var kvs = cf.kvs();
 
 
 // The collector's public routes; owner routes stay reachable only on the API's own domain
-var ROUTES = { "/amplify/v1/consent": true, "/amplify/v1/events": true, "/amplify/v1/visit": true, "/amplify/v1/replay": true };
+var ROUTES = { "/amplify/v1/consent": true, "/amplify/v1/events": true, "/amplify/v1/visit": true, "/amplify/v1/replay": true, "/amplify/v1/choice": true };
 
 
 // 503 in standby, 404 off those routes, otherwise the request with /amplify removed
