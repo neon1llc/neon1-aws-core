@@ -5,6 +5,12 @@ import { CloudWatchClient, DescribeAlarmHistoryCommand } from "@aws-sdk/client-c
 import { InvokeCommand, LambdaClient } from "@aws-sdk/client-lambda";
 
 const SITE = "https://neon1.tech/";
+
+// What each alarm watches, in the words of its email
+const WATCHED = {
+  "neon1-site-down": { key: "uptime", name: "neon1.tech", what: "The home page" },
+  "neon1-api-down": { key: "uptime-api", name: "The 1NEON API", what: "The 1NEON API" },
+};
 const cloudwatch = new CloudWatchClient({});
 const lambda = new LambdaClient({});
 
@@ -29,12 +35,13 @@ const page = (line) => `<!doctype html><html lang="en"><head><meta charset="utf-
 // The notice for one alarm change, or nothing when there's no news (such as the first reading after setup)
 export function message(change, since) {
   const at = new Date(change.StateChangeTime);
+  const { key, name, what } = WATCHED[change.AlarmName] ?? WATCHED["neon1-site-down"];
   if (change.NewStateValue === "ALARM") {
-    return { severity: "important", key: "uptime-down", subject: "neon1.tech is down", line: `The home page stopped passing its outside check at ${clock(at)}.` };
+    return { severity: "important", key: `${key}-down`, subject: `${name} is down`, line: `${what} stopped passing its outside check at ${clock(at)}.` };
   }
   if (change.NewStateValue !== "OK" || change.OldStateValue !== "ALARM") return undefined;
   const minutes = since ? Math.max(1, Math.round((at - since) / 60000)) : undefined;
-  return { severity: "info", key: "uptime-up", subject: `neon1.tech is back up${minutes ? ` (down ${minutes} min)` : ""}`, line: `The home page passed its check again at ${clock(at)}.` };
+  return { severity: "info", key: `${key}-up`, subject: `${name} is back up${minutes ? ` (down ${minutes} min)` : ""}`, line: `${what} passed its check again at ${clock(at)}.` };
 }
 
 
