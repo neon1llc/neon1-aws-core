@@ -4,6 +4,7 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 ## Unreleased
 
+- The dev 1NEON API receives CloudFront's viewer country and the browser's Global Privacy Control signal for site-visit defaults.
 - `docs/runbooks/keep-attack-evidence.md`: the only place a log is kept past 90 days, expiring after a year.
 - With the standby switch on in dev's store, the dev portal goes to standby-dev instead of production's screen. The switch for dev is in admin-dev.
 - `backup-account/`: a second AWS account in neon1's organization that holds only backup copies, in a vault locked in governance mode. A service control policy stops it deleting copies, using its root, or making users and keys, and only the full administrator can assume into it. A $3 monthly budget emails. Applied.
