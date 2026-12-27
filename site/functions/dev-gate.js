@@ -6,7 +6,7 @@
 // /__signin and /__auth) sets it for 30 days after the secret link and a dev-access sign-in; it is
 // signed with the store's "session" key, so changing that key signs every device out. Anyone
 // without the cookie gets neon1.tech's own not-found page with a 404, the same as any unknown
-// address, so nothing says what's here. Only that page's public files pass without a cookie.
+// address, so nothing says what's here. Only that page's and the sign-in's public files pass without a cookie.
 
 import crypto from 'crypto';
 
@@ -14,8 +14,8 @@ import crypto from 'crypto';
 // Cookie names and lifetime
 var GATE = "n1dev";
 var PREVIEW = "n1preview";
-// The files the not-found page loads, all public on neon1.tech
-var PAGE_FILES = /^\/(shared\/(neon1\.css|not-found\.css|not-found\.js|rain\.js)|fonts\/[a-z0-9-]+\.woff2|favicon[a-z0-9.-]*|apple-touch-icon(-precomposed)?\.png)$/;
+// The files the not-found page and the sign-in (dev-auth.mjs, with the site's frame) load, all public on neon1.tech
+var PAGE_FILES = /^\/(shared\/(neon1\.css|pairs\.css|not-found\.css|(not-found|rain|sea|site-frame|ui\/(gear|look|pairs|prefs|settings))\.js)|fonts\/[a-z0-9-]+\.woff2|favicon[a-z0-9.-]*|apple-touch-icon(-precomposed)?\.png)$/;
 // Branch preview names, as the dev deploy writes them (lowercase, digits, and dashes)
 var BRANCH = /^[a-z0-9][a-z0-9-]{0,39}$/;
 

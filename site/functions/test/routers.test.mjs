@@ -202,7 +202,7 @@ test("dev: only Stripe's exact webhook POST passes without the cookie", async ()
 test("dev: a stranger gets neon1.tech's not-found page, and only the files it loads", async () => {
   const page = (await site(event("/nope"))).body.data;
   for (const uri of ["/", "/blog/", "/1NEON/", "/1NEON/api/me", "/__preview"]) assert.equal((await dev(devEvent(uri))).body.data, page, uri);
-  for (const uri of ["/shared/neon1.css", "/shared/not-found.css", "/shared/not-found.js", "/shared/rain.js"]) assert.equal((await dev(devEvent(uri))).uri, "/releases/aaaaaaaaaaaa" + uri, uri);
+  for (const uri of ["/shared/neon1.css", "/shared/pairs.css", "/shared/not-found.css", "/shared/not-found.js", "/shared/rain.js", "/shared/sea.js", "/shared/site-frame.js", ...["gear", "look", "pairs", "prefs", "settings"].map((f) => `/shared/ui/${f}.js`)]) assert.equal((await dev(devEvent(uri))).uri, "/releases/aaaaaaaaaaaa" + uri, uri);
   assert.equal((await dev(devEvent("/fonts/figtree-latin-wght-normal.woff2"))).uri, "/fonts/figtree-latin-wght-normal.woff2");
   // Home-screen bookmarks fetch the touch icon without the dev cookie
   for (const uri of ["/apple-touch-icon.png", "/apple-touch-icon-precomposed.png"]) assert.notEqual((await dev(devEvent(uri))).statusCode, 404, uri);
