@@ -31,7 +31,7 @@ locals {
   ]
   bright_files = "https://bright-dev-materials-${data.aws_caller_identity.current.account_id}.s3.us-east-1.amazonaws.com https://bright-dev-materials-${data.aws_caller_identity.current.account_id}.s3.amazonaws.com"
   csp = {
-    # The sign-in screen: its own styles and script, by hash, with the shared stylesheet, rain, and fonts. Without a key the same address
+    # The sign-in screen: its own styles and script, by hash, with the shared frame (bar, footer, background), stylesheets, and fonts. Without a key the same address
     # answers with the site's not-found page, which loads its own styles and script from /shared
     signin = "default-src 'none'; style-src 'self' 'sha256-${base64sha256(file("${path.module}/../site/functions/signin.css"))}'; script-src 'self' 'sha256-${base64sha256(file("${path.module}/../site/functions/signin.js"))}'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
     site   = join("; ", concat(local.csp_common, ["connect-src 'self'", "upgrade-insecure-requests"]))
