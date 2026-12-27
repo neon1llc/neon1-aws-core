@@ -606,16 +606,16 @@ data "aws_ssm_parameter" "amplify" {
   name     = "/neon1-amplify/prod/${each.key}"
 }
 
-# The consent cookie, what the collector checks, and what CloudFront knows about the request: address,
+# The consent and privacy choice cookies, what the collector checks, and what CloudFront knows about the request: address,
 # place, network, and TLS fingerprint. Ten headers is CloudFront's limit
 resource "aws_cloudfront_origin_request_policy" "amplify" {
   name    = "neon1-amplify-api"
-  comment = "Visitor monitoring: consent cookie, request headers, and viewer location"
+  comment = "Visitor monitoring: choice cookies, request headers, and viewer location"
 
   cookies_config {
     cookie_behavior = "whitelist"
     cookies {
-      items = ["amplify_consent"]
+      items = ["amplify_consent", "neon1_privacy"]
     }
   }
 

@@ -170,15 +170,15 @@ data "aws_ssm_parameter" "amplify" {
   name     = "/neon1-amplify/dev/${each.key}"
 }
 
-# Only the consent receipt and the two headers the collector checks or reads
+# Only the consent receipt, the privacy choices, and the two headers the collector checks or reads
 resource "aws_cloudfront_origin_request_policy" "amplify_dev" {
   name    = "neon1-amplify-api-dev"
-  comment = "Visit counting on dev: the consent cookie, content type, and origin"
+  comment = "Visit counting on dev: the choice cookies, content type, and origin"
 
   cookies_config {
     cookie_behavior = "whitelist"
     cookies {
-      items = ["amplify_consent"]
+      items = ["amplify_consent", "neon1_privacy"]
     }
   }
 
