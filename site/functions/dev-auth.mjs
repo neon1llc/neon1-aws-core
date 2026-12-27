@@ -129,9 +129,10 @@ function card(panel, setCookie) {
   const body = '<!doctype html><html lang=en><head><meta charset=utf-8>' +
     '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="referrer" content="no-referrer">' +
     `<title>Sign in · neon1 dev</title><meta name=robots content=noindex>${TAB}` +
+    '<link rel=preload href=/fonts/figtree-latin-wght-normal.woff2 as=font type="font/woff2" crossorigin>' +
     '<link rel=stylesheet href=/shared/neon1.css><link rel=stylesheet href=/shared/pairs.css><style>' + CSS + '</style>' +
     '<script type="module" src="/shared/site-frame.js" blocking="render"></script><script type="module">' + JS + '</script></head><body>' +
-    '<n1-frame product="dev" landing base="https://neon1.tech"><main class="signin"><div class="panel" data-landing-center>' + MARK + '<h1 class="signin-h">neon1 dev</h1>' + panel + '</div></main></n1-frame></body></html>';
+    '<n1-frame product="dev" landing base="https://neon1.tech"><main id="main" class="signin"><div class="panel" data-landing-center>' + MARK + '<h1 class="signin-h">neon1 dev</h1>' + panel + '</div></main></n1-frame></body></html>';
   const headers = {
     "content-type": header("Content-Type", "text/html; charset=utf-8"),
     "cache-control": header("Cache-Control", "no-store"),
