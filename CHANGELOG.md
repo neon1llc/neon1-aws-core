@@ -4,6 +4,7 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 ## Unreleased
 
+- `edge-dev/`: records two things dev already runs: the viewer's rough location for the 1NEON API, and Cloudflare's script for the bot check on Neo's chat.
 - `site/functions/` and `edge-dev/`: the dev sign-in stands in the site's own bar, footer, and landing background, in the saved theme (`/shared/site-frame.js`). Apply `edge-dev/` after the site ships that file.
 - `docs/runbooks/keep-attack-evidence.md`: the only place a log is kept past 90 days, expiring after a year.
 - With the standby switch on in dev's store, the dev portal goes to standby-dev instead of production's screen. The switch for dev is in admin-dev.
