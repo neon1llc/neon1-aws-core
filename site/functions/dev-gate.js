@@ -15,7 +15,7 @@ import crypto from 'crypto';
 var GATE = "n1dev";
 var PREVIEW = "n1preview";
 // The files the not-found page and the sign-in (dev-auth.mjs, with the site's frame) load, all public on neon1.tech
-var PAGE_FILES = /^\/(shared\/(neon1\.css|pairs\.css|not-found\.css|(not-found|rain|sea|site-frame|ui\/(gear|look|pairs|prefs|settings))\.js)|fonts\/[a-z0-9-]+\.woff2|favicon[a-z0-9.-]*|apple-touch-icon(-precomposed)?\.png)$/;
+var PAGE_FILES = /^\/(shared\/(neon1\.css|pairs\.css|not-found\.css|(not-found|rain|sea|site-frame|ui\/[a-z-]+)\.js|pause-banner\.mjs)|fonts\/[a-z0-9-]+\.woff2|favicon[a-z0-9.-]*|apple-touch-icon(-precomposed)?\.png)$/;
 // What a bright sim's page loads: open-source teaching files, nothing about anyone
 var SIM_FILES = /^\/bright\/sims\/[\w-]+\/[\w.-]+\.(js|css)$/;
 // Branch preview names, as the dev deploy writes them (lowercase, digits, and dashes)

@@ -266,6 +266,20 @@ resource "aws_cloudfront_function" "dev_router" {
 }
 
 
+# The live maintenance page's two functions (site/maintenance.tf); the page reads dev's store
+resource "aws_cloudfront_function" "maintenance" {
+  for_each = { page = "maintenance", files = "maintenance-files" }
+
+  name    = "neon1-${each.value}-dev"
+  runtime = "cloudfront-js-2.0"
+  comment = "dev.neon1.tech/maintenance/<product>/: the maintenance page's ${each.key}"
+  publish = true
+  code    = file("${path.module}/../site/functions/${each.value}.js")
+
+  key_value_store_associations = each.key == "page" ? [aws_cloudfront_key_value_store.dev.arn] : []
+}
+
+
 # The live site's and portal's headers, plus noindex on every response
 resource "aws_cloudfront_response_headers_policy" "dev" {
   for_each = local.csp
@@ -392,6 +406,28 @@ resource "aws_cloudfront_distribution" "dev" {
         event_type   = "origin-request"
         lambda_arn   = aws_lambda_function.dev_auth.qualified_arn
         include_body = true
+      }
+    }
+  }
+
+  # Each product's maintenance page, at /maintenance/<product>/, to look at while its own paths hold the real thing.
+  # The functions answer every request themselves; the page only to signed-in devices
+  dynamic "ordered_cache_behavior" {
+    # A list, since CloudFront takes the first match and a map would sort the wider pattern first
+    for_each = [["/maintenance/*/maintenance.*", "files"], ["/maintenance/*", "page"]]
+    content {
+      path_pattern               = ordered_cache_behavior.value[0]
+      target_origin_id           = "s3-dev"
+      viewer_protocol_policy     = "redirect-to-https"
+      allowed_methods            = ["GET", "HEAD"]
+      cached_methods             = ["GET", "HEAD"]
+      compress                   = true
+      cache_policy_id            = local.caching_optimized_policy
+      response_headers_policy_id = aws_cloudfront_response_headers_policy.dev["site"].id
+
+      function_association {
+        event_type   = "viewer-request"
+        function_arn = aws_cloudfront_function.maintenance[ordered_cache_behavior.value[1]].arn
       }
     }
   }
