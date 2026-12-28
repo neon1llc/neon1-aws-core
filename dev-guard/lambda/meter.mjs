@@ -156,7 +156,7 @@ export function meter(io, cfg = config, clock = () => new Date()) {
     const devAdded = budgets.filter((b) => cfg.budgets[b.id].dev).reduce((sum, b) => sum + b.added, 0);
     return {
       ok: true, month, since: state.since, budgets, additions: { used, ceiling: cfg.ceiling, room },
-      dev: { base: baseOf({ limit: cfg.devLimit }, month), added: devAdded, ...(dev ? { spent: dev.micro, at: dev.at } : {}) },
+      dev: { base: baseOf({ limit: cfg.devLimit }, month), added: devAdded, ...(dev ? { spent: dev.micro, billed: Boolean(dev.billed), at: dev.at } : {}) },
       log: await io.logs(month), checkedAt: now.toISOString(),
     };
   }
