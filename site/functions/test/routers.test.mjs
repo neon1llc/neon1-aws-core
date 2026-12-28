@@ -459,12 +459,15 @@ test("dev: bright routes stay behind the gate and preserve other paths", async (
   }
   // The pinned sims are static files; a sim's folder opens its page
   for (const uri of ["/bright/sims/fraction-bars/index.html", "/bright/sims/fraction-bars/preview.png", "/bright/sims/lib/p5.min.js"]) {
-    assert.equal((await dev(devEvent(uri))).statusCode, 404);
+    if (!uri.endsWith(".js")) assert.equal((await dev(devEvent(uri))).statusCode, 404);
     assert.equal((await dev(devEvent(uri, { cookies }))).uri, uri);
   }
   assert.equal((await dev(devEvent("/bright/sims/fraction-bars/", { cookies }))).uri, "/bright/sims/fraction-bars/index.html");
   // PhET's pinned builds: one file per sim and version
   assert.equal((await dev(devEvent("/bright/sims/phet/ohms-law/1.4.12/ohms-law_en.html"))).statusCode, 404);
+  // A sandboxed sim asks for its files without the cookie; its page still needs it
+  assert.equal((await dev(devEvent("/bright/sims/lib/sim-kit.js"))).uri, "/bright/sims/lib/sim-kit.js");
+  for (const uri of ["/bright/sims/ramp/", "/bright/sims/ramp/index.html", "/bright/sims/../api/me.js", "/bright/assets/index.js"]) assert.equal((await dev(devEvent(uri))).statusCode, 404, uri);
   assert.equal((await dev(devEvent("/bright/sims/phet/ohms-law/1.4.12/ohms-law_en.html", { cookies }))).uri, "/bright/sims/phet/ohms-law/1.4.12/ohms-law_en.html");
   // The API answers for itself behind its own behavior
   assert.equal((await dev(devEvent("/bright/api/me"))).statusCode, 404);
