@@ -274,7 +274,8 @@ resource "aws_cloudfront_function" "maintenance" {
   runtime = "cloudfront-js-2.0"
   comment = "dev.neon1.tech/maintenance/<product>/: the maintenance page's ${each.key}"
   publish = true
-  code    = file("${path.module}/../site/functions/${each.value}.js")
+  # Without whole-line comments and empty lines, as in site/maintenance.tf
+  code = replace(file("${path.module}/../site/functions/${each.value}.js"), "/(?m)^[ \\t]*(//.*)?\\n/", "")
 
   key_value_store_associations = each.key == "page" ? [aws_cloudfront_key_value_store.dev.arn] : []
 }
