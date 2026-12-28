@@ -81,6 +81,13 @@ test("the read-only login is part of every product's page, and its form can send
   }
 });
 
+test("no page names a person or speaks as one, and no reason shows unless one is set", async () => {
+  for (const uri of ["/bright/", "/bright/signin/", "/maintenance/"]) {
+    const html = (await ask(uri)).body.data;
+    assert.doesNotMatch(html, /Pradeep|Tathineni|\bI\b|\b(me|my)\b|class=why|before it opens/, uri);
+  }
+});
+
 test("no await sits inside a call's arguments, which CloudFront refuses though Node allows it", () => {
   assert.doesNotMatch(code.replace(/\/\/.*$/gm, ""), /\w\([^()\n]*\bawait\b/);
 });

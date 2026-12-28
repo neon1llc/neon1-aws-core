@@ -12,13 +12,12 @@ var kvs = cf.kvs();
 
 var CALL = ["book a call", "https://calendly.com/book-neon1/initial"], INFO = ["neon1 maintenance", "/maintenance/"];
 
-// Times are Eastern, written with their offset
+// Times are Eastern, written with their offset. A reason is optional, and shows under the detail line
 var PRODUCTS = {
   bright: {
     from: "2026-12-28T16:00-05:00",
     until: "2026-12-29T04:00-05:00",
-    about: "Courses in math, physics, electromagnetism, coding, and computer logic, and one-on-one tutoring with Pradeep Tathineni.",
-    reason: "neon1 is working on bright before it opens.",
+    about: "Courses in math, physics, electromagnetism, coding, and computer logic, and one-on-one tutoring.",
     // The wordmark, three nested tracks and a star, from neon1-site brand/brand.json (bright-wordmark). t0 is the inner track
     mark: '<svg viewBox="-3 -4 163 70" role=img aria-label=bright>' +
       '<path class=t2 d="M0 6V30a14 14 0 1 0 28 0a14 14 0 1 0 -28 0M34 44V30a14 14 0 0 1 14 -14M68 30a14 14 0 1 0 28 0a14 14 0 1 0 -28 0M96 16V48A14 14 0 0 1 69.88 55M102 6V44M102 30a14 14 0 0 1 28 0V44M142 8V30a14 14 0 0 0 14 14M54 16V44M136 24H156"/>' +
@@ -85,6 +84,9 @@ function when(p, now) {
 }
 
 
+function why(p) { return p.reason ? "<p class=why>" + text(p.reason) + "</p>" : ""; }
+
+
 // Every address of a product shows this, except its sign-in: that shows the read-only login every product with accounts has.
 // No read-only sign-in exists yet, so the form sends and keeps nothing (its field has no name), and says it isn't open
 function page(name, p, base, now, login) {
@@ -95,7 +97,7 @@ function page(name, p, base, now, login) {
   if (login) return down(name + " · read-only login",
     "<h1 class=\"mark small\" data-landing-quiet>" + p.mark + "</h1><form class=card data-landing-center><h2>Read-only login</h2><p>For existing users during maintenance.</p><label for=email>Email address</label><input id=email type=email required autocomplete=username><button>Continue</button><p class=said role=status></p></form>" + links([INFO, CALL]));
   return down(name + " · scheduled maintenance",
-    "<h1 class=mark data-landing-quiet>" + p.mark + "</h1><div class=under data-landing-center data-landing-quiet><p>" + text(p.about).replace(/-/g, "-&#8288;") + "</p><p class=why>" + text(p.reason) + "</p>" + links(row) + "</div>");
+    "<h1 class=mark data-landing-quiet>" + p.mark + "</h1><div class=under data-landing-center data-landing-quiet><p>" + text(p.about).replace(/-/g, "-&#8288;") + "</p>" + why(p) + links(row) + "</div>");
 }
 
 
@@ -103,7 +105,7 @@ function page(name, p, base, now, login) {
 function overview(list, now) {
   return reply(200, "OK", "text/html", shell("neon1 maintenance", "Scheduled maintenance on neon1's products.", "neon1", "/maintenance/", "",
     "<div class=card data-landing-center><h1>neon1 maintenance</h1><p>During a maintenance window, a neon1 product is closed while it's worked on. If the work runs long, its page says so.</p><h2>Scheduled</h2>" +
-    (list.map(function (e) { return "<p><strong>" + e.name + "</strong><br>" + when(e.p, now).html + "<br><span class=why>" + text(e.p.reason) + "</span></p>"; }).join("") || "<p>Nothing is scheduled.</p>") +
+    (list.map(function (e) { return "<p><strong>" + e.name + "</strong><br>" + when(e.p, now).html + "</p>" + why(e.p); }).join("") || "<p>Nothing is scheduled.</p>") +
     "<h2>Contact</h2>" + links([CALL, ["email", "mailto:hello@neon1.tech"]]) + "</div>"));
 }
 
