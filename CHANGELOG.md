@@ -5,6 +5,7 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 ## Unreleased
 
 - `tally/`: an email when Tally has not reported for 12 hours.
+- `site/`: neon1.tech/bright shows a maintenance page with its window and reason, a 503 on every address under it, until bright opens. `scripts/maintenance.sh` moves the window at once.
 
 ## v0.15.0 - 2026-12-28
 

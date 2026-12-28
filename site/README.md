@@ -43,6 +43,18 @@ While it's on, the apex, `www`, `mta-sts`, and `/1NEON` redirect (302, never cac
 
 Before the first `on`: neon1-site's release with the `standby/` folder is live, and this stack is applied. `standby-dev.neon1.tech` (behind the dev sign-in) always shows the screen on dev, with no switch; it is where to look at the screen while production's is off.
 
+### Maintenance page
+
+A product that isn't up shows one page at every address under its path: what it is, why it's down, the window, and links, with a 503, `Retry-After`, `no-store`, and `noindex`. `functions/maintenance.js` holds each product's text and window, and `maintenance.tf` says which paths show it. Once the window is over, the page says the work is taking longer and shows no times. To move the end without a deploy:
+
+```bash
+AWS_PROFILE=neon1 scripts/maintenance.sh bright set until=2026-12-29T12:00-05:00   # Eastern, with its offset
+AWS_PROFILE=neon1 scripts/maintenance.sh bright status
+AWS_PROFILE=neon1 scripts/maintenance.sh bright clear                               # back to the text in the function
+```
+
+`set` replaces everything set before; it also takes `from`, `reason`, and `about`.
+
 ## Response headers
 
 The site (`neon1-site-headers`) and the portal (`neon1-1neon-headers`) each send a Content Security Policy, two-year HSTS with subdomains and preload (neon1.tech is on browsers' preload lists, so every subdomain must keep serving HTTPS), `nosniff`, `DENY` framing, a strict referrer policy, and a Permissions-Policy that turns off device and payment access. The HSTS and Permissions-Policy values are shared locals, because HSTS applies to the whole host. The site's policy allows only same-origin scripts, styles, fonts, and connections, plus `data:` images, so neon1-site has no inline scripts or styles.
