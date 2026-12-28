@@ -51,13 +51,13 @@ variable "alert_emails" {
 
 # Bedrock is the only service that has moved the bill in a day: one evaluation night cost about $30
 variable "bedrock_daily_usd" {
-  description = "Daily Bedrock spend that sends an email."
+  description = "Daily Bedrock spend that sends an email. Two covers a busy day of the $15 AI free pool plus Neo and Trin."
   type        = number
-  default     = 1
+  default     = 2
 }
 
 variable "bedrock_monthly_usd" {
-  description = "Monthly Bedrock spend at which model calls from the human admin user are denied. Ten keeps Bedrock and the rest of the account inside the $15 budget."
+  description = "Monthly Bedrock spend at which model calls from the human admin user and the eval role are denied. 25 is one shared AI ceiling for the free credit pool (15), Neo and Trin (5); paid credit is prepaid and sits outside it, and evals keep their own cap. The apps' ledgers cap use first."
   type        = number
-  default     = 10
+  default     = 25
 }
