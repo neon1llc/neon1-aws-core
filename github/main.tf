@@ -69,6 +69,13 @@ resource "aws_iam_role" "site_deploy" {
 }
 
 
+# The live router names the one store it reads, so the deploy role's grant follows it if it is ever replaced
+data "aws_cloudfront_function" "site_router" {
+  name  = "neon1-site-router"
+  stage = "LIVE"
+}
+
+
 # List and write the site bucket, switch the live release, and invalidate the distribution
 data "aws_iam_policy_document" "site_deploy" {
   statement {
@@ -89,8 +96,8 @@ data "aws_iam_policy_document" "site_deploy" {
     resources = ["arn:aws:cloudfront::${local.account}:distribution/${var.site_distribution_id}"]
   }
 
-  # Find the release store by name and switch the live release (site stack's neon1-site-release).
-  # The store's ID is generated, so the grant names the account's stores; the site's is the only one
+  # Switch the live release in the site stack's neon1-site-release, and no other store: the account also
+  # holds dev's, with the key that signs dev's cookies
   statement {
     sid = "SwitchRelease"
     actions = [
@@ -101,7 +108,7 @@ data "aws_iam_policy_document" "site_deploy" {
       "cloudfront-keyvaluestore:PutKey",
       "cloudfront-keyvaluestore:UpdateKeys",
     ]
-    resources = ["arn:aws:cloudfront::${local.account}:key-value-store/*"]
+    resources = [one(data.aws_cloudfront_function.site_router.key_value_store_associations)]
   }
 }
 

@@ -119,6 +119,16 @@ def check_attached_policies(source: str) -> None:
             raise AssertionError(f"the operator role must deny {part}")
 
 
+# Fail when the site's production deploy may write any edge store but the live release's, or a dev role
+# trusts more than the dev and main branches.
+def check_deploy_reach(source: str) -> None:
+    switch = statement_block(source, "SwitchRelease")
+    if "key-value-store/*" in switch or "data.aws_cloudfront_function.site_router.key_value_store_associations" not in switch:
+        raise AssertionError("the site deploy role must switch the live release store only")
+    if "refs/heads/*" in source:
+        raise AssertionError("no GitHub role may trust every branch")
+
+
 # Report both source checks only after every guard has passed.
 def main() -> int:
     """Run both checks on the github stack and report success only after every guard passes."""
@@ -131,6 +141,7 @@ def main() -> int:
     check_plan_denies(source)
     check_function_exposure(source)
     check_prod_ceiling(boundaries)
+    check_deploy_reach(source)
     check_attached_policies((root / "account" / "sso.tf").read_text())
     print("IAM trust and boundary source checks passed")
     return 0

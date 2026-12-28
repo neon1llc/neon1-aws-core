@@ -63,3 +63,22 @@ run "dev_bucket_and_budget_stay_bounded" {
     error_message = "The dev origin must stay private and its budget must remain a five-dollar monthly alert after December 2026."
   }
 }
+
+# Production and dev must send the 1NEON API the same headers, or a check that works on dev does nothing in
+# production. The same list stands in both stacks' tests. CloudFront allows ten
+run "portal_api_headers" {
+  command = plan
+
+  variables {
+    expected_account_id = "000000000000"
+  }
+
+  assert {
+    condition = toset(flatten([for c in aws_cloudfront_origin_request_policy.portal_api_dev[0].headers_config : [for h in c.headers : h.items]])) == toset([
+      "content-type", "origin", "sec-fetch-site", "stripe-signature", "user-agent", "x-1neon",
+      "CloudFront-Viewer-Address", "CloudFront-Viewer-City", "CloudFront-Viewer-Country",
+      "CloudFront-Viewer-Country-Region-Name",
+    ])
+    error_message = "The 1NEON API must receive these ten headers, in production and on dev."
+  }
+}

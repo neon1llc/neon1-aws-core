@@ -217,7 +217,8 @@ data "aws_ssm_parameter" "bright" {
 # The portal API's request policy: every cookie and query string, the few headers the API reads, and
 # CloudFront's own viewer address, which CloudFront always sets itself, so a caller can't choose the
 # address the sign-up and contact limits and signature records see. The Host header stays out, since
-# API Gateway answers only to its own name
+# API Gateway answers only to its own name. Production and dev send the same ten (CloudFront's limit): the
+# API refuses a form sent from another site by origin and sec-fetch-site, and names a sign-in's rough place
 resource "aws_cloudfront_origin_request_policy" "portal_api_dev" {
   count   = var.portal ? 1 : 0
   name    = "neon1-1neon-api-dev"
@@ -230,7 +231,11 @@ resource "aws_cloudfront_origin_request_policy" "portal_api_dev" {
   headers_config {
     header_behavior = "whitelist"
     headers {
-      items = ["content-type", "stripe-signature", "user-agent", "x-1neon", "CloudFront-Viewer-Address", "CloudFront-Viewer-City", "CloudFront-Viewer-Country", "CloudFront-Viewer-Country-Region-Name"]
+      items = [
+        "content-type", "origin", "sec-fetch-site", "stripe-signature", "user-agent", "x-1neon",
+        "CloudFront-Viewer-Address", "CloudFront-Viewer-City", "CloudFront-Viewer-Country",
+        "CloudFront-Viewer-Country-Region-Name",
+      ]
     }
   }
 
