@@ -14,6 +14,7 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 - `docs/runbooks/recovery-targets.md`: how soon each service should be back, how much data a failure could cost, and what the drills measured.
 - `account/`: a failed backup or copy job emails the alert addresses. Apply by hand. Not applied.
 - `site/functions/`: with the standby switch off, standby.neon1.tech's not-found page loads its own styles instead of showing as plain text.
+- `site/`, `edge-dev/`: bright's simulations run sandboxed with an origin of their own, framed or opened directly, so a script in one has no cookies, no storage, and no way to call 1NEON or bright as the person signed in. The dev gate passes their script files without its cookie, which a sandboxed page can't send. Not applied.
 - `site/`: bright at neon1.tech/bright, behind a `bright` switch that is off by default. Its API at `/bright/api/*` with its secret header and the standby guard, and its app and sims from `bright/` in the site bucket with `functions/bright-router.js` and their own headers, as on dev without the gate. `github/` lets the CI roles read bright's two production parameters by name. Not applied.
 - `access-logs/`: its own private bucket for log lines that show an attack, expiring after a year. The runbook copies them there, not to a bucket the dev role can read.
 - Amplify's paths receive the cookie that counts how many codes one browser asked for, and its dev functions may queue failed summary rebuilds.
