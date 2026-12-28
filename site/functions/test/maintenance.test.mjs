@@ -71,9 +71,14 @@ test("/maintenance/ lists what is scheduled until it's done", async () => {
   assert.match((await ask("/maintenance/", { store: { "maintenance:bright": '{"done": true}' } })).body.data, /Nothing is scheduled/);
 });
 
-test("the read-only login link shows only when a product has one", async () => {
-  assert.doesNotMatch((await ask("/bright/")).body.data, /read-only login/);
-  assert.match((await ask("/bright/", { store: { "maintenance:bright": '{"login": "/bright/signin/"}' } })).body.data, /<a href="\/bright\/signin\/">read-only login/);
+test("the read-only login is part of every product's page, and its form can send nothing", async () => {
+  assert.match((await ask("/bright/")).body.data, /<a href="\/bright\/signin\/">read-only login/);
+  for (const uri of ["/bright/signin", "/bright/signin/", "/maintenance/bright/signin/"]) {
+    const r = await ask(uri);
+    assert.equal(r.statusCode, 503, uri);
+    const form = /<form.*<\/form>/s.exec(r.body.data)[0];
+    assert.doesNotMatch(form, /\s(name|action|method|formaction)=/);
+  }
 });
 
 test("no await sits inside a call's arguments, which CloudFront refuses though Node allows it", () => {

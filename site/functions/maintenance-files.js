@@ -19,7 +19,10 @@ main{min-height:calc(100svh - var(--top,6.5rem));display:flex;flex-direction:col
 .under,.card{position:relative;z-index:2;width:min(36rem,100%);text-align:center}
 .card{padding:var(--sp-6) var(--sp-5);border-radius:var(--r-lg);background:var(--panel);border:1px solid var(--line-strong);box-shadow:var(--lift-1)}
 [data-rain-screen] .card{background:rgb(13 2 8/.8);border-color:rgb(0 255 65/.16)}
-.card h1{margin:0;font:600 var(--fs-2xl)/1.3 var(--mono)}h2{margin:var(--sp-5) 0 0;padding-top:var(--sp-5);border-top:1px solid var(--line);font:600 var(--fs-lg)/1.3 var(--mono)}
+.small{width:min(13rem,60%)}form.card{width:min(28rem,100%);margin-top:calc(-1*var(--sp-3));padding:var(--sp-6) var(--sp-5) var(--sp-4)}.card h2:first-child{margin:0;padding:0;border:0;font-size:var(--fs-2xl)}
+label{display:block;margin:var(--sp-5) 0 var(--sp-2);text-align:left;font-weight:600}input,button{width:100%;min-height:2.75rem;font:inherit;border-radius:var(--r-md)}
+input{padding:0 var(--sp-3);font-size:max(1rem,var(--fs-base));color:inherit;background:var(--bg);border:1px solid var(--line-strong)}button{margin-top:var(--sp-4);font-weight:600;color:var(--accent-ink);background:var(--accent);border:0;cursor:pointer}
+.said{min-height:1.6em}.card h1{margin:0;font:600 var(--fs-2xl)/1.3 var(--mono)}h2{margin:var(--sp-5) 0 0;padding-top:var(--sp-5);border-top:1px solid var(--line);font:600 var(--fs-lg)/1.3 var(--mono)}
 main p{margin:var(--sp-2) 0 0;text-wrap:balance}.why{color:var(--muted)}
 main .links{margin-top:var(--sp-4);color:var(--muted)}.links a{display:inline-flex;align-items:center;min-height:2.75rem;margin:0 var(--sp-2);color:var(--accent);font-weight:600;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.25em}
 .links .out{text-decoration:none}.links .out::after{content:"";width:.7em;height:.7em;margin-left:.18em;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.8 12.2 12 4M5.2 4H12v6.8'/%3E%3C/svg%3E") center/contain no-repeat}`;
@@ -58,7 +61,9 @@ async function run() {
     await wait(rand(REST));
   }
 }
-if (star) run();
+const form = $("form");
+if (form) form.addEventListener("submit", (e) => { e.preventDefault(); $(".said").textContent = "Read-only login isn't open during this maintenance. Nothing was sent."; });
+else if (star) run();
 // The bar's height follows the screen and the reader's size setting, so the section starts wherever the tape really ends
 const fit = () => root.style.setProperty("--top", $("main").getBoundingClientRect().top + scrollY + "px");
 fit(); new ResizeObserver(fit).observe(document.body);

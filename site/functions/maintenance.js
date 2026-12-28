@@ -10,7 +10,7 @@ import cf from 'cloudfront';
 var kvs = cf.kvs();
 
 
-var CALL = ["book a call", "https://calendly.com/book-neon1/initial"];
+var CALL = ["book a call", "https://calendly.com/book-neon1/initial"], INFO = ["neon1 maintenance", "/maintenance/"];
 
 // Times are Eastern, written with their offset
 var PRODUCTS = {
@@ -19,8 +19,6 @@ var PRODUCTS = {
     until: "2026-12-29T04:00-05:00",
     about: "Courses in math, physics, electromagnetism, coding, and computer logic, and one-on-one tutoring with Pradeep Tathineni.",
     reason: "neon1 is working on bright before it opens.",
-    // "/bright/signin/" once a read-only sign-in exists; its link shows only while this is set
-    login: "",
     // The wordmark, three nested tracks and a star, from neon1-site brand/brand.json (bright-wordmark). t0 is the inner track
     mark: '<svg viewBox="-3 -4 163 70" role=img aria-label=bright>' +
       '<path class=t2 d="M0 6V30a14 14 0 1 0 28 0a14 14 0 1 0 -28 0M34 44V30a14 14 0 0 1 14 -14M68 30a14 14 0 1 0 28 0a14 14 0 1 0 -28 0M96 16V48A14 14 0 0 1 69.88 55M102 6V44M102 30a14 14 0 0 1 28 0V44M142 8V30a14 14 0 0 0 14 14M54 16V44M136 24H156"/>' +
@@ -87,13 +85,17 @@ function when(p, now) {
 }
 
 
-function page(name, p, base, now) {
-  var w = when(p, now), row = [["neon1 maintenance", "/maintenance/"]];
-  row.push(p.login ? ["read-only login", p.login] : CALL);
-  return reply(503, "Service Unavailable", "text/html", shell(name + " · scheduled maintenance", p.about, name, base,
-    "<p class=tape><strong>" + name + " maintenance.</strong> " + w.html + "</p>",
-    "<h1 class=mark data-landing-quiet>" + p.mark + "</h1><div class=under data-landing-center data-landing-quiet><p>" + text(p.about).replace(/-/g, "-&#8288;") + "</p><p class=why>" + text(p.reason) + "</p>" + links(row) + "</div>"),
-    { "retry-after": String(w.left || 3600) });
+// Every address of a product shows this, except its sign-in: that shows the read-only login every product with accounts has.
+// No read-only sign-in exists yet, so the form sends and keeps nothing (its field has no name), and says it isn't open
+function page(name, p, base, now, login) {
+  var w = when(p, now), row = [INFO, ["read-only login", base + "signin/"]];
+  function down(title, main) {
+    return reply(503, "Service Unavailable", "text/html", shell(title, p.about, name, base, "<p class=tape><strong>" + name + " maintenance.</strong> " + w.html + "</p>", main), { "retry-after": String(w.left || 3600) });
+  }
+  if (login) return down(name + " · read-only login",
+    "<h1 class=\"mark small\" data-landing-quiet>" + p.mark + "</h1><form class=card data-landing-center><h2>Read-only login</h2><p>For existing users during maintenance.</p><label for=email>Email address</label><input id=email type=email required autocomplete=username><button>Continue</button><p class=said role=status></p></form>" + links([INFO, CALL]));
+  return down(name + " · scheduled maintenance",
+    "<h1 class=mark data-landing-quiet>" + p.mark + "</h1><div class=under data-landing-center data-landing-quiet><p>" + text(p.about).replace(/-/g, "-&#8288;") + "</p><p class=why>" + text(p.reason) + "</p>" + links(row) + "</div>");
 }
 
 
@@ -143,5 +145,5 @@ async function handler(event) {
   var m = /^((?:\/maintenance)?\/([a-z0-9]+))(\/.*)?$/.exec(request.uri), name = m && m[2];
   if (!name || !Object.prototype.hasOwnProperty.call(PRODUCTS, name)) return reply(404, "Not Found", "text/plain", "Not found");
   var p = await product(name);
-  return page(name, p, m[1] + "/", Date.now());
+  return page(name, p, m[1] + "/", Date.now(), /^\/signin\/?$/.test(m[3]));
 }
