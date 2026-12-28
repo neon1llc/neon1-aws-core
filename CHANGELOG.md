@@ -4,6 +4,7 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 ## Unreleased
 
+- `edge-dev/`: signed-out dev pages load `/shared/pause-banner.mjs` and any module in `/shared/ui/`, so settings open before sign-in and a new module there needs no change here.
 - `account/`: the $15 account budget leaves development out. Spend tagged `Environment=dev` has its own value in the cost category and its own budget.
 - `account/`: the look-only role can no longer list files in buckets, read queued messages, or read CloudFront's key-value stores. Not applied.
 - CI: a newer push to a pull request replaces its older checks. Pushes to main and manual runs are never cancelled.
