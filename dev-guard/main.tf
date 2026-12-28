@@ -38,8 +38,9 @@ locals {
   apis          = ["1neon-dev", "bright-dev-api", "neon1-amplify-dev", "neon1-admin-dev"]
   distributions = ["E3UUHHM5P1UB1A", "EJB358PQGN655"]
 
-  # The admin user test scripts run as
-  operator = "break-glass-admin"
+  # Who test scripts run as: the admin user, and the role daily work uses (account/sso.tf)
+  operator      = "break-glass-admin"
+  operator_role = "daily-operator"
   state    = "/neon1/dev-guard/state"
   budget   = "neon1-dev"
 
@@ -157,6 +158,15 @@ data "aws_iam_policy_document" "guard" {
     }
   }
   statement {
+    actions   = ["iam:AttachRolePolicy", "iam:DetachRolePolicy"]
+    resources = ["${local.role_arn}${local.operator_role}"]
+    condition {
+      test     = "ArnEquals"
+      variable = "iam:PolicyARN"
+      values   = [aws_iam_policy.operator.arn]
+    }
+  }
+  statement {
     actions   = ["iam:ListAttachedRolePolicies"]
     resources = ["${local.role_arn}${local.roles[0]}", aws_iam_role.canary.arn]
   }
@@ -220,6 +230,7 @@ resource "aws_lambda_function" "guard" {
         roles         = local.roles
         rules         = local.rules
         operator      = local.operator
+        operatorRole  = local.operator_role
         denyApp       = aws_iam_policy.app.arn
         denyOperator  = aws_iam_policy.operator.arn
         canary        = { role = aws_iam_role.canary.name, rule = aws_cloudwatch_event_rule.canary.name }
@@ -314,7 +325,7 @@ resource "aws_iam_role" "canary" {
   name = "neon1-dev-guard-canary"
   assume_role_policy = jsonencode({
     Version   = "2012-10-17"
-    Statement = [{ Effect = "Allow", Action = "sts:AssumeRole", Principal = { AWS = "arn:aws:iam::${local.account}:user/${local.operator}" } }]
+    Statement = [{ Effect = "Allow", Action = "sts:AssumeRole", Principal = { AWS = ["arn:aws:iam::${local.account}:user/${local.operator}", "${local.role_arn}${local.operator_role}"] } }]
   })
 }
 

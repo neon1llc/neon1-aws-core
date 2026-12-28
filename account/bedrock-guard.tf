@@ -1,7 +1,8 @@
 # account/bedrock-guard.tf - Spend guards for Amazon Bedrock, where one unattended evaluation night cost about
 # $30 (November 16, 2026). A daily budget emails at the first dollar above its limit; a monthly budget denies
-# model calls from the human admin user when it is reached. Production functions are not touched: Neo's own
-# monthly caps limit them. To resume after a trip, detach neon1-bedrock-deny from break-glass-admin.
+# model calls from the admin user and the daily role when it is reached. Production functions are not touched: Neo's own
+# monthly caps limit them. To resume after a trip, detach neon1-bedrock-deny from break-glass-admin
+# and daily-operator.
 
 locals {
   # Marketplace models each bill as their own service, and a budget filter takes no wildcard, so every name is
@@ -115,7 +116,7 @@ data "aws_iam_policy_document" "budgets_attach" {
 
   statement {
     actions   = ["iam:AttachRolePolicy", "iam:DetachRolePolicy"]
-    resources = [aws_iam_role.eval.arn]
+    resources = [aws_iam_role.eval.arn, aws_iam_role.daily.arn]
     condition {
       test     = "ArnEquals"
       variable = "iam:PolicyARN"
@@ -150,7 +151,7 @@ resource "aws_budgets_budget_action" "bedrock_deny" {
     iam_action_definition {
       policy_arn = aws_iam_policy.bedrock_deny.arn
       users      = [local.admin_user]
-      roles      = [aws_iam_role.eval.name]
+      roles      = [aws_iam_role.eval.name, aws_iam_role.daily.name]
     }
   }
   execution_role_arn = aws_iam_role.budget_action.arn
@@ -172,7 +173,7 @@ data "aws_iam_policy_document" "eval_assume" {
     actions = ["sts:AssumeRole"]
     principals {
       type        = "AWS"
-      identifiers = ["arn:aws:iam::${local.account}:user/${local.admin_user}"]
+      identifiers = ["arn:aws:iam::${local.account}:user/${local.admin_user}", aws_iam_role.daily.arn]
     }
   }
 }

@@ -121,10 +121,12 @@ const steps = {
   deny: async () => {
     await attach(config.roles);
     await iam.send(new AttachUserPolicyCommand({ UserName: config.operator, PolicyArn: config.denyOperator }));
+    await iam.send(new AttachRolePolicyCommand({ RoleName: config.operatorRole, PolicyArn: config.denyOperator }));
   },
   allow: async () => {
     await detach(config.roles);
     await iam.send(new DetachUserPolicyCommand({ UserName: config.operator, PolicyArn: config.denyOperator })).catch(gone);
+    await iam.send(new DetachRolePolicyCommand({ RoleName: config.operatorRole, PolicyArn: config.denyOperator })).catch(gone);
   },
 };
 

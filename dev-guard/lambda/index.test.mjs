@@ -19,7 +19,7 @@ const code = (names) => names.map((name) => `export class ${name} { constructor(
   + "\nexport const DynamoDBDocumentClient = { from: () => ({ send: (c) => globalThis.aws(c.constructor.name, c.input) }) };";
 registerHooks({ resolve: (name, context, next) => NAMES[name] ? { url: `data:text/javascript,${encodeURIComponent(code(NAMES[name]))}`, shortCircuit: true } : next(name, context) });
 
-process.env.CONFIG = JSON.stringify({ tables: ["t"], functions: {}, apis: [], distributions: [], roles: ["dev-role"], rules: ["a", "b"], operator: "me", denyApp: "deny", denyOperator: "deny-me", canary: { role: "canary", rule: "canary" }, state: "/state", account: "1", budget: "neon1-dev", meter: "meter", notify: "notify", day: [0.25], month: { default: 5 }, devBudgets: [], credits: "credits", admin: "https://admin/#financials", pools: [["free-ai", "Free AI use", { default: 15e6 }]] });
+process.env.CONFIG = JSON.stringify({ tables: ["t"], functions: {}, apis: [], distributions: [], roles: ["dev-role"], rules: ["a", "b"], operator: "me", operatorRole: "me-daily", denyApp: "deny", denyOperator: "deny-me", canary: { role: "canary", rule: "canary" }, state: "/state", account: "1", budget: "neon1-dev", meter: "meter", notify: "notify", day: [0.25], month: { default: 5 }, devBudgets: [], credits: "credits", admin: "https://admin/#financials", pools: [["free-ai", "Free AI use", { default: 15e6 }]] });
 const { handler } = await import("./index.mjs");
 
 // Two schedules on, a table busy enough to pass $0.25 today, and an `on` hook for a command
@@ -176,3 +176,13 @@ for (const during of ["InvokeCommand", "PutCommand", "GetMetricStatisticsCommand
     assert.deepEqual([s.rules.a, s.rules.b, s.param.paused], ["ENABLED", "ENABLED", []]);
   });
 }
+
+test("a stop and a lift reach the daily role as well as the admin user", async () => {
+  dev();
+  const { aws } = globalThis;
+  const calls = [];
+  globalThis.aws = (name, input) => { if (input?.PolicyArn === "deny-me") calls.push(`${name} ${input.UserName ?? input.RoleName}`); return aws(name, input); };
+  await handler({ do: "stop" });
+  await handler({ do: "lift" });
+  assert.deepEqual(calls, ["AttachUserPolicyCommand me", "AttachRolePolicyCommand me-daily", "DetachUserPolicyCommand me", "DetachRolePolicyCommand me-daily"]);
+});

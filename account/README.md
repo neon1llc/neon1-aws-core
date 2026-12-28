@@ -20,3 +20,19 @@ make apply STACK=account
 To restore from a copy: assume `OrganizationAccountAccessRole` in the backup account as `break-glass-admin`, then start a restore job from `neon1-backup-copies` with the `neon1-restore` role, or copy the recovery point back to this account first.
 
 Changing the copy vault's lock or policy means detaching the `neon1-backup-account` service control policy first, then reattaching it.
+
+`sso.tf` holds the two sign-ins through IAM Identity Center. The operator sign-in does one thing: it steps into the `daily-operator` role, which carries the daily limits. AWS owns the role a sign-in lands on and nothing can attach a policy to it, so the spend stops are attached to `daily-operator`. On the Mac, the `neon1-operator` profile names that role and takes its credentials from the sign-in:
+
+```
+[profile neon1-operator-signin]
+sso_session = neon1-operator
+sso_account_id = <account>
+sso_role_name = neon1-operator
+
+[profile neon1-operator]
+role_arn = arn:aws:iam::<account>:role/daily-operator
+source_profile = neon1-operator-signin
+region = us-east-1
+```
+
+`mac-jobs.tf` is the user for Tally and the session health check. Make its access key by hand as `break-glass-admin` and store it in the Keychain behind a `credential_process` profile; it is never in state.
