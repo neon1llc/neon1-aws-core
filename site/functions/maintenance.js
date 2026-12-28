@@ -57,7 +57,7 @@ function page(name, p, base, now) {
   return reply(503, "Service Unavailable", "text/html", '<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">' +
     "<title>" + name + ' · scheduled maintenance</title><meta name=robots content=noindex><meta name=description content="' + text(p.about) + '"><link rel=icon href=/favicon.svg>' +
     "<link rel=stylesheet href=/shared/neon1.css><link rel=stylesheet href=/shared/pairs.css><link rel=stylesheet href=" + base + "maintenance.css>" +
-    "<script type=module src=/shared/site-frame.js blocking=render></script>" + "<script type=module src=" + base + "maintenance.js></script>" +
+    "<script type=module src=/shared/site-frame.js blocking=render></script>" + "<script type=module src=" + base + "maintenance.js blocking=render></script>" +
     "</head><body><n1-frame product=" + name + " landing><div class=tape aria-hidden=true>" + "<i></i><b>maintenance</b>".repeat(16) + "</div><main id=main><h1 class=mark>" + p.mark +
     "</h1><div class=card data-landing-center><p>" + text(p.about) + "</p><h2>Scheduled maintenance</h2><p class=why>" + text(p.reason) + "</p>" +
     (open ? "<dl data-left=" + left + "><div><dt>From</dt><dd>" + shown(p.from) + "</dd></div><div><dt>Until</dt><dd>" + shown(p.until) + "</dd></div></dl>" : "") +

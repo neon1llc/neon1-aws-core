@@ -10,8 +10,8 @@ body{margin:0;background:var(--bg);color:var(--text);font:var(--fs-base)/1.6 var
 .tape{position:relative;z-index:2;display:flex;align-items:center;height:var(--tape);overflow:hidden;background:#ffc91f;color:#14110a;box-shadow:0 .125rem .5rem rgb(0 0 0/.28);user-select:none;-webkit-user-select:none}
 .tape b{flex:none;padding:0 1.25rem;font:800 1rem/1 var(--sans);letter-spacing:.14em;text-transform:uppercase}
 .tape i{flex:none;align-self:stretch;width:7.5rem;background:repeating-linear-gradient(-45deg,#14110a 0 .75rem,#ffc91f .75rem 1.5rem)}
-main{min-height:calc(100svh - var(--chrome-h,4rem) - var(--tape));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--sp-6);padding:var(--sp-6) var(--sp-4)}
-.mark{position:relative;z-index:2;margin:0;line-height:0;width:min(44rem,100%)}
+main{min-height:calc(100svh - var(--top,6.5rem));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--sp-6);padding:var(--sp-6) var(--sp-4)}
+.mark{position:relative;z-index:2;margin:0;line-height:0;width:min(44rem,100%,80svh)}
 .mark svg{width:100%;overflow:visible;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .t0,.star{--c:var(--accent)}.t1{--c:color-mix(in srgb,var(--accent) 72%,var(--bg))}.t2{--c:color-mix(in srgb,var(--accent) 48%,var(--bg))}
 :root[data-faulty] :is(.t0,.t1,.t2,.star):not(.lit){--c:color-mix(in srgb,var(--accent) 24%,var(--bg))}:root[data-faulty] .lit{--c:var(--accent)}
@@ -61,6 +61,9 @@ async function run() {
   }
 }
 if (star) run();
+// The bar's height follows the screen and the reader's size setting, so the section starts wherever the tape really ends
+const fit = () => root.style.setProperty("--top", $("main").getBoundingClientRect().top + scrollY + "px");
+fit(); new ResizeObserver(fit).observe(document.body);
 const times = $("dl"), late = $(".late"), start = Date.now();
 const over = () => { if (times && Date.now() - start >= 1e3 * times.dataset.left) { times.hidden = true; late.hidden = false; } };
 setInterval(over, 3e4); document.addEventListener("visibilitychange", over);`;
