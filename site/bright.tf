@@ -25,10 +25,10 @@ locals {
       "upgrade-insecure-requests",
     ])
     # bright's simulations (pinned Chalk & Code sims): embedded by bright's own pages only. A few sims carry inline styles
-    sims = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'; upgrade-insecure-requests"
+    sims = "sandbox allow-scripts; default-src 'self'; script-src 'self' https://neon1.tech; style-src 'self' https://neon1.tech 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'; upgrade-insecure-requests"
     # PhET's sims, pinned by checksum in neon1-bright: each build is one file with inline scripts, and newer builds compile
     # code at load, so this path alone allows both. Nothing may load from or report to another site, which also stops PhET's own analytics
-    phet = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'; upgrade-insecure-requests"
+    phet = "sandbox allow-scripts; default-src 'self'; script-src 'self' https://neon1.tech 'unsafe-inline' 'unsafe-eval'; style-src 'self' https://neon1.tech 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'; upgrade-insecure-requests"
   }
 }
 
