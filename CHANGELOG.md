@@ -4,6 +4,8 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 ## Unreleased
 
+- 1NEON's permission limit allows deleting a sign-in account, so account deletion can finish.
+
 - `site/` and `edge-dev/`: Amplify's collector receives the `neon1_privacy` cookie along with `amplify_consent`.
 - `site/`: neon1.tech serves visitor monitoring at `/amplify/v1/*` from Amplify's production collector, with the viewer's location, network, and TLS fingerprint passed to it.
 - `access-logs/`: CloudFront access logs for both production distributions, kept 90 days in a private bucket, without query strings or cookies.
