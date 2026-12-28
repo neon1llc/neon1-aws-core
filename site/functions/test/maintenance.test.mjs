@@ -16,7 +16,7 @@ async function ask(uri, { now = "2026-12-28T17:00-05:00", host = "neon1.tech", s
   return ctx.handler({ request: { uri, headers: { host: { value: host } }, querystring: {}, cookies } });
 }
 
-const LATE = /<p class=late role=status>/;
+const LATE = /<span class=late role=status>/;
 
 test("every address of the product answers 503 with the window, uncached and unindexed", async () => {
   for (const uri of ["/bright", "/bright/", "/bright/signin/", "/bright/courses/chalk-and-code/", "/bright/api/me", "/maintenance/bright/"]) {
@@ -25,7 +25,7 @@ test("every address of the product answers 503 with the window, uncached and uni
     assert.equal(r.headers["retry-after"].value, String(11 * 3600));
     assert.equal(r.headers["cache-control"].value, "no-store");
     assert.equal(r.headers["x-robots-tag"].value, "noindex");
-    assert.match(r.body.data, /Dec 28, 2026, 4 PM ET.*Dec 29, 2026, 4 AM ET/);
+    assert.match(r.body.data, /Dec 28, 4 PM to Dec 29, 2026, 4 AM ET/);
     assert.doesNotMatch(r.body.data, LATE);
   }
 });
@@ -37,14 +37,14 @@ test("a window that is over, or can't be read, is never shown", async () => {
     assert.equal(r.statusCode, 503);
     assert.equal(r.headers["retry-after"].value, "3600");
     assert.match(r.body.data, LATE);
-    assert.doesNotMatch(r.body.data, /<dl|2026/);
+    assert.doesNotMatch(r.body.data, /class=when|2026/);
   }
 });
 
 test("the store changes the window and reason at once; a broken value leaves the page as written", async () => {
   const set = { "maintenance:bright": JSON.stringify({ until: "2026-12-29T12:30-05:00", reason: 'Moving <b>"files"' }) };
   const r = await ask("/bright/", { now: "2026-12-29T05:00-05:00", store: set });
-  assert.match(r.body.data, /Dec 29, 2026, 12:30 PM ET/);
+  assert.match(r.body.data, /Dec 28, 4 PM to Dec 29, 2026, 12:30 PM ET/);
   assert.match(r.body.data, /Moving &lt;b>&quot;files&quot;/);
   assert.match((await ask("/bright/", { store: { "maintenance:bright": "{" } })).body.data, /4 AM ET/);
 });
@@ -62,8 +62,26 @@ test("the page's two files are served, and the script parses", () => {
   assert.equal(get("/bright/maintenance.txt").statusCode, 404);
 });
 
+test("/maintenance/ lists what is scheduled until it's done", async () => {
+  for (const uri of ["/maintenance", "/maintenance/"]) {
+    const r = await ask(uri);
+    assert.equal(r.statusCode, 200);
+    assert.match(r.body.data, /<strong>bright<\/strong><br>.*4 PM to Dec 29/);
+  }
+  assert.match((await ask("/maintenance/", { store: { "maintenance:bright": '{"done": true}' } })).body.data, /Nothing is scheduled/);
+});
+
+test("the read-only login link shows only when a product has one", async () => {
+  assert.doesNotMatch((await ask("/bright/")).body.data, /read-only login/);
+  assert.match((await ask("/bright/", { store: { "maintenance:bright": '{"login": "/bright/signin/"}' } })).body.data, /<a href="\/bright\/signin\/">read-only login/);
+});
+
+test("no await sits inside a call's arguments, which CloudFront refuses though Node allows it", () => {
+  assert.doesNotMatch(code.replace(/\/\/.*$/gm, ""), /\w\([^()]*\bawait\b/);
+});
+
 test("names it doesn't know are not found", async () => {
-  for (const uri of ["/other/", "/constructor/", "/maintenance/", "/brightx"]) assert.equal((await ask(uri)).statusCode, 404, uri);
+  for (const uri of ["/other/", "/constructor/", "/maintenance/other/", "/brightx"]) assert.equal((await ask(uri)).statusCode, 404, uri);
 });
 
 test("www goes to the apex, and the standby switch wins", async () => {

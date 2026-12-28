@@ -429,10 +429,10 @@ resource "aws_cloudfront_distribution" "site" {
     }
   }
 
-  # While var.bright is off, bright's address shows its maintenance page (maintenance.tf). The function answers
+  # /maintenance/, and bright's address while var.bright is off, show the maintenance pages (maintenance.tf). The function answers
   # every request itself, so the origin is never reached and nothing is cached. /brightx and the like stay the site's not-found page
   dynamic "ordered_cache_behavior" {
-    for_each = var.bright ? [] : ["/bright/maintenance.*", "/bright", "/bright/*"]
+    for_each = concat(["/maintenance/maintenance.*", "/maintenance", "/maintenance/"], var.bright ? [] : ["/bright/maintenance.*", "/bright", "/bright/*"])
     content {
       path_pattern               = ordered_cache_behavior.value
       target_origin_id           = "s3-website-origin"

@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # scripts/maintenance.sh - Changes the window or reason on a product's maintenance page at once, or puts back the text in site/functions/maintenance.js.
-# Usage: AWS_PROFILE=neon1 [STORE=neon1-site-dev] scripts/maintenance.sh PRODUCT status|clear
+# Usage: AWS_PROFILE=neon1 [STORE=neon1-site-dev] scripts/maintenance.sh PRODUCT status|clear|done
 #        AWS_PROFILE=neon1 [STORE=neon1-site-dev] scripts/maintenance.sh PRODUCT set until=2026-12-29T12:00-05:00 [from=…] [reason="…"]
 #
 # Times are Eastern with their offset: -05:00 in winter, -04:00 in summer. "set" replaces what was set before.
+# "done" takes a product that has opened off the list at /maintenance/.
 # It writes one key, "maintenance:PRODUCT". Whether a product is under maintenance at all is Terraform's (site/maintenance.tf).
 
 set -euo pipefail
@@ -36,6 +37,7 @@ if "until" in out and datetime.datetime.fromisoformat(out["until"]) <= datetime.
 print(json.dumps(out))
 PY
     ) ;;
+  done) value='{"done": true}' ;;
   clear | status) ;;
   *) sed -n '3,4p' "$0" >&2; exit 2 ;;
 esac
@@ -46,6 +48,6 @@ now=$(aws cloudfront-keyvaluestore list-keys --kvs-arn "$arn" --query "Items[?Ke
 if [ "$action" = status ] || { [ "$action" = clear ] && [ "$now" = None ]; }; then echo "$name $key: $now"; exit 0; fi
 
 etag=$(aws cloudfront-keyvaluestore describe-key-value-store --kvs-arn "$arn" --query ETag --output text)
-if [ "$action" = set ]; then aws cloudfront-keyvaluestore put-key --kvs-arn "$arn" --key "$key" --value "$value" --if-match "$etag" >/dev/null
+if [ -n "$value" ]; then aws cloudfront-keyvaluestore put-key --kvs-arn "$arn" --key "$key" --value "$value" --if-match "$etag" >/dev/null
 else aws cloudfront-keyvaluestore delete-key --kvs-arn "$arn" --key "$key" --if-match "$etag" >/dev/null; fi
 echo "$name $key: ${value:-cleared} (was $now)"

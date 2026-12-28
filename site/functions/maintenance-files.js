@@ -3,28 +3,26 @@
 // a function holds 10 KB, so they are files with a function of their own.
 
 
-// On the site's tokens. The first screen is the bar, the tape, and the section; the footer starts right below it
-var CSS = `:root{--tape:2.25rem}:root:not([data-effects=matrix]){--mono:var(--sans)}*{box-sizing:border-box}
+// On the site's tokens. The first screen is the bar, the stripe, and the section; the footer
+// starts right below it. The stripe is 1NEON's old read-only bar (its styles.css, .readonly-bar, until December 9, 2026)
+var CSS = `:root:not([data-effects=matrix]){--mono:var(--sans)}*{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:var(--fs-base)/1.6 var(--sans);-webkit-text-size-adjust:100%}
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:.375rem}[hidden]{display:none!important}
-.tape{position:relative;z-index:2;display:flex;align-items:center;height:var(--tape);overflow:hidden;background:#ffc91f;color:#14110a;box-shadow:0 .125rem .5rem rgb(0 0 0/.28);user-select:none;-webkit-user-select:none}
-.tape b{flex:none;padding:0 1.25rem;font:800 1rem/1 var(--sans);letter-spacing:.14em;text-transform:uppercase}
-.tape i{flex:none;align-self:stretch;width:7.5rem;background:repeating-linear-gradient(-45deg,#14110a 0 .75rem,#ffc91f .75rem 1.5rem)}
+.tape{--a:#ffe1a8;--b:#ffd98f;position:relative;z-index:2;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 var(--sp-2);min-height:3rem;margin:0;padding:var(--sp-2) var(--sp-4);text-align:center;font:var(--fs-ui)/1.4 var(--mono);color:#3b2600;background:repeating-linear-gradient(-45deg,var(--a) 0 12px,var(--b) 12px 24px);border-bottom:1px solid #e0b25a}
+:root[data-pair-mode=dark] .tape,[data-rain-screen] .tape{--a:color-mix(in srgb,var(--amber) 14%,var(--bg));--b:color-mix(in srgb,var(--amber) 24%,var(--bg));color:var(--text);border-color:var(--amber)}
 main{min-height:calc(100svh - var(--top,6.5rem));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--sp-6);padding:var(--sp-6) var(--sp-4)}
-.mark{position:relative;z-index:2;margin:0;line-height:0;width:min(44rem,100%,80svh)}
+.mark{position:relative;z-index:2;margin:0;line-height:0;width:min(48rem,100%,90svh)}
 .mark svg{width:100%;overflow:visible;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .t0,.star{--c:var(--accent)}.t1{--c:color-mix(in srgb,var(--accent) 72%,var(--bg))}.t2{--c:color-mix(in srgb,var(--accent) 48%,var(--bg))}
 :root[data-faulty] :is(.t0,.t1,.t2,.star):not(.lit){--c:color-mix(in srgb,var(--accent) 24%,var(--bg))}:root[data-faulty] .lit{--c:var(--accent)}
 .mark path{stroke:var(--c)}.mark .star{fill:var(--c);stroke:none}:root[data-pair-mode=dark] .lit{filter:drop-shadow(0 0 1.5px var(--accent))}
-.card{position:relative;z-index:2;width:min(34rem,100%);padding:var(--sp-5) var(--sp-5) var(--sp-4);text-align:center;border-radius:var(--r-lg);background:var(--panel);border:1px solid var(--line-strong);box-shadow:var(--lift-1)}
+.under,.card{position:relative;z-index:2;width:min(36rem,100%);text-align:center}
+.card{padding:var(--sp-6) var(--sp-5);border-radius:var(--r-lg);background:var(--panel);border:1px solid var(--line-strong);box-shadow:var(--lift-1)}
 [data-rain-screen] .card{background:rgb(13 2 8/.8);border-color:rgb(0 255 65/.16)}
-h2{margin:var(--sp-4) 0 0;padding-top:var(--sp-4);border-top:1px solid var(--line);font:600 var(--fs-xl)/1.3 var(--mono)}p{margin:var(--sp-2) 0 0;text-wrap:balance}.card>p:first-child{margin:0}.why{color:var(--muted)}
-dl{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--sp-2) var(--sp-6);margin:var(--sp-3) 0 0}
-dt{font-size:var(--fs-sm);color:var(--muted)}dd{margin:0;font-weight:600}.late{font-weight:600}
-.links{color:var(--muted)}.links a{display:inline-flex;align-items:center;min-height:2.75rem;padding:0 var(--sp-2);color:var(--accent);font-weight:600;text-decoration:none}
-.links a::after{content:"";width:.7em;height:.7em;margin-left:.18em;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.8 12.2 12 4M5.2 4H12v6.8'/%3E%3C/svg%3E") center/contain no-repeat}
-@media(min-width:48rem){:root{--tape:2.75rem}}
-@media(max-width:30rem){main{gap:var(--sp-5);padding-top:var(--sp-5)}dl{display:grid;gap:var(--sp-1)}dl div{display:grid;grid-template-columns:3rem auto;justify-content:center;align-items:baseline;gap:var(--sp-3);text-align:left}}`;
+.card h1{margin:0;font:600 var(--fs-2xl)/1.3 var(--mono)}h2{margin:var(--sp-5) 0 0;padding-top:var(--sp-5);border-top:1px solid var(--line);font:600 var(--fs-lg)/1.3 var(--mono)}
+main p{margin:var(--sp-2) 0 0;text-wrap:balance}.why{color:var(--muted)}
+main .links{margin-top:var(--sp-4);color:var(--muted)}.links a{display:inline-flex;align-items:center;min-height:2.75rem;margin:0 var(--sp-2);color:var(--accent);font-weight:600;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.25em}
+.links .out{text-decoration:none}.links .out::after{content:"";width:.7em;height:.7em;margin-left:.18em;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.8 12.2 12 4M5.2 4H12v6.8'/%3E%3C/svg%3E") center/contain no-repeat}`;
 
 
 // The logo's own motion (each track brightens in turn, inner to outer, and dims as the next starts; brand/neon1-brand.mjs in
@@ -64,8 +62,9 @@ if (star) run();
 // The bar's height follows the screen and the reader's size setting, so the section starts wherever the tape really ends
 const fit = () => root.style.setProperty("--top", $("main").getBoundingClientRect().top + scrollY + "px");
 fit(); new ResizeObserver(fit).observe(document.body);
-const times = $("dl"), late = $(".late"), start = Date.now();
-const over = () => { if (times && Date.now() - start >= 1e3 * times.dataset.left) { times.hidden = true; late.hidden = false; } };
+const start = Date.now(), over = () => document.querySelectorAll(".when").forEach((w) => {
+  if (Date.now() - start >= 1e3 * w.dataset.left) { w.hidden = true; w.nextElementSibling.hidden = false; }
+});
 setInterval(over, 3e4); document.addEventListener("visibilitychange", over);`;
 
 

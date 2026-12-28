@@ -62,7 +62,7 @@ AWS_PROFILE=neon1 scripts/maintenance.sh bright status
 AWS_PROFILE=neon1 scripts/maintenance.sh bright clear                               # back to the text in the function
 ```
 
-`set` replaces everything set before; it also takes `from`, `reason`, and `about`.
+`set` replaces everything set before; it also takes `from`, `reason`, and `about`. `/maintenance/` explains a window and lists what's scheduled; run `done` once the product opens to take it off. A product's `login` in the function shows a read-only login link; leave it empty until that sign-in exists. After a change to either function, run CloudFront's `test-function` on dev: its runtime refuses some JavaScript that Node accepts.
 
 ## Response headers
 

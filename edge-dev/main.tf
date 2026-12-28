@@ -414,7 +414,7 @@ resource "aws_cloudfront_distribution" "dev" {
   # The functions answer every request themselves; the page only to signed-in devices
   dynamic "ordered_cache_behavior" {
     # A list, since CloudFront takes the first match and a map would sort the wider pattern first
-    for_each = [["/maintenance/*/maintenance.*", "files"], ["/maintenance/*", "page"]]
+    for_each = [["/maintenance/*maintenance.*", "files"], ["/maintenance", "page"], ["/maintenance/*", "page"]]
     content {
       path_pattern               = ordered_cache_behavior.value[0]
       target_origin_id           = "s3-dev"
