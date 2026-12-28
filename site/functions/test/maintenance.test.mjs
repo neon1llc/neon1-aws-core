@@ -49,9 +49,20 @@ test("the store changes the window and reason at once; a broken value leaves the
   assert.match((await ask("/bright/", { store: { "maintenance:bright": "{" } })).body.data, /4 AM ET/);
 });
 
-test("the page's own files are served, and names it doesn't know are not found", async () => {
-  assert.equal((await ask("/bright/maintenance.css")).headers["content-type"].value, "text/css; charset=utf-8");
-  assert.equal((await ask("/bright/maintenance.js")).statusCode, 200);
+const files = readFileSync(new URL("../maintenance-files.js", import.meta.url), "utf8");
+
+test("the page's two files are served, and the script parses", () => {
+  const ctx = {};
+  vm.runInNewContext(files, ctx);
+  const get = (uri) => ctx.handler({ request: { uri } });
+  assert.equal(get("/bright/maintenance.css").headers["content-type"].value, "text/css; charset=utf-8");
+  const js = get("/bright/maintenance.js");
+  assert.equal(js.statusCode, 200);
+  new vm.Script(js.body.data);
+  assert.equal(get("/bright/maintenance.txt").statusCode, 404);
+});
+
+test("names it doesn't know are not found", async () => {
   for (const uri of ["/other/", "/constructor/", "/maintenance/", "/brightx"]) assert.equal((await ask(uri)).statusCode, 404, uri);
 });
 
@@ -66,4 +77,6 @@ test("on dev the page needs a signed-in device", async () => {
   assert.equal((await ask("/maintenance/bright/", { host, cookies: { n1dev: { value: "x" } } })).statusCode, 503);
 });
 
-test("the function stays under CloudFront's 10 KB limit", () => assert.ok(Buffer.byteLength(code) <= 10240));
+test("both functions stay under CloudFront's 10 KB limit", () => {
+  for (const c of [code, files]) assert.ok(Buffer.byteLength(c) <= 10240);
+});

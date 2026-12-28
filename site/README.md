@@ -54,7 +54,7 @@ Before the first `on`: neon1-site's release with the `standby/` folder is live, 
 
 ### Maintenance page
 
-A product that isn't up shows one page at every address under its path: what it is, why it's down, the window, and links, with a 503, `Retry-After`, `no-store`, and `noindex`. `functions/maintenance.js` holds each product's text and window, and `maintenance.tf` says which paths show it. Once the window is over, the page says the work is taking longer and shows no times. To move the end without a deploy:
+A product that isn't up shows one page at every address under its path: what it is, why it's down, the window, and links, with a 503, `Retry-After`, `no-store`, and `noindex`. `functions/maintenance.js` holds each product's text and window, `functions/maintenance-files.js` its styles and the logo's flicker, and `maintenance.tf` says which paths show it. Once the window is over, the page says the work is taking longer and shows no times. To move the end without a deploy:
 
 ```bash
 AWS_PROFILE=neon1 scripts/maintenance.sh bright set until=2026-12-29T12:00-05:00   # Eastern, with its offset
