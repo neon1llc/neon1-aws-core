@@ -70,7 +70,7 @@ function shell(title, about, product, base, stripe, main) {
 
 // lowercase links between backslashes, as in the site's footer: a line under neon1's own, an arrow on the rest
 function links(list) {
-  return "<p class=links>" + list.map(function (l) {
+  return "<p class=links data-landing-quiet>" + list.map(function (l) {
     return '<a href="' + text(l[1]) + '"' + (/^https/.test(l[1]) ? " class=out target=_blank rel=noopener" : /^mailto/.test(l[1]) ? " class=out" : "") + ">" + text(l[0]) + "</a>";
   }).join("<span aria-hidden=true>\\</span>") + "</p>";
 }
