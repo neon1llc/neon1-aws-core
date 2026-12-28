@@ -25,6 +25,7 @@ jobs:
   # Formatting, validation, lint, misconfiguration, and secret checks; no AWS access
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       # Full history so gitleaks scans every commit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -52,6 +53,7 @@ jobs:
   stack:
     needs: check
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     permissions:
       contents: read
       id-token: write
@@ -143,12 +145,25 @@ jobs:
         env:
           STACK: ${{ matrix.stack }}
 
+  # The live site still sends its security headers: every day, and after main's applies
+  headers:
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
+    needs: stack
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/check-headers.sh
+
   # Every released version gets an annotated tag on the commit that was applied, once every stack
   # has passed. The version is the changelog's top entry; a push that doesn't add one ships under the last tag
   tag:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: stack
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: write
     steps:

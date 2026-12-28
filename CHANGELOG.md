@@ -7,6 +7,7 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 - `edge-dev/`: signed-out dev pages load `/shared/pause-banner.mjs` and any module in `/shared/ui/`, so settings open before sign-in and a new module there needs no change here.
 - `account/`: the $15 account budget leaves development out. Spend tagged `Environment=dev` has its own value in the cost category and its own budget.
 - `account/`: the look-only role can no longer list files in buckets, read queued messages, or read CloudFront's key-value stores. Not applied.
+- CI checks the live security headers every day and after each apply (`scripts/check-headers.sh`), audits the build tools, and limits every job in time. `make apply` writes the stack and commit to a local log.
 - CI: a newer push to a pull request replaces its older checks. Pushes to main and manual runs are never cancelled.
 - `dev-guard/`: the monthly total and its alert follow AWS's bill for dev once that is higher than the estimate, which counts six kinds of use and missed about a quarter of December's bill. Not applied.
 - `docs/runbooks/recovery-targets.md`: how soon each service should be back, how much data a failure could cost, and what the drills measured.
