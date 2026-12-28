@@ -236,6 +236,8 @@ data "aws_iam_policy_document" "terraform" {
       [for name in ["app_bucket_domain", "api_domain", "origin_secret"] : "arn:aws:ssm:us-east-1:${local.account}:parameter/1neon/prod/${name}"],
       [for name in ["api_domain", "origin_secret"] : "arn:aws:ssm:us-east-1:${local.account}:parameter/neon1-chat/prod/${name}"],
       [for name in ["api_domain", "origin-secret"] : "arn:aws:ssm:us-east-1:${local.account}:parameter/neon1-amplify/prod/${name}"],
+      # bright's, read only once the site's bright switch is on (neon1-bright infra/envs/prod publishes them)
+      [for name in ["api_domain", "origin_secret"] : "arn:aws:ssm:us-east-1:${local.account}:parameter/bright/prod/${name}"],
     )
   }
 
@@ -489,9 +491,9 @@ locals {
   plan_parameters = concat(
     [for name in ["bucket", "store_arn", "distribution_id", "distribution_arn", "gate_client_id"] : "/neon1-site/dev/${name}"],
     flatten([for env in ["prod", "dev"] : [for name in ["api_domain", "origin_secret"] : "/neon1-chat/${env}/${name}"]]),
-    # Visitor monitoring's origin, read by site (prod) and edge-dev (dev); bright's dev origin, read by edge-dev
+    # Visitor monitoring's origin, read by site (prod) and edge-dev (dev); bright's, the same
     flatten([for env in ["prod", "dev"] : [for name in ["api_domain", "origin-secret"] : "/neon1-amplify/${env}/${name}"]]),
-    [for name in ["api_domain", "origin_secret"] : "/bright/dev/${name}"],
+    flatten([for env in ["prod", "dev"] : [for name in ["api_domain", "origin_secret"] : "/bright/${env}/${name}"]]),
     ["/1neon/dev/sms/sender_arn"],
     [for name in ["worker", "stop"] : "/neon1-aws-core/tools/${name}_boundary_arn"],
     flatten([for env in ["prod", "dev"] : [for name in ["app_bucket_domain", "api_domain", "origin_secret"] : "/1neon/${env}/${name}"]]),
