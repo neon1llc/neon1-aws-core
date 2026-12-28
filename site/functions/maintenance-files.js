@@ -3,6 +3,8 @@
 // a function holds 10 KB, so they are files with a function of their own.
 
 
+// Four themes draw a short line under a card's first heading, at its left edge (pairs.css, data-rule); these headings are
+// centered, so a card here has none.
 // On the site's tokens. The first screen is the bar, the stripe, and the section; the footer
 // starts right below it. The stripe is 1NEON's old read-only bar (its styles.css, .readonly-bar, until December 9, 2026)
 var CSS = `:root:not([data-effects=matrix]){--mono:var(--sans)}*{box-sizing:border-box}
@@ -18,7 +20,7 @@ main{min-height:calc(100svh - var(--top,6.5rem));display:flex;flex-direction:col
 .mark path{stroke:var(--c)}.mark .star{fill:var(--c);stroke:none}:root[data-pair-mode=dark] .lit{filter:drop-shadow(0 0 1.5px var(--accent))}
 .under,.card{position:relative;z-index:2;width:min(36rem,100%);text-align:center}
 .card{padding:var(--sp-6) var(--sp-5);border-radius:var(--r-lg);background:var(--panel);border:1px solid var(--line-strong);box-shadow:var(--lift-1)}
-[data-rain-screen] .card{background:rgb(13 2 8/.8);border-color:rgb(0 255 65/.16)}
+.card>*::after{content:none!important}[data-rain-screen] .card{background:rgb(13 2 8/.8);border-color:rgb(0 255 65/.16)}
 .small{width:min(13rem,60%)}form.card{width:min(28rem,100%);margin-top:calc(-1*var(--sp-3));padding:var(--sp-6) var(--sp-5) var(--sp-4)}.card h2:first-child{margin:0;padding:0;border:0;font-size:var(--fs-2xl)}
 label{display:block;margin:var(--sp-5) 0 var(--sp-2);text-align:left;font-weight:600}input,button{width:100%;min-height:2.75rem;font:inherit;border-radius:var(--r-md)}
 input{padding:0 var(--sp-3);font-size:max(1rem,var(--fs-base));color:inherit;background:var(--bg);border:1px solid var(--line-strong)}button{margin-top:var(--sp-4);font-weight:600;color:var(--accent-ink);background:var(--accent);border:0;cursor:pointer}
