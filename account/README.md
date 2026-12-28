@@ -36,3 +36,5 @@ region = us-east-1
 ```
 
 `mac-jobs.tf` is the user for Tally and the session health check. Make its access key by hand as `break-glass-admin` and store it in the Keychain behind a `credential_process` profile; it is never in state.
+
+`operator-signin.tf` emails a day before the operator sign-in lapses. The Mac runs `scripts/operator-signin.sh` each hour from launchd; it counts days from the first hour the sign-in worked and sends the number with the jobs key. Sign in again with `scripts/operator-signin.sh login`, which also restarts the count. Set `OPERATOR_SIGNIN_DAYS` to the sign-in length chosen in Identity Center.
