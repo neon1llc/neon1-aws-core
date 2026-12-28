@@ -81,6 +81,20 @@ test("the read-only login is part of every product's page, and its form can send
   }
 });
 
+test("each product has its own page; only one people sign in to has a login, and admin is never listed", async () => {
+  const set = JSON.stringify({ from: "2026-12-28T16:00-05:00", until: "2026-12-29T04:00-05:00" });
+  const store = Object.fromEntries(["neon1", "1NEON", "neo", "admin"].map((n) => ["maintenance:" + n, set]));
+  for (const [name, title, login] of [["neon1", "neon1", false], ["1NEON", "1NEON", true], ["neo", "Neo", false], ["admin", "neon1 admin", true]]) {
+    const r = await ask("/maintenance/" + name + "/signin/", { store });
+    assert.ok(r.body.data.includes("<strong>" + title + " maintenance.</strong>"), name);
+    assert.equal(r.body.data.includes("<form"), login, name);
+  }
+  const listed = (await ask("/maintenance/", { store })).body.data;
+  assert.match(listed, /<strong>1NEON/);
+  assert.doesNotMatch(listed, /admin/);
+  assert.doesNotMatch((await ask("/maintenance/")).body.data, /<strong>(1NEON|Neo|neon1)/);
+});
+
 test("no await sits inside a call's arguments, which CloudFront refuses though Node allows it", () => {
   assert.doesNotMatch(code.replace(/\/\/.*$/gm, ""), /\w\([^()\n]*\bawait\b/);
 });
@@ -101,5 +115,6 @@ test("on dev the page needs a signed-in device", async () => {
 });
 
 test("both functions stay under CloudFront's 10 KB limit", () => {
-  for (const c of [code, files]) assert.ok(Buffer.byteLength(c) <= 10240);
+  // As Terraform sends them (site/maintenance.tf): without whole-line comments and empty lines
+  for (const c of [code, files]) assert.ok(Buffer.byteLength(c.replace(/^[ \t]*(\/\/.*)?\n/gm, "")) <= 10240);
 });
