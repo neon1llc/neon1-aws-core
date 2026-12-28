@@ -111,11 +111,11 @@ async function handler(event) {
     // standby.neon1.tech has nothing while the switch is off; standby-dev always has the default screen
     var now = "/0.02114327026183836867574769946219965694743118463914";
     if (host === "standby.neon1.tech") now = await standbyNow();
-    if (!now) return notFound();
-    var screen = standbyFile(uri);
-    if (screen) { request.uri = screen; return inRelease(request); }
-    if (STANDBY_FILES.test(uri)) return inRelease(request);
-    return toStandby(host, now);
+    var screen = now && standbyFile(uri);
+    if (screen) request.uri = screen;
+    // Switched off, its not-found page still loads its own styles, font, and rain, as on every other name
+    if (screen || (now ? STANDBY_FILES : /^\/(shared|fonts)\//).test(uri)) return inRelease(request);
+    return now ? toStandby(host, now) : notFound();
   }
   // Standby on: every other host and path goes to the screen, except what mail servers and scanners read; dev has no switch
   var page = host === "dev.neon1.tech" ? "" : await standbyNow();
