@@ -1,6 +1,6 @@
-# account/mac-jobs.tf - The one stored key left for unattended work on the Mac: Tally's row copy and heartbeat, and
-# the session health check. It can do those three things and nothing else. Its access key is made by hand and kept
-# in the Keychain, so no secret is in state.
+# account/mac-jobs.tf - The stored key for unattended work on the Mac: Tally's row copy and heartbeat, the operator
+# sign-in count, and the session health check. It can do those things and nothing else. Its access key is made by
+# hand and kept in the Keychain, so no secret is in state. A dev stop doesn't reach it: Tally's rows keep arriving.
 
 
 resource "aws_iam_user" "mac_jobs" {

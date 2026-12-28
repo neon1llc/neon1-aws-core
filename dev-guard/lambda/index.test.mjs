@@ -202,3 +202,16 @@ test("a stop reaches the rest of dev when a listed role or rule is gone, and say
   globalThis.aws = async (name, input) => { if (name === "AttachRolePolicyCommand") throw new Error("throttled"); return aws(name, input); };
   await assert.rejects(handler({ do: "stop" }), /Not stopped: dev-role: throttled/);
 });
+
+test("a dev role that refuses the stop doesn't leave the admin user or the daily role undenied", async () => {
+  dev();
+  const { aws } = globalThis;
+  const attached = [];
+  globalThis.aws = async (name, input) => {
+    if (name === "AttachRolePolicyCommand" && input.RoleName === "dev-role") throw new Error("refused");
+    if (input?.PolicyArn === "deny-me" && name.startsWith("Attach")) attached.push(input.UserName ?? input.RoleName);
+    return aws(name, input);
+  };
+  await assert.rejects(handler({ do: "stop" }), /Not stopped: dev-role: refused/);
+  assert.deepEqual(attached.sort(), ["me", "me-daily"]);
+});

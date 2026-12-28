@@ -31,7 +31,7 @@ If the meter can't be read, replays, seeding, and evals wait, and deploys go ahe
 
 ## Stop dev by hand
 
-`make dev-stop` is for a runaway cost that can't be ended at its source. It denies every dev role all AWS access, pauses dev's schedules, and denies the admin user dev's tables, functions, and uploads. Data stays as it is. `make dev-lift` starts dev again, also after a stop that failed partway.
+`make dev-stop` is for a runaway cost that can't be ended at its source. It denies every dev role all AWS access, pauses dev's schedules, and denies the admin user and the `daily-operator` role dev's tables, functions, and uploads. Tally's rows from the Mac keep arriving. Apply `account` before this stack: it names `daily-operator`. Data stays as it is. `make dev-lift` starts dev again, also after a stop that failed partway.
 
 ## What it can't see
 

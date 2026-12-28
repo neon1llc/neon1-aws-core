@@ -14,7 +14,7 @@ locals {
   # Names this account's own stacks use
   own_roles    = [for p in ["neon1-*", "1neon-*", "bright-*"] : "${local.iam}:role/${p}"]
   own_policies = [for p in ["neon1-*", "1neon-*", "bright-*"] : "${local.iam}:policy/${p}"]
-  boundaries   = "${local.iam}:policy/neon1-boundary-*"
+  boundaries   = ["${local.iam}:policy/neon1-boundary-*", "${local.iam}:policy/neon1-tools-*-boundary"]
 }
 
 
@@ -101,7 +101,7 @@ data "aws_iam_policy_document" "operator" {
     condition {
       test     = "ArnLike"
       variable = "iam:PermissionsBoundary"
-      values   = [local.boundaries]
+      values   = local.boundaries
     }
   }
   statement {
@@ -109,7 +109,7 @@ data "aws_iam_policy_document" "operator" {
     actions   = ["iam:DeleteRole", "iam:DeleteRolePolicy", "iam:DetachRolePolicy", "iam:UpdateRole", "iam:UpdateRoleDescription", "iam:TagRole", "iam:UntagRole"]
     resources = local.own_roles
   }
-  # Services may be handed these roles; people and other accounts may not
+  # Only these services may be handed these roles
   statement {
     sid       = "HandRolesToServices"
     actions   = ["iam:PassRole"]
@@ -133,6 +133,34 @@ data "aws_iam_policy_document" "operator" {
     actions   = ["iam:CreatePolicyVersion", "iam:SetDefaultPolicyVersion", "iam:DeletePolicyVersion", "iam:DeletePolicy"]
     resources = ["${local.iam}:policy/neon1-dev-spend-stop*", "${local.iam}:policy/neon1-bedrock-deny"]
   }
+  # The Bedrock stop holds only while its policy stays attached and the parts that attach it stay whole. The
+  # dev stop is left liftable from here on purpose (make dev-lift)
+  statement {
+    sid       = "BedrockStopStaysOn"
+    effect    = "Deny"
+    actions   = ["iam:DetachRolePolicy", "iam:DetachUserPolicy"]
+    resources = ["*"]
+    condition {
+      test     = "ArnEquals"
+      variable = "iam:PolicyARN"
+      values   = ["${local.iam}:policy/neon1-bedrock-deny"]
+    }
+  }
+  statement {
+    sid    = "StopRolesAreFixed"
+    effect = "Deny"
+    actions = [
+      "iam:DeleteRole", "iam:DeleteRolePolicy", "iam:PutRolePolicy", "iam:AttachRolePolicy", "iam:DetachRolePolicy",
+      "iam:PutRolePermissionsBoundary", "iam:UpdateRole",
+    ]
+    resources = ["${local.iam}:role/neon1-eval", "${local.iam}:role/neon1-budget-action"]
+  }
+  statement {
+    sid       = "BedrockBudgetIsFixed"
+    effect    = "Deny"
+    actions   = ["budgets:ModifyBudget", "budgets:DeleteBudget", "budgets:ExecuteBudgetAction", "budgets:UpdateBudgetAction", "budgets:DeleteBudgetAction"]
+    resources = ["arn:aws:budgets::${data.aws_caller_identity.current.account_id}:budget/neon1-bedrock-*"]
+  }
   # The audit trail's own bucket can be read and never changed
   statement {
     sid       = "AuditLogsStay"
@@ -155,7 +183,7 @@ data "aws_iam_policy_document" "operator" {
     sid       = "BoundariesAreFixed"
     effect    = "Deny"
     actions   = ["iam:CreatePolicy", "iam:CreatePolicyVersion", "iam:SetDefaultPolicyVersion", "iam:DeletePolicyVersion", "iam:DeletePolicy"]
-    resources = [local.boundaries]
+    resources = local.boundaries
   }
   statement {
     sid    = "NotDailyWork"

@@ -1,8 +1,10 @@
 # account/bedrock-guard.tf - Spend guards for Amazon Bedrock, where one unattended evaluation night cost about
 # $30 (November 16, 2026). A daily budget emails at the first dollar above its limit; a monthly budget denies
-# model calls from the admin user and the daily role when it is reached. Production functions are not touched: Neo's own
-# monthly caps limit them. To resume after a trip, detach neon1-bedrock-deny from break-glass-admin
-# and daily-operator.
+# model calls from the admin user, the daily role, and the evaluation role when it is reached. Production
+# functions are not touched: Neo's own monthly caps limit them. To resume after a trip, detach neon1-bedrock-deny
+# from break-glass-admin, daily-operator, and neon1-eval, as break-glass-admin; the daily role can't.
+# It stops spend by accident, not on purpose: the daily role can still run code in a function whose own role
+# may call a model.
 
 locals {
   # Marketplace models each bill as their own service, and a budget filter takes no wildcard, so every name is
@@ -92,7 +94,7 @@ resource "aws_iam_policy" "bedrock_deny" {
 }
 
 # Budgets acts through its own role, which may attach or detach only the deny policy, and only on the
-# admin user and the evaluation role
+# admin user, the daily role, and the evaluation role
 data "aws_iam_policy_document" "budgets_assume" {
   statement {
     actions = ["sts:AssumeRole"]

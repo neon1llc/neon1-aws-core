@@ -92,11 +92,19 @@ export async function billed(now) {
 // Something already detached, or a role or rule since deleted, counts as done
 const gone = (error) => { if (error.name !== "NoSuchEntityException" && error.name !== "ResourceNotFoundException") throw error; };
 
-// Tries every role before it reports a failure, so one bad name never leaves the rest of dev running
+// Tries every identity before it reports a failure, so one bad name never leaves the rest of dev running
 const attach = async (roles) => {
   const tried = await Promise.allSettled(roles.map((RoleName) => iam.send(new AttachRolePolicyCommand({ RoleName, PolicyArn: config.denyApp })).catch(gone)));
-  const failed = tried.flatMap((one, i) => one.status === "rejected" ? [`${roles[i]}: ${one.reason?.message ?? one.reason}`] : []);
-  if (failed.length) throw new Error(`Not stopped: ${failed.join(", ")}`);
+  return tried.flatMap((one, i) => one.status === "rejected" ? [`${roles[i]}: ${one.reason?.message ?? one.reason}`] : []);
+};
+
+// The admin user and the daily role lose dev's data and functions. Neither may be missing, so nothing is skipped
+const attachOperators = async () => {
+  const tried = await Promise.allSettled([
+    iam.send(new AttachUserPolicyCommand({ UserName: config.operator, PolicyArn: config.denyOperator })),
+    iam.send(new AttachRolePolicyCommand({ RoleName: config.operatorRole, PolicyArn: config.denyOperator })),
+  ]);
+  return tried.flatMap((one, i) => one.status === "rejected" ? [`${[config.operator, config.operatorRole][i]}: ${one.reason?.message ?? one.reason}`] : []);
 };
 
 const detach = (roles) => Promise.all(roles.map((RoleName) => iam.send(new DetachRolePolicyCommand({ RoleName, PolicyArn: config.denyApp })).catch(gone)));
@@ -124,9 +132,8 @@ const steps = {
   resume,
   save: (state) => save(state),
   deny: async () => {
-    await attach(config.roles);
-    await iam.send(new AttachUserPolicyCommand({ UserName: config.operator, PolicyArn: config.denyOperator }));
-    await iam.send(new AttachRolePolicyCommand({ RoleName: config.operatorRole, PolicyArn: config.denyOperator }));
+    const failed = [...await attach(config.roles), ...await attachOperators()];
+    if (failed.length) throw new Error(`Not stopped: ${failed.join(", ")}`);
   },
   allow: async () => {
     await detach(config.roles);
@@ -235,7 +242,8 @@ export async function handler(event = {}) {
   // Stop, then lift, the throwaway role and rule only, reading the result back
   if (event.do === "test") {
     if (event.hold) {
-      await attach([config.canary.role]);
+      const failed = await attach([config.canary.role]);
+      if (failed.length) throw new Error(`Not stopped: ${failed.join(", ")}`);
       const paused = await running([config.canary.rule]);
       await pause(paused);
       return { denied: await denied(config.canary.role), paused };
