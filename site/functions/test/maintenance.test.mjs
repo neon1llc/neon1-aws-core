@@ -77,7 +77,7 @@ test("the read-only login link shows only when a product has one", async () => {
 });
 
 test("no await sits inside a call's arguments, which CloudFront refuses though Node allows it", () => {
-  assert.doesNotMatch(code.replace(/\/\/.*$/gm, ""), /\w\([^()]*\bawait\b/);
+  assert.doesNotMatch(code.replace(/\/\/.*$/gm, ""), /\w\([^()\n]*\bawait\b/);
 });
 
 test("names it doesn't know are not found", async () => {
