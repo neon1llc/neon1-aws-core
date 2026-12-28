@@ -4,6 +4,7 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 ## Unreleased
 
+- `site/`: bright at neon1.tech/bright, behind a `bright` switch that is off by default. Its API at `/bright/api/*` with its secret header and the standby guard, and its app and sims from `bright/` in the site bucket with `functions/bright-router.js` and their own headers, as on dev without the gate. `github/` lets the CI roles read bright's two production parameters by name. Not applied.
 - `access-logs/`: its own private bucket for log lines that show an attack, expiring after a year. The runbook copies them there, not to a bucket the dev role can read.
 
 ## v0.15.0 - 2026-12-28
