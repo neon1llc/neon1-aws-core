@@ -41,6 +41,7 @@ locals {
   # The admin user test scripts run as
   operator = "break-glass-admin"
   state    = "/neon1/dev-guard/state"
+  budget   = "neon1-dev"
 
   role_arn = "arn:aws:iam::${local.account}:role/"
   rule_arn = "arn:aws:events:us-east-1:${local.account}:rule/"
@@ -132,6 +133,11 @@ data "aws_iam_policy_document" "guard" {
     actions   = ["cloudwatch:GetMetricStatistics"]
     resources = ["*"]
   }
+  # The month's bill for dev, from its budget (edge-dev)
+  statement {
+    actions   = ["budgets:ViewBudget"]
+    resources = ["arn:aws:budgets::${local.account}:budget/${local.budget}"]
+  }
   statement {
     actions   = ["iam:AttachRolePolicy", "iam:DetachRolePolicy"]
     resources = [for r in concat(local.roles, [aws_iam_role.canary.name]) : "${local.role_arn}${r}"]
@@ -219,6 +225,8 @@ resource "aws_lambda_function" "guard" {
         canary        = { role = aws_iam_role.canary.name, rule = aws_cloudwatch_event_rule.canary.name }
         state         = local.state
         notify        = local.notify
+        account       = local.account
+        budget        = local.budget
         day           = var.day_alerts_usd
         month         = var.month_alert_usd
         meter         = aws_dynamodb_table.budgets.name
