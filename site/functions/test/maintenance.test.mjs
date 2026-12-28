@@ -95,6 +95,13 @@ test("each product has its own page; only one people sign in to has a login, and
   assert.doesNotMatch((await ask("/maintenance/")).body.data, /<strong>(1NEON|Neo|neon1)/);
 });
 
+test("no page names a person or speaks as one, and no reason shows unless one is set", async () => {
+  for (const uri of ["/bright/", "/bright/signin/", "/maintenance/", "/maintenance/neon1/", "/maintenance/1NEON/", "/maintenance/neo/", "/maintenance/admin/"]) {
+    const html = (await ask(uri)).body.data;
+    assert.doesNotMatch(html, /Pradeep|Tathineni|\bI\b|\b(me|my)\b|class=why|before it opens/, uri);
+  }
+});
+
 test("no await sits inside a call's arguments, which CloudFront refuses though Node allows it", () => {
   assert.doesNotMatch(code.replace(/\/\/.*$/gm, ""), /\w\([^()\n]*\bawait\b/);
 });

@@ -21,7 +21,7 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 - `access-logs/`: its own private bucket for log lines that show an attack, expiring after a year. The runbook copies them there, not to a bucket the dev role can read.
 - Amplify's paths receive the cookie that counts how many codes one browser asked for, and its dev functions may queue failed summary rebuilds.
 - `tally/`: an email when Tally has not reported for 12 hours.
-- `site/`: neon1.tech/bright shows a maintenance page with its window and reason, a 503 on every address under it, until bright opens. /bright/signin/ is a read-only login that isn't open yet and sends nothing, and /maintenance/ lists scheduled work. `scripts/maintenance.sh` moves the window at once.
+- `site/`: neon1.tech/bright shows a maintenance page with its window, a 503 on every address under it, until bright opens. /bright/signin/ is a read-only login that isn't open yet and sends nothing, and /maintenance/ lists scheduled work. `scripts/maintenance.sh` moves the window at once.
 - `site/`: the maintenance page has text and a mark for the site, 1NEON, Neo, and admin. None of their paths are routed to it; dev shows each at /maintenance/<product>/.
 
 ## v0.15.0 - 2026-12-28
