@@ -186,3 +186,19 @@ test("a stop and a lift reach the daily role as well as the admin user", async (
   await handler({ do: "lift" });
   assert.deepEqual(calls, ["AttachUserPolicyCommand me", "AttachRolePolicyCommand me-daily", "DetachUserPolicyCommand me", "DetachRolePolicyCommand me-daily"]);
 });
+
+test("a stop reaches the rest of dev when a listed role or rule is gone, and says which role refused", async () => {
+  const s = dev();
+  const { aws } = globalThis;
+  const attached = [];
+  const missing = (name) => { throw Object.assign(new Error("not found"), { name }); };
+  globalThis.aws = async (name, input) => {
+    if (name === "AttachRolePolicyCommand") { if (input.RoleName === "dev-role") missing("NoSuchEntityException"); attached.push(input.RoleName); }
+    if (name === "DescribeRuleCommand" && input.Name === "a") missing("ResourceNotFoundException");
+    return aws(name, input);
+  };
+  await handler({ do: "stop" });
+  assert.deepEqual([attached, s.param.stopped, s.param.paused, s.rules.b], [["me-daily"], true, ["b"], "DISABLED"]);
+  globalThis.aws = async (name, input) => { if (name === "AttachRolePolicyCommand") throw new Error("throttled"); return aws(name, input); };
+  await assert.rejects(handler({ do: "stop" }), /Not stopped: dev-role: throttled/);
+});

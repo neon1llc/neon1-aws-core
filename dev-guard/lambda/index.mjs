@@ -89,23 +89,28 @@ export async function billed(now) {
 // --- Stopping and lifting ---
 
 
-const attach = (roles) => Promise.all(roles.map((RoleName) => iam.send(new AttachRolePolicyCommand({ RoleName, PolicyArn: config.denyApp }))));
+// Something already detached, or a role or rule since deleted, counts as done
+const gone = (error) => { if (error.name !== "NoSuchEntityException" && error.name !== "ResourceNotFoundException") throw error; };
 
-// Something already detached counts as done
-const gone = (error) => { if (error.name !== "NoSuchEntityException") throw error; };
+// Tries every role before it reports a failure, so one bad name never leaves the rest of dev running
+const attach = async (roles) => {
+  const tried = await Promise.allSettled(roles.map((RoleName) => iam.send(new AttachRolePolicyCommand({ RoleName, PolicyArn: config.denyApp })).catch(gone)));
+  const failed = tried.flatMap((one, i) => one.status === "rejected" ? [`${roles[i]}: ${one.reason?.message ?? one.reason}`] : []);
+  if (failed.length) throw new Error(`Not stopped: ${failed.join(", ")}`);
+};
 
 const detach = (roles) => Promise.all(roles.map((RoleName) => iam.send(new DetachRolePolicyCommand({ RoleName, PolicyArn: config.denyApp })).catch(gone)));
 
 // Which rules are on now, so a lift turns on only those
 const running = async (rules) => {
   const on = [];
-  for (const Name of rules) if ((await events.send(new DescribeRuleCommand({ Name }))).State === "ENABLED") on.push(Name);
+  for (const Name of rules) if ((await events.send(new DescribeRuleCommand({ Name })).catch(gone))?.State === "ENABLED") on.push(Name);
   return on;
 };
 
 const pause = async (rules) => { for (const Name of rules) await events.send(new DisableRuleCommand({ Name })); };
 
-const resume = (rules) => Promise.all(rules.map((Name) => events.send(new EnableRuleCommand({ Name }))));
+const resume = (rules) => Promise.all(rules.map((Name) => events.send(new EnableRuleCommand({ Name })).catch(gone)));
 
 async function denied(RoleName) {
   const out = await iam.send(new ListAttachedRolePoliciesCommand({ RoleName }));
