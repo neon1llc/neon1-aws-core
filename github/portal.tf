@@ -295,6 +295,13 @@ data "aws_iam_policy_document" "portal_terraform" {
     resources = ["arn:aws:ssm:us-east-1:${local.account}:parameter/1neon/*"]
   }
 
+  # bright's sign-in client id (not a secret), so 1NEON's code emails can name bright
+  statement {
+    sid       = "BrightClientId"
+    actions   = ["ssm:GetParameter", "ssm:GetParameters"]
+    resources = ["arn:aws:ssm:us-east-1:${local.account}:parameter/bright/prod/client_id"]
+  }
+
   # Read the zone and wait for record changes
   statement {
     sid       = "ZoneRead"
