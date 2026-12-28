@@ -2,6 +2,10 @@
 
 neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH` until the first complete release, v1.0.0 (see neon1's [versioning standard](https://neon1.tech/knowledge/standards/versioning/)). Each release is tagged on the commit that was applied, once every stack's run has passed.
 
+## Unreleased
+
+- `access-logs/`: its own private bucket for log lines that show an attack, expiring after a year. The runbook copies them there, not to a bucket the dev role can read.
+
 ## v0.15.0 - 2026-12-28
 
 - `edge-dev/`: records two things dev already runs: the viewer's rough location for the 1NEON API, and Cloudflare's script for the bot check on Neo's chat.
