@@ -270,6 +270,13 @@ data "aws_iam_policy_document" "boundary_amplify_dev" {
     resources = ["arn:aws:states:us-east-1:${local.account}:stateMachine:neon1-amplify-dev-*", "arn:aws:lambda:us-east-1:${local.account}:function:neon1-amplify-dev-*"]
   }
 
+  # A summary rebuild that keeps failing waits in its own queue
+  statement {
+    sid       = "RebuildQueue"
+    actions   = ["sqs:SendMessage"]
+    resources = ["arn:aws:sqs:us-east-1:${local.account}:neon1-amplify-dev-insights-rebuild-dlq"]
+  }
+
   # The human check: the API asks it to remember a browser after an emailed code
   statement {
     sid       = "HumanCheck"

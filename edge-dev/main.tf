@@ -182,7 +182,7 @@ resource "aws_cloudfront_origin_request_policy" "amplify_dev" {
   cookies_config {
     cookie_behavior = "whitelist"
     cookies {
-      items = ["amplify_consent", "neon1_device", "neon1_privacy"]
+      items = ["amplify_consent", "neon1_device", "neon1_device_request", "neon1_privacy"]
     }
   }
 
@@ -215,12 +215,13 @@ data "aws_ssm_parameter" "bright" {
 }
 
 # The portal API's request policy: every cookie and query string, the few headers the API reads, and
-# CloudFront's viewer address and country, which CloudFront sets itself, plus GPC, so the API can
-# apply location and privacy defaults. The Host header stays out, since API Gateway answers only to its own name
+# CloudFront's own viewer address, which CloudFront always sets itself, so a caller can't choose the
+# address the sign-up and contact limits and signature records see. The Host header stays out, since
+# API Gateway answers only to its own name
 resource "aws_cloudfront_origin_request_policy" "portal_api_dev" {
   count   = var.portal ? 1 : 0
   name    = "neon1-1neon-api-dev"
-  comment = "1NEON API on dev: cookies, query strings, app headers, viewer address, country and GPC"
+  comment = "1NEON API on dev: cookies, query strings, the headers it reads, and the viewer address"
 
   cookies_config {
     cookie_behavior = "all"
@@ -229,7 +230,7 @@ resource "aws_cloudfront_origin_request_policy" "portal_api_dev" {
   headers_config {
     header_behavior = "whitelist"
     headers {
-      items = ["content-type", "stripe-signature", "user-agent", "x-1neon", "CloudFront-Viewer-Address", "CloudFront-Viewer-City", "CloudFront-Viewer-Country", "CloudFront-Viewer-Country-Region-Name", "Sec-GPC"]
+      items = ["content-type", "stripe-signature", "user-agent", "x-1neon", "CloudFront-Viewer-Address", "CloudFront-Viewer-City", "CloudFront-Viewer-Country", "CloudFront-Viewer-Country-Region-Name"]
     }
   }
 

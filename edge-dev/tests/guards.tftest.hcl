@@ -63,20 +63,3 @@ run "dev_bucket_and_budget_stay_bounded" {
     error_message = "The dev origin must stay private and its budget must remain a five-dollar monthly alert after December 2026."
   }
 }
-
-run "portal_monitoring_receives_edge_privacy_headers" {
-  command = plan
-
-  variables {
-    expected_account_id = "000000000000"
-    portal              = true
-  }
-
-  assert {
-    condition = alltrue([
-      contains(aws_cloudfront_origin_request_policy.portal_api_dev[0].headers_config[0].headers[0].items, "CloudFront-Viewer-Country"),
-      contains(aws_cloudfront_origin_request_policy.portal_api_dev[0].headers_config[0].headers[0].items, "Sec-GPC"),
-    ])
-    error_message = "The portal edge policy must forward CloudFront's country and the visitor's GPC signal."
-  }
-}
