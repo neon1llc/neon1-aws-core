@@ -5,7 +5,7 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 ## Unreleased
 
 - `tally/`: an email when Tally has not reported for 12 hours.
-- `site/`: neon1.tech/bright shows a maintenance page with its window, a 503 on every address under it, until bright opens. /bright/signin/ is a read-only login that isn't open yet and sends nothing, and /maintenance/ lists scheduled work. `scripts/maintenance.sh` moves the window at once.
+- `site/`: neon1.tech/bright shows a maintenance page with its window, a 503 on every address under it, until bright opens. /bright/signin/ is a read-only login that isn't open yet and sends nothing, and /maintenance/ lists scheduled work, with no line under a card's heading in any theme. `scripts/maintenance.sh` moves the window at once.
 
 ## v0.15.0 - 2026-12-28
 
