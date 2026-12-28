@@ -4,6 +4,7 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 ## Unreleased
 
+- `github/`: Amplify's production ceiling allows asking admin's gate function about owner requests. Apply once admin's production stack has passkey sign-in. Not applied.
 - `docs/runbooks/recovery-targets.md`: how soon each service should be back, how much data a failure could cost, and what the drills measured.
 - `account/`: a failed backup or copy job emails the alert addresses. Apply by hand. Not applied.
 - `site/functions/`: with the standby switch off, standby.neon1.tech's not-found page loads its own styles instead of showing as plain text.

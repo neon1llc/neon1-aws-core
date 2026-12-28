@@ -317,6 +317,13 @@ data "aws_iam_policy_document" "boundary_amplify_prod" {
     resources = ["arn:aws:ssm:us-east-1:${local.account}:parameter/neon1-amplify/prod/*"]
   }
 
+  # Asks admin whether an owner request passes its browser check, lock, and passkey tap
+  statement {
+    sid       = "AdminGate"
+    actions   = ["lambda:InvokeFunction"]
+    resources = ["arn:aws:lambda:us-east-1:${local.account}:function:neon1-admin-prod-gate"]
+  }
+
   statement {
     sid       = "SecretsKey"
     actions   = ["kms:Decrypt"]
