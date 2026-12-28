@@ -4,6 +4,7 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 ## Unreleased
 
+- `account/`: the look-only role can no longer list files in buckets, read queued messages, or read CloudFront's key-value stores. Not applied.
 - CI: a newer push to a pull request replaces its older checks. Pushes to main and manual runs are never cancelled.
 - `dev-guard/`: the monthly total and its alert follow AWS's bill for dev once that is higher than the estimate, which counts six kinds of use and missed about a quarter of December's bill. Not applied.
 - `docs/runbooks/recovery-targets.md`: how soon each service should be back, how much data a failure could cost, and what the drills measured.

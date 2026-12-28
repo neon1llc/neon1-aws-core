@@ -53,7 +53,8 @@ data "aws_iam_policy_document" "connector" {
     sid    = "NoData"
     effect = "Deny"
     actions = [
-      "s3:GetObject*",
+      # File names carry client and project names, and queued messages carry their words
+      "s3:GetObject*", "s3:ListBucket", "s3:ListBucketVersions", "sqs:ReceiveMessage",
       "dynamodb:GetItem", "dynamodb:BatchGetItem", "dynamodb:Query", "dynamodb:Scan", "dynamodb:PartiQL*", "dynamodb:GetRecords", "dynamodb:ExportTableToPointInTime",
       "ssm:GetParameter*", "secretsmanager:GetSecretValue", "secretsmanager:BatchGetSecretValue", "kms:Decrypt",
       "lambda:GetFunction", "lambda:GetFunctionConfiguration", "lambda:ListFunctions", "lambda:ListVersionsByFunction",
@@ -62,6 +63,7 @@ data "aws_iam_policy_document" "connector" {
       "sts:AssumeRole",
       # CloudFront's configuration returns origin header secrets in plain text
       "cloudfront:GetDistribution", "cloudfront:GetDistributionConfig", "cloudfront:ListDistributions*",
+      "cloudfront-keyvaluestore:GetKey", "cloudfront-keyvaluestore:ListKeys",
     ]
     resources = ["*"]
   }
