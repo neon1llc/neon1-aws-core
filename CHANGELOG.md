@@ -34,7 +34,7 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 - `site/`: neon1.tech serves visitor monitoring at `/amplify/v1/*` from Amplify's production collector, with the viewer's location, network, and TLS fingerprint passed to it.
 - `access-logs/`: CloudFront access logs for both production distributions, kept 90 days in a private bucket, without query strings or cookies.
 - `github/`: a permission ceiling for Amplify's production roles, and the CI roles read its two edge parameters.
-- `account/`: daily AWS Backup of 1NEON production's table and both document buckets, kept 35 days in a vault locked in governance mode, so no backup is deleted early. The daily operator role can't lift the lock. Each backup is copied to the backup account. Apply by hand with the next release. Not applied.
+- `account/`: daily AWS Backup of 1NEON production's table and both document buckets, kept 35 days in a vault locked in governance mode, so no backup is deleted early. The daily operator role can't lift the lock. Each backup is copied to the backup account. On since December 28, 2026.
 - `account/`: an outside check of the 1NEON API (`/1NEON/api/health`), alerting by email like the home page's. Apply by hand with the next release. Not applied.
 - `signup-guard-prod/`: the production table of who may not sign up, applied by hand before 1NEON. Not applied.
 - `github/`: CI may change the not-found function's settings, so the release can move it to Node 24 instead of stopping partway through `site/`. Apply `github/` before the merge. Not applied.
