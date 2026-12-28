@@ -145,9 +145,9 @@ async function handler(event) {
     if (uri === "/bright") return go("/bright/");
     if (uri.indexOf("/bright/api/") === 0) return request;
     // The pinned simulations are static files too; a sim's folder opens its page
-    if (/^\/bright\/(assets|fonts|sims\/[a-z0-9-]+)\/[\w.-]+$/.test(uri)) return request;
+    if (/^\/bright\/(assets|fonts|sims\/[\w-]+)\/[\w.-]+$/.test(uri)) return request;
     // PhET sims pinned to their last CC BY 4.0 builds: /bright/sims/phet/<sim>/<version>/<sim>_en.html
-    if (/^\/bright\/sims\/phet\/[a-z0-9-]+\/\d[\d.]*\/[a-z0-9-]+_en\.html$/.test(uri)) return request;
+    if (/^\/bright\/sims\/phet\/[\w-]+\/\d[\d.]*\/[\w-]+_en\.html$/.test(uri)) return request;
     if (/^\/bright\/sims\/[a-z0-9-]+\/$/.test(uri)) {
       request.uri = uri + "index.html";
       return request;
