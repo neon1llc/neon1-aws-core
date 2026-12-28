@@ -1,6 +1,6 @@
 # github/dev.tf - dev.neon1.tech: deploy roles for the site and 1NEON previews, and the permission
-# ceiling for 1NEON's dev functions. Each dev role trusts the dev and main branches
-# only, and reaches only dev resources: the dev bucket, the dev store, and names
+# ceiling for 1NEON's dev functions. The site's dev role trusts every branch (any branch can be
+# previewed) but Dependabot's, and each dev role reaches only dev resources: the dev bucket, the dev store, and names
 # under 1neon-dev. Nothing here can touch neon1.tech or 1NEON production.
 
 
@@ -25,9 +25,9 @@ locals {
   dev_dist_arn   = "arn:aws:cloudfront::${local.account}:distribution/${data.aws_ssm_parameter.site_dev["distribution_id"].value}"
   portal_dev     = "1neon-dev"
 
-  # Dev deploys run from dev, and from main when main is merged back. Other branches are checked, never deployed
+  # The site previews any branch; 1NEON's dev deploy runs from dev, and from main when main is merged back
   dev_subjects = {
-    site   = [for branch in ["dev", "main"] : "repo:${var.github_org}/${var.site_repo}:ref:refs/heads/${branch}"]
+    site   = ["repo:${var.github_org}/${var.site_repo}:ref:refs/heads/*"]
     portal = [for branch in ["dev", "main"] : "repo:${var.portal_subject}:ref:refs/heads/${branch}"]
   }
 }
@@ -56,6 +56,13 @@ data "aws_iam_policy_document" "dev_trust" {
       variable = "${local.oidc_host}:sub"
       values   = each.value
     }
+
+    # A Dependabot branch runs action versions nobody has read yet
+    condition {
+      test     = "StringNotLike"
+      variable = "${local.oidc_host}:sub"
+      values   = ["repo:*:ref:refs/heads/dependabot/*"]
+    }
   }
 }
 
@@ -65,7 +72,7 @@ data "aws_iam_policy_document" "dev_trust" {
 
 resource "aws_iam_role" "site_dev_deploy" {
   name               = "github-neon1-site-dev-deploy"
-  description        = "GitHub Actions dev.neon1.tech deploys from the dev and main branches of ${local.repos.site_deploy}"
+  description        = "GitHub Actions dev.neon1.tech deploys for any branch of ${local.repos.site_deploy}"
   assume_role_policy = data.aws_iam_policy_document.dev_trust["site"].json
 }
 

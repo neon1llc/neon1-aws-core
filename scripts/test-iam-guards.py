@@ -120,13 +120,14 @@ def check_attached_policies(source: str) -> None:
 
 
 # Fail when the site's production deploy may write any edge store but the live release's, or a dev role
-# trusts more than the dev and main branches.
+# trusts a branch Dependabot wrote.
 def check_deploy_reach(source: str) -> None:
     switch = statement_block(source, "SwitchRelease")
     if "key-value-store/*" in switch or "data.aws_cloudfront_function.site_router.key_value_store_associations" not in switch:
         raise AssertionError("the site deploy role must switch the live release store only")
-    if "refs/heads/*" in source:
-        raise AssertionError("no GitHub role may trust every branch")
+    trust = source.split('data "aws_iam_policy_document" "dev_trust"', 1)[1].split("\nresource ", 1)[0]
+    if '"StringNotLike"' not in trust or "refs/heads/dependabot/*" not in trust:
+        raise AssertionError("the dev deploy roles must refuse Dependabot's branches")
 
 
 # Report both source checks only after every guard has passed.
