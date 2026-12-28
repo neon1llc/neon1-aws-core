@@ -5,7 +5,10 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 ## Unreleased
 
 - `edge-dev/`: signed-out dev pages load `/shared/pause-banner.mjs` and any module in `/shared/ui/`, so settings open before sign-in and a new module there needs no change here.
+- `dev-guard/`: the dev stop and the spend estimate cover every dev role, schedule, table, and function in the account, 18 roles more than before (Neo, the human check, Amplify's pipeline, admin's keys and lock). A listed role that no longer exists doesn't stop the rest from being stopped. Not applied.
+- `account/`: the monthly Bedrock limit's description says whom it stops and that the apps have their own caps. Not applied.
 - `account/`: the $15 account budget leaves development out. Spend tagged `Environment=dev` has its own value in the cost category and its own budget.
+- `account/`, `dev-guard/`: the operator sign-in now steps into an ordinary role, `daily-operator`, with the same limits, so the monthly Bedrock stop and the dev spend stop reach daily work and not only `break-glass-admin`. That role can't detach the Bedrock stop, change its budget, or change `neon1-eval` or the role that attaches the stop, and can't rewrite the tools boundaries. `neon1-eval` trusts it. A stop now denies the admin user and the daily role even when a dev role refuses. A new user, `neon1-mac-jobs`, can write Tally's rows and metrics and read job machine state, for the Mac's unattended jobs. Alarms email when the operator sign-in has a day left, has lapsed, or has sent no count for three days. Apply `account` before `dev-guard`. Not applied.
 - `account/`: the look-only role can no longer list files in buckets, read queued messages, or read CloudFront's key-value stores. Not applied.
 - CI checks the live security headers every day and after each apply (`scripts/check-headers.sh`), audits the build tools, and limits every job in time. `make apply` writes the stack and commit to a local log.
 - CI: a newer push to a pull request replaces its older checks. Pushes to main and manual runs are never cancelled.

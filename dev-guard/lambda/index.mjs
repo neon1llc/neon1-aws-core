@@ -89,23 +89,36 @@ export async function billed(now) {
 // --- Stopping and lifting ---
 
 
-const attach = (roles) => Promise.all(roles.map((RoleName) => iam.send(new AttachRolePolicyCommand({ RoleName, PolicyArn: config.denyApp }))));
+// Something already detached, or a role or rule since deleted, counts as done
+const gone = (error) => { if (error.name !== "NoSuchEntityException" && error.name !== "ResourceNotFoundException") throw error; };
 
-// Something already detached counts as done
-const gone = (error) => { if (error.name !== "NoSuchEntityException") throw error; };
+// Tries every identity before it reports a failure, so one bad name never leaves the rest of dev running
+const attach = async (roles) => {
+  const tried = await Promise.allSettled(roles.map((RoleName) => iam.send(new AttachRolePolicyCommand({ RoleName, PolicyArn: config.denyApp })).catch(gone)));
+  return tried.flatMap((one, i) => one.status === "rejected" ? [`${roles[i]}: ${one.reason?.message ?? one.reason}`] : []);
+};
+
+// The admin user and the daily role lose dev's data and functions. Neither may be missing, so nothing is skipped
+const attachOperators = async () => {
+  const tried = await Promise.allSettled([
+    iam.send(new AttachUserPolicyCommand({ UserName: config.operator, PolicyArn: config.denyOperator })),
+    iam.send(new AttachRolePolicyCommand({ RoleName: config.operatorRole, PolicyArn: config.denyOperator })),
+  ]);
+  return tried.flatMap((one, i) => one.status === "rejected" ? [`${[config.operator, config.operatorRole][i]}: ${one.reason?.message ?? one.reason}`] : []);
+};
 
 const detach = (roles) => Promise.all(roles.map((RoleName) => iam.send(new DetachRolePolicyCommand({ RoleName, PolicyArn: config.denyApp })).catch(gone)));
 
 // Which rules are on now, so a lift turns on only those
 const running = async (rules) => {
   const on = [];
-  for (const Name of rules) if ((await events.send(new DescribeRuleCommand({ Name }))).State === "ENABLED") on.push(Name);
+  for (const Name of rules) if ((await events.send(new DescribeRuleCommand({ Name })).catch(gone))?.State === "ENABLED") on.push(Name);
   return on;
 };
 
 const pause = async (rules) => { for (const Name of rules) await events.send(new DisableRuleCommand({ Name })); };
 
-const resume = (rules) => Promise.all(rules.map((Name) => events.send(new EnableRuleCommand({ Name }))));
+const resume = (rules) => Promise.all(rules.map((Name) => events.send(new EnableRuleCommand({ Name })).catch(gone)));
 
 async function denied(RoleName) {
   const out = await iam.send(new ListAttachedRolePoliciesCommand({ RoleName }));
@@ -119,12 +132,13 @@ const steps = {
   resume,
   save: (state) => save(state),
   deny: async () => {
-    await attach(config.roles);
-    await iam.send(new AttachUserPolicyCommand({ UserName: config.operator, PolicyArn: config.denyOperator }));
+    const failed = [...await attach(config.roles), ...await attachOperators()];
+    if (failed.length) throw new Error(`Not stopped: ${failed.join(", ")}`);
   },
   allow: async () => {
     await detach(config.roles);
     await iam.send(new DetachUserPolicyCommand({ UserName: config.operator, PolicyArn: config.denyOperator })).catch(gone);
+    await iam.send(new DetachRolePolicyCommand({ RoleName: config.operatorRole, PolicyArn: config.denyOperator })).catch(gone);
   },
 };
 
@@ -228,7 +242,8 @@ export async function handler(event = {}) {
   // Stop, then lift, the throwaway role and rule only, reading the result back
   if (event.do === "test") {
     if (event.hold) {
-      await attach([config.canary.role]);
+      const failed = await attach([config.canary.role]);
+      if (failed.length) throw new Error(`Not stopped: ${failed.join(", ")}`);
       const paused = await running([config.canary.rule]);
       await pause(paused);
       return { denied: await denied(config.canary.role), paused };
