@@ -219,7 +219,7 @@ resource "aws_budgets_budget" "account" {
   limit_unit   = "USD"
   time_unit    = "MONTHLY"
 
-  # Recurring spend only: one-time fees have their own budget below
+  # Recurring spend outside development: one-time fees have their own budget below, development has neon1-dev (edge-dev)
   cost_filter {
     name   = "CostCategory"
     values = ["${aws_ce_cost_category.run_rate.name}$ongoing"]
@@ -274,9 +274,10 @@ resource "aws_ce_anomaly_subscription" "services" {
 }
 
 
-# Splits the bill so one-time fees never count against the recurring budget. One-time means domain
-# registration, renewal, and transfer, plus upfront purchases. Everything else recurs, including metered
-# model calls and new kinds of charges nobody has sorted yet
+# Splits the bill so one-time fees and development never count against the recurring budget. One-time means domain
+# registration, renewal, and transfer, plus upfront purchases. Development is what neon1-dev counts, the
+# Environment=dev tag. Everything else recurs, including metered model calls and new kinds of charges nobody has
+# sorted yet. The first rule that matches wins, and a change applies from the start of the current month
 resource "aws_ce_cost_category" "run_rate" {
   name          = "neon1-run-rate"
   rule_version  = "CostCategoryExpression.v1"
@@ -313,6 +314,18 @@ resource "aws_ce_cost_category" "run_rate" {
       dimension {
         key           = "RECORD_TYPE"
         values        = ["Fee", "SavingsPlanUpfrontFee"]
+        match_options = ["EQUALS"]
+      }
+    }
+  }
+
+  rule {
+    type  = "REGULAR"
+    value = "development"
+    rule {
+      tags {
+        key           = "Environment"
+        values        = ["dev"]
         match_options = ["EQUALS"]
       }
     }
