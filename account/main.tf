@@ -278,6 +278,8 @@ resource "aws_ce_anomaly_subscription" "services" {
 # registration, renewal, and transfer, plus upfront purchases. Development is what neon1-dev counts, the
 # Environment=dev tag. Everything else recurs, including metered model calls and new kinds of charges nobody has
 # sorted yet. The first rule that matches wins, and a change applies from the start of the current month
+# After changing a rule, plan again: the 2026-12-28 apply dropped the default value, which the $15 budget counts, and a
+# second apply put it back
 resource "aws_ce_cost_category" "run_rate" {
   name          = "neon1-run-rate"
   rule_version  = "CostCategoryExpression.v1"
