@@ -2,7 +2,7 @@
 
 neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH` until the first complete release, v1.0.0 (see neon1's [versioning standard](https://neon1.tech/knowledge/standards/versioning/)). Each release is tagged on the commit that was applied, once every stack's run has passed.
 
-## Unreleased
+## v0.15.0 - 2026-12-28
 
 - `edge-dev/`: records two things dev already runs: the viewer's rough location for the 1NEON API, and Cloudflare's script for the bot check on Neo's chat.
 - `site/functions/` and `edge-dev/`: the dev sign-in stands in the site's own bar, footer, and landing background, in the saved theme (`/shared/site-frame.js`). Apply `edge-dev/` after the site ships that file.
@@ -10,6 +10,8 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 - With the standby switch on in dev's store, the dev portal goes to standby-dev instead of production's screen. The switch for dev is in admin-dev.
 - `backup-account/`: a second AWS account in neon1's organization that holds only backup copies, in a vault locked in governance mode. A service control policy stops it deleting copies, using its root, or making users and keys, and only the full administrator can assume into it. A $3 monthly budget emails. Applied.
 - `tools/`: permission ceilings for the short-lived job machines, applied; CI plans the stack and reads its two parameters.
+- 1NEON's permission limit allows deleting a sign-in account, so account deletion can finish.
+
 - `site/` and `edge-dev/`: Amplify's collector receives the `neon1_privacy` cookie along with `amplify_consent`.
 - `site/`: neon1.tech serves visitor monitoring at `/amplify/v1/*` from Amplify's production collector, with the viewer's location, network, and TLS fingerprint passed to it.
 - `access-logs/`: CloudFront access logs for both production distributions, kept 90 days in a private bucket, without query strings or cookies.
