@@ -12,3 +12,13 @@ resource "aws_cloudfront_function" "maintenance" {
 
   key_value_store_associations = [aws_cloudfront_key_value_store.site_release.arn]
 }
+
+
+# The page's styles and script, in a function of their own because one holds 10 KB
+resource "aws_cloudfront_function" "maintenance_files" {
+  name    = "neon1-maintenance-files"
+  runtime = "cloudfront-js-2.0"
+  comment = "The maintenance page's stylesheet and script"
+  publish = true
+  code    = file("${path.module}/functions/maintenance-files.js")
+}

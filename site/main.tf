@@ -360,7 +360,7 @@ resource "aws_cloudfront_distribution" "site" {
   # bright's address shows its maintenance page (maintenance.tf). The function answers every request itself,
   # so the origin is never reached and nothing is cached. /brightx and the like stay the site's not-found page
   dynamic "ordered_cache_behavior" {
-    for_each = ["/bright", "/bright/*"]
+    for_each = ["/bright/maintenance.*", "/bright", "/bright/*"]
     content {
       path_pattern               = ordered_cache_behavior.value
       target_origin_id           = "s3-website-origin"
@@ -373,7 +373,7 @@ resource "aws_cloudfront_distribution" "site" {
 
       function_association {
         event_type   = "viewer-request"
-        function_arn = aws_cloudfront_function.maintenance.arn
+        function_arn = endswith(ordered_cache_behavior.value, "maintenance.*") ? aws_cloudfront_function.maintenance_files.arn : aws_cloudfront_function.maintenance.arn
       }
     }
   }
