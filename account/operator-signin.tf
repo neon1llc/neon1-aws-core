@@ -22,8 +22,8 @@ resource "aws_cloudwatch_metric_alarm" "operator_signin" {
   evaluation_periods  = 1
   comparison_operator = "LessThanOrEqualToThreshold"
   threshold           = each.value.threshold
-  # A sleeping Mac sends nothing, and that is not a lapse
-  treat_missing_data = "notBreaching"
+  # A sleeping Mac sends nothing; the alarm keeps its state, so a wake doesn't email again
+  treat_missing_data = "ignore"
   alarm_actions      = [local.signin_alerts]
 }
 

@@ -26,7 +26,9 @@ if problem=$(aws sts get-caller-identity --profile "$signin" 2>&1 >/dev/null); t
   [ -s "$since" ] || date +%s >"$since"
   left=$((lasts - ($(date +%s) - $(cat "$since")) / 86400))
   [ "$left" -lt 0 ] && left=0
-elif grep -qiE 'sso login|token has expired|expired token|session .*(expired|invalid)|refresh failed' <<<"$problem"; then
+elif grep -qiE 'sso login|error loading sso token|token has expired|expired token|session .*(expired|invalid)|refresh failed' <<<"$problem"; then
+  # Some versions of the CLI say "expired" when it is only offline. The jobs key tells the two apart
+  aws sts get-caller-identity --profile "$jobs" >/dev/null 2>&1 || { echo "operator sign-in: offline, or the jobs key failed" >&2; exit 1; }
   rm -f "$since"
   left=0
 else

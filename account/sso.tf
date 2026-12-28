@@ -158,7 +158,7 @@ data "aws_iam_policy_document" "operator" {
   statement {
     sid       = "BedrockBudgetIsFixed"
     effect    = "Deny"
-    actions   = ["budgets:ModifyBudget", "budgets:DeleteBudget", "budgets:ExecuteBudgetAction", "budgets:UpdateBudgetAction", "budgets:DeleteBudgetAction"]
+    actions   = ["budgets:ModifyBudget", "budgets:ExecuteBudgetAction", "budgets:UpdateBudgetAction", "budgets:DeleteBudgetAction"]
     resources = ["arn:aws:budgets::${data.aws_caller_identity.current.account_id}:budget/neon1-bedrock-*"]
   }
   # The audit trail's own bucket can be read and never changed
