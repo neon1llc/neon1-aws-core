@@ -17,24 +17,24 @@ var NEON1 = '<svg viewBox="4.2 4.2 55.6 57.6" stroke-width=3.6 aria-hidden=true>
   '<path class=t1 d="M6 18a12 12 0 0 1 12 12v30M34 18a12 12 0 0 1 12 12v30"/><path class=t0 d="M6 24a6 6 0 0 1 6 6v30M34 24a6 6 0 0 1 6 6v30"/></svg>';
 
 // Times are Eastern, written with their offset. A product with no window here gets one from scripts/maintenance.sh.
+// A reason is optional, and shows under the detail line.
 // login gives its page the read-only login, for a product people sign in to; unlisted keeps it off /maintenance/.
 // The marks are from neon1-site brand/brand.json
 var PRODUCTS = {
-  neon1: { about: "Independent engineering and technology consulting.", reason: "neon1 is working on the site.", mark: NEON1 },
+  neon1: { about: "Independent engineering and technology consulting.", mark: NEON1 },
   "1NEON": {
-    about: "neon1's client portal, for projects, agreements, invoices, and messages.", reason: "neon1 is working on 1NEON.", login: true,
+    about: "neon1's client portal, for projects, agreements, invoices, and messages.", login: true,
     mark: '<svg viewBox="2 2 60 60" stroke-width=4 aria-hidden=true><circle class=t3 cx=32 cy=32 r=28 /><circle class=t2 cx=32 cy=32 r=20 /><circle class=t1 cx=32 cy=32 r=12 /><circle class=t0 cx=32 cy=32 r=4 /></svg>',
   },
-  neo: { name: "Neo", about: "neon1's assistant, for questions about neon1 and its work.", reason: "neon1 is working on Neo.", mark: NEON1 },
+  neo: { name: "Neo", about: "neon1's assistant, for questions about neon1 and its work.", mark: NEON1 },
   admin: {
-    name: "neon1 admin", about: "neon1's own workspace.", reason: "neon1 is working on it.", login: true, unlisted: true,
+    name: "neon1 admin", about: "neon1's own workspace.", login: true, unlisted: true,
     mark: '<svg viewBox="1.2 1.2 61.6 61.6" stroke-width=3.6 aria-hidden=true><path class=t2 d="M26.56 10.17L27.71 3.32A29 29 0 0 1 36.29 3.32L37.44 10.17A22.5 22.5 0 0 1 43.59 12.71L49.25 8.69A29 29 0 0 1 55.31 14.75L51.29 20.41A22.5 22.5 0 0 1 53.83 26.56L60.68 27.71A29 29 0 0 1 60.68 36.29L53.83 37.44A22.5 22.5 0 0 1 51.29 43.59L55.31 49.25A29 29 0 0 1 49.25 55.31L43.59 51.29A22.5 22.5 0 0 1 37.44 53.83L36.29 60.68A29 29 0 0 1 27.71 60.68L26.56 53.83A22.5 22.5 0 0 1 20.41 51.29L14.75 55.31A29 29 0 0 1 8.69 49.25L12.71 43.59A22.5 22.5 0 0 1 10.17 37.44L3.32 36.29A29 29 0 0 1 3.32 27.71L10.17 26.56A22.5 22.5 0 0 1 12.71 20.41L8.69 14.75A29 29 0 0 1 14.75 8.69L20.41 12.71A22.5 22.5 0 0 1 26.56 10.17Z"/><path class=t1 stroke-width=2.8 d="M20 22.5a10.5 10.5 0 0 1 10.5 10.5v9.5M33.5 22.5a10.5 10.5 0 0 1 10.5 10.5v9.5"/><path class=t0 stroke-width=2.8 d="M20 28a5 5 0 0 1 5 5v9.5M33.5 28a5 5 0 0 1 5 5v9.5"/></svg>',
   },
   bright: {
     from: "2026-12-28T16:00-05:00",
     until: "2026-12-29T04:00-05:00",
-    about: "Courses in math, physics, electromagnetism, coding, and computer logic, and one-on-one tutoring with Pradeep Tathineni.",
-    reason: "neon1 is working on bright before it opens.",
+    about: "Courses in math, physics, electromagnetism, coding, and computer logic, and one-on-one tutoring.",
     login: true, wordmark: true,
     // The wordmark, three nested tracks and a star (bright-wordmark). t0 is the inner track
     mark: '<svg viewBox="-3 -4 163 70" stroke-width=2.4 role=img aria-label=bright>' +
@@ -102,6 +102,9 @@ function when(p, now) {
 }
 
 
+function why(p) { return p.reason ? "<p class=why>" + text(p.reason) + "</p>" : ""; }
+
+
 // Every address of a product shows this, except the sign-in of a product that has one: that shows its read-only login.
 // No read-only sign-in exists yet, so the form sends and keeps nothing (its field has no name), and says it isn't open
 function page(name, p, base, now, login) {
@@ -113,7 +116,7 @@ function page(name, p, base, now, login) {
   if (login && p.login) return down("read-only login",
     mark(" small") + "<form class=card data-landing-center><h2>Read-only login</h2><p>For existing users during maintenance.</p><label for=email>Email address</label><input id=email type=email required autocomplete=username><button>Continue</button><p class=said role=status></p></form>" + links([INFO, CALL]));
   return down("scheduled maintenance",
-    mark("") + "<div class=under data-landing-center data-landing-quiet><p>" + text(p.about).replace(/-/g, "-&#8288;") + "</p><p class=why>" + text(p.reason) + "</p>" + links([INFO, p.login ? ["read-only login", base + "signin/"] : CALL]) + "</div>");
+    mark("") + "<div class=under data-landing-center data-landing-quiet><p>" + text(p.about).replace(/-/g, "-&#8288;") + "</p>" + why(p) + links([INFO, p.login ? ["read-only login", base + "signin/"] : CALL]) + "</div>");
 }
 
 
@@ -121,7 +124,7 @@ function page(name, p, base, now, login) {
 function overview(list, now) {
   return reply(200, "OK", "text/html", shell("neon1 maintenance", "Scheduled maintenance on neon1's products.", "neon1", "/maintenance/", "",
     "<div class=card data-landing-center><h1>neon1 maintenance</h1><p>During a maintenance window, a neon1 product is closed while it's worked on. If the work runs long, its page says so.</p><h2>Scheduled</h2>" +
-    (list.map(function (e) { return "<p><strong>" + (e.p.name || e.name) + "</strong><br>" + when(e.p, now).html + "<br><span class=why>" + text(e.p.reason) + "</span></p>"; }).join("") || "<p>Nothing is scheduled.</p>") +
+    (list.map(function (e) { return "<p><strong>" + (e.p.name || e.name) + "</strong><br>" + when(e.p, now).html + "</p>" + why(e.p); }).join("") || "<p>Nothing is scheduled.</p>") +
     "<h2>Contact</h2>" + links([CALL, ["email", "mailto:hello@neon1.tech"]]) + "</div>"));
 }
 
