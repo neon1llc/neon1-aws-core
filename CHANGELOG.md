@@ -16,6 +16,8 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 - `site/`: bright at neon1.tech/bright, behind a `bright` switch that is off by default. Its API at `/bright/api/*` with its secret header and the standby guard, and its app and sims from `bright/` in the site bucket with `functions/bright-router.js` and their own headers, as on dev without the gate. `github/` lets the CI roles read bright's two production parameters by name. Not applied.
 - `access-logs/`: its own private bucket for log lines that show an attack, expiring after a year. The runbook copies them there, not to a bucket the dev role can read.
 - Amplify's paths receive the cookie that counts how many codes one browser asked for, and its dev functions may queue failed summary rebuilds.
+- `tally/`: an email when Tally has not reported for 12 hours.
+- `site/`: neon1.tech/bright shows a maintenance page with its window and reason, a 503 on every address under it, until bright opens. `scripts/maintenance.sh` moves the window at once.
 
 ## v0.15.0 - 2026-12-28
 

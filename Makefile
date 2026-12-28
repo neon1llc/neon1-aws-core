@@ -42,7 +42,7 @@ dev-router: node_modules ## Rebuild site/functions/dev-router.js from the live r
 
 test: node_modules ## Run Terraform validation tests and the site function fixtures
 	node site/functions/build-dev.mjs --check
-	node --test site/functions/test/routers.test.mjs site/functions/test/dev-auth.test.mjs site/functions/test/not-found-edge.test.mjs
+	node --test site/functions/test/routers.test.mjs site/functions/test/maintenance.test.mjs site/functions/test/dev-auth.test.mjs site/functions/test/not-found-edge.test.mjs
 	python3 scripts/test-iam-guards.py
 	node --test dev-guard/lambda/estimate.test.mjs dev-guard/lambda/meter.test.mjs dev-guard/lambda/stop.test.mjs dev-guard/lambda/index.test.mjs
 	@for s in $(STACKS); do \

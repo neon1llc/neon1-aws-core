@@ -266,6 +266,18 @@ resource "aws_cloudfront_function" "dev_router" {
 }
 
 
+# The live maintenance page's function (site/maintenance.tf), reading dev's store
+resource "aws_cloudfront_function" "maintenance" {
+  name    = "neon1-maintenance-dev"
+  runtime = "cloudfront-js-2.0"
+  comment = "dev.neon1.tech/maintenance/<product>/: the maintenance page"
+  publish = true
+  code    = file("${path.module}/../site/functions/maintenance.js")
+
+  key_value_store_associations = [aws_cloudfront_key_value_store.dev.arn]
+}
+
+
 # The live site's and portal's headers, plus noindex on every response
 resource "aws_cloudfront_response_headers_policy" "dev" {
   for_each = local.csp
@@ -393,6 +405,24 @@ resource "aws_cloudfront_distribution" "dev" {
         lambda_arn   = aws_lambda_function.dev_auth.qualified_arn
         include_body = true
       }
+    }
+  }
+
+  # Each product's maintenance page, at /maintenance/<product>/, to look at while its own paths hold the real thing.
+  # The function answers every request itself, to signed-in devices only
+  ordered_cache_behavior {
+    path_pattern               = "/maintenance/*"
+    target_origin_id           = "s3-dev"
+    viewer_protocol_policy     = "redirect-to-https"
+    allowed_methods            = ["GET", "HEAD"]
+    cached_methods             = ["GET", "HEAD"]
+    compress                   = true
+    cache_policy_id            = local.caching_optimized_policy
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.dev["site"].id
+
+    function_association {
+      event_type   = "viewer-request"
+      function_arn = aws_cloudfront_function.maintenance.arn
     }
   }
 
