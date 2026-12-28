@@ -15,11 +15,35 @@ updates:
 
   # Terraform providers, from each stack's lock file
   - package-ecosystem: terraform
-    directories: ["/github", "/site"]
+    directories:
+      - /access-logs
+      - /account
+      - /backup-account
+      - /catchall
+      - /credits-dev
+      - /dev-guard
+      - /dns
+      - /edge-dev
+      - /github
+      - /signup-guard-dev
+      - /signup-guard-prod
+      - /site
+      - /tools
     schedule: { interval: monthly }
     open-pull-requests-limit: 2
     groups:
       providers: { patterns: ["*"], update-types: [minor, patch] }
+    ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
+
+  # The test and lint tools in package.json
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 1
+    groups:
+      minor-and-patch: { patterns: ["*"], update-types: [minor, patch] }
     ignore:
       - dependency-name: "*"
         update-types: [version-update:semver-major]
