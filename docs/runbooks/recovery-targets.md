@@ -7,14 +7,14 @@ How soon each service should be back, and how much recent data a failure could c
 | neon1.tech | 15 minutes | None | [Roll back the release](rollback-site-release.md), or [restore one file](restore-site-object.md) | About 30 seconds to serve the earlier release (dev, December 25, 2026) |
 | 1NEON, a bad release | 1 hour | None | Pause or cut off first, then ship the earlier release | Pause 17 seconds, cut off 13 seconds, earlier release live in 20 seconds after a 16-minute check run (dev, December 25, 2026) |
 | 1NEON, damaged or deleted data | 4 hours | 5 minutes | Point-in-time restore to a side table, compare, then switch | Under 12 minutes for 398 MB and 282,000 items (dev, December 25, 2026). A production copy was restored on December 26, 2026 |
-| 1NEON, the table, bucket, or account lost | 1 day | 1 day | The daily backup, or its copy in the backup account | Not measured |
+| 1NEON, the table, bucket, or account lost | 1 day, once the daily backups run | 1 day | The daily backup, or its copy in the backup account. **Not running yet:** `account/backups.tf` waits to be applied (checked December 28, 2026). Until then only the point-in-time restore above exists, and it goes with the account | Not measured |
 | Neo's chat | 1 hour | None: it keeps no conversations | Ship the earlier release | 11 seconds each way (dev, December 25, 2026) |
-| Email and phone alerts (notify) | 1 hour | Alerts sent while it's down | Apply the earlier release | 32 seconds to apply, 55 seconds to go back (dev, December 25, 2026) |
+| Email and phone alerts (notify) | 1 hour | Alerts sent while it's down, and its log: point-in-time recovery is off | Apply the earlier release | 32 seconds to apply, 55 seconds to go back (dev, December 25, 2026) |
 | Admin | 1 day | 5 minutes | Ship the earlier release, or a point-in-time restore | Not measured |
 | Visitor monitoring | 1 day | Up to all of it, 90 days at most | Ship the earlier release | Not measured. Point-in-time recovery is off by choice, since these records expire anyway |
 | DNS and the certificate | 4 hours | None: kept as code | [Recover DNS or the certificate](recover-dns-certificate.md) | Not measured. Name servers elsewhere can hold an old answer longer |
 
-Five minutes is how far DynamoDB's point-in-time recovery can lag. The daily backup runs at 5 AM Eastern and is kept 35 days, so a day is the most it can miss.
+Five minutes is how far DynamoDB's point-in-time recovery can lag. Once applied, the daily backup runs at 5 AM Eastern and is kept 35 days, so a day is the most it can miss.
 
 ## When to look at this again
 
