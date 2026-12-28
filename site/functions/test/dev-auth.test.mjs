@@ -76,6 +76,12 @@ test("the page's styles and script are exactly the files, so the header's hashes
   assert.ok(!r.body.includes("oauth2/authorize"), "sign-in never leaves this page");
 });
 
+test("the card is the shared login box, with no styles of its own", async () => {
+  const { body } = await handler(event("/__signin", `k=${keys.link}`));
+  assert.match(body, /<section class="n1-login"[^>]*><h1 class="n1-logo"><svg[\s\S]*<h2 class="n1-name">DEV login<\/h2><p class="n1-lead">[\s\S]*<form name="signin"[\s\S]*class="n1-go"/);
+  assert.ok(!readFileSync(new URL("../signin.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").includes("n1-"));
+});
+
 test("a signed-in device that opens /__signin goes straight home", async () => {
   const exp = Math.floor(Date.now() / 1000) + 100;
   const n1dev = `n1dev=${exp}.${crypto.createHmac("sha256", keys.session).update(`n1dev|${exp}`).digest("hex")}`;
@@ -170,7 +176,7 @@ function follow(code, cookie) {
 test("the email's link signs in the browser that asked for the code", async () => {
   const cookie = await asked();
   const page = await handler(event("/__auth", "", cookie));
-  assert.match(page.body, /<form class="stack" name="link" method="post"><input type="hidden" name="code">/);
+  assert.match(page.body, /<form name="link" method="post"><input type="hidden" name="code">/);
   pool = () => ({ AuthenticationResult: { IdToken: idToken() } });
   called = [];
   const r = await follow("12345678", cookie);

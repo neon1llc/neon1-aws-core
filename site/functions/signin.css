@@ -1,39 +1,10 @@
-/* site/functions/signin.css - The panel of the dev sign-in, drawn like 1NEON's. The colors are /shared/pairs.css's, in the look the shared frame applies, and the
-   bar, footer, and background are the frame's (/shared/site-frame.js), which marks the page data-rain-screen over Matrix's rain. Sizes are rem, so they
-   grow with the site's desktop size. dev-auth.mjs puts this in the page, and the header policy allows exactly these bytes (edge-dev/main.tf). */
+/* site/functions/signin.css - The page behind the dev sign-in. The login box is the shared one (neon1-site scripts/site-frame/login.css), which the frame
+   (/shared/site-frame.js) adds to the page with the bar, footer, and background. dev-auth.mjs puts this in the page, and the header policy allows exactly
+   these bytes (edge-dev/main.tf). */
 /* Matrix's effects bring the mono face; every other look is set in the sans */
 :root:not([data-effects="matrix"]) { --mono: var(--sans); }
-* { box-sizing: border-box; }
-html, body { min-height: 100%; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { margin: 0; background: var(--bg); color: var(--text); font: var(--fs-md)/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
-:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 0.375rem; }
-.signin { flex: 1; display: grid; place-items: center; padding: var(--sp-5) 0; }
-.panel { position: relative; z-index: 2; width: min(26.25rem, calc(100% - 2rem)); text-align: center; padding: 1.75rem 1.75rem 2.25rem; border-radius: var(--r-lg); background: var(--panel); border: 1px solid var(--line-strong); box-shadow: var(--lift-1); }
-:root[data-rain-screen] .panel { background: rgb(13 2 8 / .6); border-color: rgb(0 255 65 / .16); }
-.mark { display: block; width: 8.75rem; height: 3.75rem; margin: 0 auto 1.125rem; color: var(--accent); }
-:root[data-rain-screen] .mark { color: #8CFFBE; filter: drop-shadow(0 0 0.5rem rgb(108 255 168 / .55)); }
-.signin-h { margin: 0.25rem 0 0; font: 600 var(--fs-md) var(--mono); letter-spacing: .04em; color: var(--text); }
-.signin-lead { margin: 0.375rem 0 1.25rem; font-size: var(--fs-ui); color: var(--muted); }
-.btn { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 2.25rem; padding: var(--sp-2) var(--sp-4); border: 1px solid var(--accent); border-radius: 0.625rem; background: var(--accent); color: var(--accent-ink); font: 500 var(--fs-sm) var(--mono); letter-spacing: .02em; text-decoration: none; }
-.btn:hover { box-shadow: 0 0.375rem 1.125rem color-mix(in srgb, var(--accent) 25%, transparent); }
-:root[data-rain-screen] .btn { box-shadow: 0 0 1.125rem rgb(108 255 168 / .3); }
-@media (pointer: coarse) { .btn { min-height: 2.75rem; } }
-.next-hint { margin: 0.75rem 0 0; font-size: var(--fs-xs); color: var(--muted); }
-button.btn { cursor: pointer; }
-button.btn:disabled { opacity: .6; cursor: default; }
-.btn-ghost, :root[data-rain-screen] .btn-ghost { background: transparent; color: var(--text); border-color: var(--line-strong); box-shadow: none; }
-.signin-lead b { overflow-wrap: anywhere; }
-/* The forms, as on 1NEON's sign-in; 16px fields, so iPhone doesn't zoom in on a tap */
-.stack { display: flex; flex-direction: column; gap: var(--sp-3); }
-.field-label { font-size: var(--fs-xs); color: var(--muted); margin-bottom: calc(-1 * var(--sp-1)); }
-.stack input:not([type="hidden"]):not(.account) { width: 100%; min-height: 2.75rem; padding: var(--sp-2) var(--sp-3); font: max(16px, var(--fs-md)) var(--sans); text-align: center; color: var(--text); background: var(--bg); border: 1px solid var(--line-strong); border-radius: 0.625rem; }
-:root[data-rain-screen] .stack input:not(.account) { background: rgb(255 255 255 / .04); border-color: rgb(237 241 237 / .45); }
-.stack input.code { font: 600 var(--fs-lg) var(--mono); letter-spacing: .3em; }
+main { flex: 1; display: grid; padding: var(--sp-6) 0; }
 /* Off screen but still rendered: password managers skip display:none */
-.account, .sr { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); opacity: 0; pointer-events: none; }
-.notice { margin: 0 0 var(--sp-3); font-size: var(--fs-sm); color: var(--text); }
-.alt { margin: var(--sp-4) 0 0; font-size: var(--fs-sm); }
-.alt a, .quiet { color: var(--muted); text-decoration: underline; text-underline-offset: 0.1875rem; }
-.quiet { align-self: center; min-height: 2rem; padding: 0 var(--sp-2); font: var(--fs-sm) var(--sans); background: none; border: 0; cursor: pointer; }
-@media (pointer: coarse) { .quiet { min-height: 2.75rem; } .alt a { display: inline-block; padding: var(--sp-3) var(--sp-2); } }
+.account { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); opacity: 0; pointer-events: none; }

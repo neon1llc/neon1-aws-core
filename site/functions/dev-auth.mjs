@@ -110,7 +110,7 @@ const JS = readFileSync(new URL("./signin.js", import.meta.url), "utf8");
 
 // The dev mark "DE>" (neon1's brand set): the > at the letters' height, as wide as D. The tab shows the > alone,
 // with no ground: brand green in a light browser, Matrix green in a dark one (the PNGs by media query, the SVG, last, by its own)
-const MARK = '<svg class="mark" viewBox="2 17.5 68 29" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 20V44H8.5a12 12 0 0 0 0-24ZM39 20H29V44H39M29 32H37M47.5 20L67.5 32L47.5 44"/></svg>';
+const MARK = '<svg viewBox="0 14 72 36" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="neon1 dev"><path d="M4.5 20V44H8.5a12 12 0 0 0 0-24ZM39 20H29V44H39M29 32H37M47.5 20L67.5 32L47.5 44"/></svg>';
 const TAB_SVG = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="7.5 7.5 49 49"><style>path{stroke:#327641}@media (prefers-color-scheme:dark){path{stroke:#6CFFA8}}</style><path d="M15.333 12L48.666 32L15.333 52" fill="none" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>');
 const TAB_LIGHT = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAE0ElEQVR4nNSaX2zTVRTHz/n1z8YYiWLMukVcFw1ki7K2i1FTdS0PIg8oiRiJ+OADyQiLD462bJnEPjlph8IMbPMPD4YHow8+oyLdlBLBrVNwgDBXE5H6Z6KMFujo73B+ywpt17H+bttfyydZ0nvT++s993zvOefe3/SQhdUu5+M6pC5EfIEIfgOk/ktVsDfsDVyDMgMzO2wuRxtIOJDZrxiCJL8x2jv0BZQRaQbYPI4nuOvYnYfQISSpfcT/zQSUAVJai6Bt8SG4lpDOW92OnhZvSxWUmDQDCMAEOcL7o1OOLTtrcbe+BCUkzQDW01lQAQI+IKH0mdXj+Hq1x7kKSkDaHrBuX1MPOvoVM6WVC0Qz7JY9WHXZO+IdiYFG6FIbkWOT/9fa6ydZSxtYIqjqSYjKs+wUr3it9mnzH5Gj4VOgAVknadvhXEsyDLIJ9SAIEQVATrSHdn87DkVEl63z4tHwRHVLY3+FYSbBTSW06kEl7EAzSthmsjfcs7zZHPz7RDgORWBRmVg6HWZMQB9PaD0IQxdBBs9ob+AgFJicdd7sXvOshPIgRx4zCMJhOoiQ2DLqGz4NBUKX6xf/DE5OVNsaB4yGeByJZYVoAJXwaq0Akraanmq4r9pWE/z3+IXrkCfqIs0cj3Q8s8Kol/p4+AYQhGurvzije8Z8gU9g1jliCBmQRJGVDmg/P+UhEIRnfvwGJrac3DV8EgTIywCFJm+TsTJa4+IndXNTrDYiSPD4QTlO3WN7Av+pGZq3AUkUWRl00nscrV4EUYj+IYTOkC9wAHKUVcEMSNLsaXXqQOrnj8K1kSIrWUps/fGd4dBi3y24AbN4HXpbFDt4k+7ksFsNArARMnvkw6t6XfeZnsNTC32vOAbMYfXY65AM73LIfRnEmQKZujkJfgBZZFVUA5IospJAGuAfWwmCKElw+mps3fn3v7+c2q+JAUksboeLJeXlInEpCEBAP/AGfyy1L+dMXAgiwXBwud18QAdYx0Y8Ciph4+tqnmw4x8+5lTPUH1zyZNwfiIT8RzYTJlpZFj+DSiSkjWltKBEoc0VFXKWqhPNEIrWtus7Plya3w1SJ0MsmbBbZgFxDfZfa1tQDyibmyf+iTB5EIDolk/Gj1C5NPGB1O1uV60nehI0giBJGOak9f6bny2hqf1ENUBIZgGE3S2VTHhF7NpGFFkhkxTEgWUpAgUoJn4alhNbFXME8MCeXvbziG0EUgXI6bwOUA40xdv92BOlNyPdAMwPaHmjK4Ugp5IHbh3oq+aFelQEPv76uYtmSmAcJu9h5S0AElgvrfN/0tdjOzNJYhLv+YmtRD9y+WqT1wluGKMKzd4eKcLW4oAFmr6Py3ih2oUwePhJWghB0gwD7rkfhrfH9gStQBLJfr7sdz/EPD+R7vY4obyukXLIxzwMWl/MVLgEO8uSF9MLR5QJI5OJk9CloQNokW3bYH+RydfJuesWU5gGZDG6RybPHDicQ23/yHVH1krAQZEpIVQHGE/+dtd4x5h/6HEpE5mpP5TKI43mc/3qkqulVpZy8QroHZPiYTdp0pwG86l8Rye1j/uFzUAbMizQWj3Mbu2VfZn+5/rPHvIstfr97otZuPsRLbeKospJXPMyfd11aCq+efntIk3e/argJAAD//6+tUQgAAAAGSURBVAMAHwDrV/adwtcAAAAASUVORK5CYII=";
 const TAB_DARK = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAECUlEQVR4nNSaX2hTVxzHv78ktnX6PGRsq7Ax2ftgYy+yl/2BuX9qmq57cCDTJe1gru2UTubDYC+61bZJnfMfIjZGxAdBEBV9EAVffPAf/ldQFLGg0qq05v78HuzF3Jia3JPkJvlAcnNP7rnnfM/5nr/3RlCAhI58CMgqAb5W6A0GDY/jyfpt8uMT1BmSHxDX9LIQsCE/fErIr0lp34s6wiOgS9MfKXCiSJwDjJQYlNgV1AGh3BMHWFZCnM8o8nKnpv/+Sfe9hhoT8p7qHJTOyiaMXaCQxaghHgECuQBfyJv8yiQ0fehnzcxDDfC0gYTuaRVMXGVwCD5hI59kvP5JzFqzURY8QkB4MpqUhTfo7yVq8uMT1t4MlkbPDIxfZI3EEBBSKLBTd7GhOv8xU62w56ggxN4qeg5VRKb7o0v3NyserGJV/E4hLbDjKeMPKEJ/piQ6hiogxS5YriNzw5ABXrgA1uhturV3SNp2oMIUFeDCEfpTXkxbYS4sYUM/rpClKYmdR4UoWYBhyla9Zp7E05mwgJbK8jsZQnb1oPzwEGXiS4BLXEfeCtFW/PkNLGFt3DW2SiK6HSK+ez0XKwEuxlbsh1P8+Q6s0ZNAeOmQRE/DgrIEGBZrpul1ZLt5qz7ezGpuZGxl2lcEzX398u19P3HLFuBibMXu9l/ecCEsoa3uMf7KIcS2lGqriglwieuuTwQ6zBuXMTfSk4y/fFDaTxW7suICDGv0SOQe7q5gia5mArNhhTrscv8HmvqS8t3odFdVRYBLp468wcM/TKYNlrAQRimkL4W2jYVsVVUBLlO22sDE3oMlZhDk2PFF/tjhe9psQ0rajiQlxjahPfyMwwJ2EB8rwofzwwMR4DIk7WsdhN+liJ2wQj6gLb/PDQlUgIGz0jsU0kFfz6ctzsInbASLcs8DF/AiYUdpi9vwTzb3JIKAiWtmjsBZy5LsgAUUfSz3PNAaoH+7mfmLYpl5cqYFE5tyAwLpRrs0M9+BY0bn92GJ6UaB5q/yB7WqD2RsrOuYiPUivyYDWUNPJYKezFWsF3puF6xn5hfBkppMp58vaPQ3Jv9Hwy1oGnZJ2bCL+obeVqnXja2ivVAlthZZ6nc4h+nhmqDiW4vTCliiW1tmYSator3MfNmbu8kqbe4WFBDXnZ+zxMwSsLWMjuoon7nFK2mXQrwkwKx46NMdYplzlvgtHrpplzQCwJPJXzTztoPstUZ6xOSpAU55e+wyj8Nc6yaGJerzIWH5RLwZ0Xniyzl6k4JX0C67USPy2oCMojQmKHbdJGb/FaRdCuERwOnBZmbslYsP/n8wDCcxIB2XUAe85Bc+eY/zkMwPb4iXPVzMSx/sw81+/5dsoNfNFGIMj/vr8XWbZwAAAP//paJv5wAAAAZJREFUAwB+u6iuozkVPgAAAABJRU5ErkJggg==";
@@ -122,7 +122,7 @@ const TAB = `<link rel="icon" href="${TAB_LIGHT}" type="image/png" sizes="48x48"
 /** Text made safe for HTML, quotes included */
 const esc = (text) => String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-/** The private sign-in screen: one panel holding the given step, in the site's own bar, footer, and landing background (/shared/site-frame.js, neon1-site
+/** The private sign-in screen: the shared login box (neon1-site scripts/site-frame/login.css, which the frame adds to the page) holding the given step, in the site's own bar, footer, and landing background (/shared/site-frame.js, neon1-site
  * scripts/site-frame/element.js). The frame also applies the saved look, or Sentinel light, so the page waits for it before its first paint. Its links go to
  * the public site: dev doesn't serve those pages to strangers */
 function card(panel, setCookie) {
@@ -132,7 +132,7 @@ function card(panel, setCookie) {
     '<link rel=preload href=/fonts/figtree-latin-wght-normal.woff2 as=font type="font/woff2" crossorigin>' +
     '<link rel=stylesheet href=/shared/neon1.css><link rel=stylesheet href=/shared/pairs.css><style>' + CSS + '</style>' +
     '<script type="module" src="/shared/site-frame.js" blocking="render"></script><script type="module">' + JS + '</script></head><body>' +
-    '<n1-frame product="dev" landing base="https://neon1.tech"><main id="main" class="signin"><div class="panel" data-landing-center>' + MARK + '<h1 class="signin-h">neon1 dev</h1>' + panel + '</div></main></n1-frame></body></html>';
+    '<n1-frame product="dev" landing base="https://neon1.tech"><main id="main"><section class="n1-login" data-landing-center><h1 class="n1-logo">' + MARK + '</h1><h2 class="n1-name">DEV login</h2>' + panel + '</section></main></n1-frame></body></html>';
   const headers = {
     "content-type": header("Content-Type", "text/html; charset=utf-8"),
     "cache-control": header("Cache-Control", "no-store"),
@@ -141,44 +141,45 @@ function card(panel, setCookie) {
   return { status: "200", statusDescription: "OK", headers, body };
 }
 
-const notice = (text) => (text ? `<p class="notice" role="alert">${esc(text)}</p>` : "");
+const notice = (text) => (text ? `<p role="alert">${esc(text)}</p>` : "");
+
+const lead = (html) => `<p class="n1-lead">${html}</p>`;
+// Off screen but still rendered: password managers skip display:none
+const account = (email) => `<input class="account" type="text" name="username" autocomplete="username" value="${esc(email)}" readonly tabindex="-1" aria-hidden="true">`;
+const other = '<a href="">Use a different email</a>';
 
 // Where the email's link lands: signin.js moves the code from the address into this form and sends it
-const linkStep = () => '<p class="signin-lead">Signing you in.</p>' +
-  '<form class="stack" name="link" method="post"><input type="hidden" name="code"><button class="btn" type="submit">Sign in</button></form>';
+const linkStep = () => lead("Signing you in.") +
+  '<form name="link" method="post"><input type="hidden" name="code"><button class="n1-go" type="submit">Sign in</button></form>';
 
-const linkOver = (problem) => notice(problem) + '<p class="next-hint">Open your dev sign-in link to get a new code.</p>';
+const linkOver = (problem) => lead("Open your dev sign-in link to get a new code.") + notice(problem);
 
 
 // The forms name no action, so they post back to the private address they came from.
 // Step one: the email, worded as on 1NEON's sign-in
-const emailStep = (problem = "", email = "") => '<p class="signin-lead">Sign in with your dev account.</p>' + notice(problem) +
-  '<form class="stack" name="signin" method="post"><label class="field-label" for="email">Email address</label>' +
-  `<input id="email" name="username" type="email" autocomplete="username webauthn" autocapitalize="none" spellcheck="false" required maxlength="128" value="${esc(email)}">` +
-  '<button class="btn" type="submit">Continue</button></form><p class="next-hint">Sign in with a code sent to your email, or with a passkey.</p>';
+const emailStep = (problem = "", email = "") => lead("Sign in with your dev account.") + notice(problem) +
+  '<form name="signin" method="post"><div class="n1-field"><label for="email">Email address</label>' +
+  `<input id="email" name="username" type="email" autocomplete="username webauthn" autocapitalize="none" spellcheck="false" required maxlength="128" value="${esc(email)}"></div>` +
+  '<button class="n1-go" type="submit">Continue</button><p class="n1-hint">Sign in with a code sent to your email, or with a passkey.</p></form>';
 
 // Step two, for an email with a passkey: signin.js asks the browser for it on the tap, then posts the
 // signed answer. Cognito's options ride along, so the prompt opens with no wait after the tap
-const chooseStep = (email, session, options) => `<p class="signin-lead">Signing in as <b>${esc(email)}</b></p>` +
-  '<p class="notice" role="alert" data-passkey-problem hidden>The passkey didn\'t go through. Try again, or get a code.</p>' +
-  `<form class="stack" name="passkey" method="post" data-options="${esc(options)}">` +
+const chooseStep = (email, session, options) => lead(`Signing in as <b>${esc(email)}</b>`) +
+  '<p role="alert" data-passkey-problem hidden>The passkey didn\'t go through. Try again, or get a code.</p>' +
+  `<form name="passkey" method="post" data-options="${esc(options)}">` +
   `<input type="hidden" name="username" value="${esc(email)}"><input type="hidden" name="session" value="${esc(session)}"><input type="hidden" name="passkey">` +
-  '<button class="btn" type="button" data-use-passkey>Use my passkey</button>' +
-  '<button class="btn btn-ghost" type="submit" name="again" value="1">Email me a code</button></form>' +
-  '<p class="alt"><a href="">Use a different email</a></p>';
+  '<button class="n1-go" type="button" data-use-passkey>Use my passkey</button>' +
+  `<button class="n1-or" type="submit" name="again" value="1">Email me a code</button></form><nav class="n1-more">${other}</nav>`;
 
 
 // Step two: the code. The account rides along off screen, so a password manager knows whose code it is;
 // Cognito's session string ties the code to the request that sent it
-const codeStep = (email, session, problem = "") => `<p class="signin-lead">We sent a code to <b>${esc(email)}</b>.</p>` + notice(problem) +
-  '<form class="stack" name="code" method="post">' +
-  `<input class="account" type="text" name="username" autocomplete="username" value="${esc(email)}" readonly tabindex="-1" aria-hidden="true">` +
-  `<input type="hidden" name="session" value="${esc(session)}">` +
-  '<label class="sr" for="code">Code</label>' +
-  '<input id="code" class="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="12" placeholder="code" required autofocus>' +
-  '<button class="btn" type="submit">Sign in</button>' +
-  '<button class="quiet" type="submit" name="again" value="1" formnovalidate>Send a new code</button></form>' +
-  '<p class="alt"><a href="">Use a different email</a></p>';
+const codeStep = (email, session, problem = "") => lead(`We sent a code to <b>${esc(email)}</b>.`) + notice(problem) +
+  `<form id="code-form" name="code" method="post">${account(email)}<input type="hidden" name="session" value="${esc(session)}">` +
+  '<div class="n1-field"><label for="code">Code</label>' +
+  '<input id="code" class="n1-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="12" required autofocus></div>' +
+  '<button class="n1-go" type="submit">Sign in</button></form>' +
+  `<nav class="n1-more"><button type="submit" form="code-form" name="again" value="1" formnovalidate>Send a new code</button>${other}</nav>`;
 
 
 // --- The handler, built from its dependencies so tests can supply fakes ---
