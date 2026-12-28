@@ -357,6 +357,27 @@ resource "aws_cloudfront_distribution" "site" {
     }
   }
 
+  # /maintenance/ and bright's address show the maintenance pages (maintenance.tf). The function answers every request itself,
+  # so the origin is never reached and nothing is cached. /brightx and the like stay the site's not-found page
+  dynamic "ordered_cache_behavior" {
+    for_each = ["/maintenance/maintenance.*", "/maintenance", "/maintenance/", "/bright/maintenance.*", "/bright", "/bright/*"]
+    content {
+      path_pattern               = ordered_cache_behavior.value
+      target_origin_id           = "s3-website-origin"
+      viewer_protocol_policy     = "redirect-to-https"
+      allowed_methods            = ["GET", "HEAD"]
+      cached_methods             = ["GET", "HEAD"]
+      compress                   = true
+      cache_policy_id            = local.caching_optimized_policy
+      response_headers_policy_id = aws_cloudfront_response_headers_policy.site.id
+
+      function_association {
+        event_type   = "viewer-request"
+        function_arn = endswith(ordered_cache_behavior.value, "maintenance.*") ? aws_cloudfront_function.maintenance_files.arn : aws_cloudfront_function.maintenance.arn
+      }
+    }
+  }
+
   # No geographic limits; TLS 1.2 or later with the validated certificate
   restrictions {
     geo_restriction { restriction_type = "none" }
