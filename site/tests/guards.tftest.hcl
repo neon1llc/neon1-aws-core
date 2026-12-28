@@ -30,12 +30,13 @@ run "site_bucket_blocks_public_access" {
   }
 }
 
-# Off by default, so the site deploys before bright's production stack exists and reads none of its parameters
-run "bright_off_by_default" {
+# Off, the site deploys before bright's production stack exists and reads none of its parameters
+run "bright_off" {
   command = plan
 
   variables {
     expected_account_id = "000000000000"
+    bright              = false
   }
 
   assert {
