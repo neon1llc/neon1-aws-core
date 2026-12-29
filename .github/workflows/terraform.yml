@@ -1,8 +1,9 @@
-# .github/workflows/terraform.yml - Check every stack, then plan and apply main.
+# .github/workflows/terraform.yml - Check and plan every stack, and apply a release.
 
 name: terraform
 
-# Plans every stack on PRs and manual runs; main applies only site and DNS.
+# Every run plans. Site and DNS are applied only by a push to main whose changelog names a version with no tag yet:
+# any other push to main plans with the read-only role and can't change production.
 on:
   push:
     branches: [main]
@@ -26,6 +27,8 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      release: ${{ steps.release.outputs.release }}
     steps:
       # Full history so gitleaks scans every commit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -44,12 +47,13 @@ jobs:
 
       # The changelog names the release this commit belongs to
       - name: Check the release number
-        run: |
-          top=$(sed -n 's/^## v\([0-9][0-9.]*[0-9a-z.-]*\).*/\1/p' CHANGELOG.md | head -1)
-          [ -n "$top" ] || { echo "::error::CHANGELOG.md names no version"; exit 1; }
-          echo "release v$top"
+        id: release
+        shell: bash
+        env:
+          MAIN_PUSH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        run: scripts/is-release.sh "$MAIN_PUSH" | tee -a "$GITHUB_OUTPUT"
 
-  # Plan each stack from the event commit; only the existing main push path applies site and DNS
+  # Plan each stack from the event commit; only a release applies site and DNS
   stack:
     needs: check
     runs-on: ubuntu-latest
@@ -106,11 +110,11 @@ jobs:
           terraform_version: 1.16.0
           terraform_wrapper: false
 
-      # Short-lived credentials through GitHub OIDC. Only main's site and DNS applies take the role that
+      # Short-lived credentials through GitHub OIDC. Only a release's site and DNS jobs take the role that
       # can change them; every other job plans with the read-only role
       - uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
         with:
-          role-to-assume: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.apply) && vars.AWS_TERRAFORM_ROLE_ARN || vars.AWS_TERRAFORM_PLAN_ROLE_ARN }}
+          role-to-assume: ${{ (needs.check.outputs.release == 'true' && matrix.apply) && vars.AWS_TERRAFORM_ROLE_ARN || vars.AWS_TERRAFORM_PLAN_ROLE_ARN }}
           aws-region: us-east-1
 
       # Keep raw plans in the runner temp directory and publish only resource addresses and actions
@@ -152,7 +156,7 @@ jobs:
           echo "result=$result" >> "$GITHUB_OUTPUT"
 
       # Apply exactly the plan above, and only when it has changes
-      - if: github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.apply && steps.plan.outputs.result == '2'
+      - if: needs.check.outputs.release == 'true' && matrix.apply && steps.plan.outputs.result == '2'
         run: terraform -chdir="$STACK" apply -input=false -no-color "$RUNNER_TEMP/$STACK.tfplan"
         env:
           STACK: ${{ matrix.stack }}
@@ -170,10 +174,10 @@ jobs:
       - run: scripts/check-headers.sh
 
   # Every released version gets an annotated tag on the commit that was applied, once every stack
-  # has passed. The version is the changelog's top entry; a push that doesn't add one ships under the last tag
+  # has passed. The version is the changelog's top entry; a push that doesn't add one applies nothing and tags nothing
   tag:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: stack
+    if: needs.check.outputs.release == 'true'
+    needs: [check, stack]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
