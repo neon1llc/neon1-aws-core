@@ -15,7 +15,7 @@ import crypto from 'crypto';
 var GATE = "n1dev";
 var PREVIEW = "n1preview";
 // The files the not-found page and the sign-in (dev-auth.mjs, with the site's frame) load, all public on neon1.tech
-var PAGE_FILES = /^\/(shared\/(neon1\.css|pairs\.css|not-found\.css|(not-found|rain|sea|site-frame|ui\/(gear|look|pairs|prefs|settings))\.js)|fonts\/[a-z0-9-]+\.woff2|favicon[a-z0-9.-]*|apple-touch-icon(-precomposed)?\.png)$/;
+var PAGE_FILES = /^\/(shared\/(neon1\.css|pairs\.css|not-found\.css|(not-found|rain|sea|site-frame|ui\/[a-z-]+)\.js|pause-banner\.mjs)|fonts\/[a-z0-9-]+\.woff2|favicon[a-z0-9.-]*|apple-touch-icon(-precomposed)?\.png)$/;
 // What a bright sim's page loads: open-source teaching files, nothing about anyone
 var SIM_FILES = /^\/bright\/sims\/[\w-]+\/[\w.-]+\.(js|css)$/;
 // Branch preview names, as the dev deploy writes them (lowercase, digits, and dashes)
@@ -143,19 +143,21 @@ async function handler(event) {
   // Any path of plain segments ending in a slash is an app route and gets the shell.
   if (host === "dev.neon1.tech" && (uri === "/bright" || uri.indexOf("/bright/") === 0)) {
     if (uri === "/bright") return go("/bright/");
-    if (uri.indexOf("/bright/api/") === 0) return request;
-    // The pinned simulations are static files too; a sim's folder opens its page
-    if (/^\/bright\/(assets|fonts|sims\/[\w-]+)\/[\w.-]+$/.test(uri)) return request;
+    // The API, and the pinned simulations, static files like the rest; a sim's folder opens its page
+    if (/^\/bright\/(api\/.*|(assets|fonts|sims\/[\w-]+)\/[\w.-]+)$/.test(uri)) return request;
     // PhET sims pinned to their last CC BY 4.0 builds: /bright/sims/phet/<sim>/<version>/<sim>_en.html
     if (/^\/bright\/sims\/phet\/[\w-]+\/\d[\d.]*\/[\w-]+_en\.html$/.test(uri)) return request;
     if (/^\/bright\/sims\/[a-z0-9-]+\/$/.test(uri)) {
       request.uri = uri + "index.html";
       return request;
     }
-    if (/^\/bright\/([\w.-]+\/)*$/.test(uri)) {
-      request.uri = "/bright/index.html";
+    // The walkthroughs at /bright/live, and bright's addresses under it, are a page of their own beside the app
+    if (/^\/bright\/(live|([\w.-]+\/)*)$/.test(uri)) {
+      request.uri = "/bright/" + (uri.split("/")[2] === "live" ? "live" : "index") + ".html";
       return request;
     }
+    // No last slash: added, as bright-router.js does
+    if (/^\/bright\/(courses\/([\w-]+\/)+[\w.-]+(\/[\w-]+)?|([\w-]+\/)*[\w-]+)$/.test(uri)) return go(uri + "/");
     return closed();
   }
   // Visit counting: only the collector's two public routes, under their own path there

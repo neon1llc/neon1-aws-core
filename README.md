@@ -15,6 +15,7 @@ Each folder with a `versions.tf` is a stack. State for each is in `s3://neon1-tf
 - `backup-account/` makes the second AWS account that keeps copies of production's backups. Applied by hand.
 - `account/` holds account-wide guardrails: the CloudTrail audit trail and its locked bucket, the recurring-spend and one-time-fee budgets, the Bedrock spend block, uptime (site and 1NEON API) and cost alerts (sent on by neon1-notify), and the cost anomaly email. It's applied by hand. See [account/README.md](account/README.md).
 - `site-dev/` hosts dev.neon1.tech, a private copy of the site with its own bucket, distribution, release store, and sign-in. See [site-dev/README.md](site-dev/README.md).
+- `tally/` emails when Tally, the record of timed work on the Mac, has not reported for 12 hours. Applied by hand. See [tally/README.md](tally/README.md).
 - `tools/` holds the permission ceilings for short-lived tool machines. It is applied by hand. See [tools/README.md](tools/README.md).
 
 The Route 53 zone for neon1.tech is referenced, not owned. Each stack manages only its own records and leaves the rest alone. Credentials come from the environment (`AWS_PROFILE=neon1` locally, OIDC in CI). No profile is set in providers or backends.
@@ -65,7 +66,7 @@ To roll back, revert the commit on main and let CI apply it, or apply `github` b
 neon1-aws-infrastructure, neon1-site, neon1-1NEON, and neon1-chat carry the same two rulesets on `main`. They're set in each repo's GitHub settings (Rules), not in Terraform.
 
 - **main: no force push or deletion** blocks force pushes and deleting `main`, for everyone.
-- **main: required checks** requires the repo's CI checks before anything lands on `main`: `ci-secrets`, `ci-app`, and `ci-terraform` in neon1-1NEON and neon1-chat, and `check` in neon1-site and here. Repository admins bypass it, so I can still push directly. Dependabot, the corpus refresh, and any other writer need green checks. Deploys wait on their checks for the same commit, so a bypassed push that fails a check still doesn't ship.
+- **main: required checks** requires the repo's CI checks before anything lands on `main`: `ci-secrets`, `ci-app`, and `ci-terraform` in neon1-1NEON and neon1-chat, and `check` in neon1-site and here. Repository admins bypass it, so the owner can still push directly. Dependabot, the corpus refresh, and any other writer need green checks. Deploys wait on their checks for the same commit, so a bypassed push that fails a check still doesn't ship.
 
 In an emergency, an admin can switch a ruleset to "Disabled" in the repo's settings, make the fix, and switch it back. Renaming a CI job means updating the required check name in the same change.
 

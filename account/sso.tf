@@ -1,5 +1,5 @@
 # account/sso.tf - Two ways into this account through IAM Identity Center that are not root and not the break-glass key:
-# a look-only role for the AWS MCP connector, and a scoped role for daily command-line work. Both belong to one group;
+# a look-only role for the AWS MCP connector, and a sign-in that steps into the scoped role for daily command-line work. Both belong to one group;
 # the person in it is added by hand in the console, so no account is created from here.
 
 
@@ -14,7 +14,7 @@ locals {
   # Names this account's own stacks use
   own_roles    = [for p in ["neon1-*", "1neon-*", "bright-*"] : "${local.iam}:role/${p}"]
   own_policies = [for p in ["neon1-*", "1neon-*", "bright-*"] : "${local.iam}:policy/${p}"]
-  boundaries   = "${local.iam}:policy/neon1-boundary-*"
+  boundaries   = ["${local.iam}:policy/neon1-boundary-*", "${local.iam}:policy/neon1-tools-*-boundary"]
 }
 
 
@@ -78,17 +78,13 @@ resource "aws_ssoadmin_permission_set_inline_policy" "connector" {
 
 # --- Operator: daily command-line and Terraform work ---
 
+# The sign-in lands on a role AWS owns, and nothing can attach a policy to that one. So it only steps into
+# daily-operator, an ordinary role the Bedrock and dev spend stops can reach (bedrock-guard.tf, dev-guard/)
 resource "aws_ssoadmin_permission_set" "operator" {
   name             = "neon1-operator"
-  description      = "Daily CLI: everything but identity, account and audit controls"
+  description      = "Daily CLI: steps into the daily-operator role and nothing else"
   instance_arn     = local.sso_instance
   session_duration = "PT8H"
-}
-
-resource "aws_ssoadmin_managed_policy_attachment" "operator" {
-  instance_arn       = local.sso_instance
-  permission_set_arn = aws_ssoadmin_permission_set.operator.arn
-  managed_policy_arn = "arn:aws:iam::aws:policy/PowerUserAccess"
 }
 
 data "aws_iam_policy_document" "operator" {
@@ -105,7 +101,7 @@ data "aws_iam_policy_document" "operator" {
     condition {
       test     = "ArnLike"
       variable = "iam:PermissionsBoundary"
-      values   = [local.boundaries]
+      values   = local.boundaries
     }
   }
   statement {
@@ -113,7 +109,7 @@ data "aws_iam_policy_document" "operator" {
     actions   = ["iam:DeleteRole", "iam:DeleteRolePolicy", "iam:DetachRolePolicy", "iam:UpdateRole", "iam:UpdateRoleDescription", "iam:TagRole", "iam:UntagRole"]
     resources = local.own_roles
   }
-  # Services may be handed these roles; people and other accounts may not
+  # Only these services may be handed these roles
   statement {
     sid       = "HandRolesToServices"
     actions   = ["iam:PassRole"]
@@ -137,6 +133,34 @@ data "aws_iam_policy_document" "operator" {
     actions   = ["iam:CreatePolicyVersion", "iam:SetDefaultPolicyVersion", "iam:DeletePolicyVersion", "iam:DeletePolicy"]
     resources = ["${local.iam}:policy/neon1-dev-spend-stop*", "${local.iam}:policy/neon1-bedrock-deny"]
   }
+  # The Bedrock stop holds only while its policy stays attached and the parts that attach it stay whole. The
+  # dev stop is left liftable from here on purpose (make dev-lift)
+  statement {
+    sid       = "BedrockStopStaysOn"
+    effect    = "Deny"
+    actions   = ["iam:DetachRolePolicy", "iam:DetachUserPolicy"]
+    resources = ["*"]
+    condition {
+      test     = "ArnEquals"
+      variable = "iam:PolicyARN"
+      values   = ["${local.iam}:policy/neon1-bedrock-deny"]
+    }
+  }
+  statement {
+    sid    = "StopRolesAreFixed"
+    effect = "Deny"
+    actions = [
+      "iam:DeleteRole", "iam:DeleteRolePolicy", "iam:PutRolePolicy", "iam:AttachRolePolicy", "iam:DetachRolePolicy",
+      "iam:PutRolePermissionsBoundary", "iam:UpdateRole",
+    ]
+    resources = ["${local.iam}:role/neon1-eval", "${local.iam}:role/neon1-budget-action"]
+  }
+  statement {
+    sid       = "BedrockBudgetIsFixed"
+    effect    = "Deny"
+    actions   = ["budgets:ModifyBudget", "budgets:ExecuteBudgetAction", "budgets:UpdateBudgetAction", "budgets:DeleteBudgetAction"]
+    resources = ["arn:aws:budgets::${data.aws_caller_identity.current.account_id}:budget/neon1-bedrock-*"]
+  }
   # The audit trail's own bucket can be read and never changed
   statement {
     sid       = "AuditLogsStay"
@@ -159,7 +183,7 @@ data "aws_iam_policy_document" "operator" {
     sid       = "BoundariesAreFixed"
     effect    = "Deny"
     actions   = ["iam:CreatePolicy", "iam:CreatePolicyVersion", "iam:SetDefaultPolicyVersion", "iam:DeletePolicyVersion", "iam:DeletePolicy"]
-    resources = [local.boundaries]
+    resources = local.boundaries
   }
   statement {
     sid    = "NotDailyWork"
@@ -173,10 +197,50 @@ data "aws_iam_policy_document" "operator" {
   }
 }
 
+data "aws_iam_policy_document" "operator_step" {
+  statement {
+    actions   = ["sts:AssumeRole"]
+    resources = [aws_iam_role.daily.arn]
+  }
+}
+
 resource "aws_ssoadmin_permission_set_inline_policy" "operator" {
   instance_arn       = local.sso_instance
   permission_set_arn = aws_ssoadmin_permission_set.operator.arn
-  inline_policy      = data.aws_iam_policy_document.operator.json
+  inline_policy      = data.aws_iam_policy_document.operator_step.json
+}
+
+# Only the operator sign-in may take the role. Its name is outside neon1-*, so the role can't edit itself
+data "aws_iam_policy_document" "daily_assume" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["${local.iam}:root"]
+    }
+    condition {
+      test     = "ArnLike"
+      variable = "aws:PrincipalArn"
+      values   = ["${local.iam}:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_neon1-operator_*", "${local.iam}:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_neon1-operator_*"]
+    }
+  }
+}
+
+resource "aws_iam_role" "daily" {
+  name               = "daily-operator"
+  description        = "Daily CLI: everything but identity, account and audit controls"
+  assume_role_policy = data.aws_iam_policy_document.daily_assume.json
+}
+
+resource "aws_iam_role_policy_attachment" "daily" {
+  role       = aws_iam_role.daily.name
+  policy_arn = "arn:aws:iam::aws:policy/PowerUserAccess"
+}
+
+resource "aws_iam_role_policy" "daily" {
+  name   = "limits"
+  role   = aws_iam_role.daily.id
+  policy = data.aws_iam_policy_document.operator.json
 }
 
 

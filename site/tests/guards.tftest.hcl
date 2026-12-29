@@ -40,8 +40,8 @@ run "bright_off" {
   }
 
   assert {
-    condition     = length([for b in aws_cloudfront_distribution.site.ordered_cache_behavior : b if startswith(b.path_pattern, "/bright")]) == 0
-    error_message = "With bright off, the distribution must have no /bright behaviors."
+    condition     = [for b in aws_cloudfront_distribution.site.ordered_cache_behavior : b.path_pattern if startswith(b.path_pattern, "/bright")] == ["/bright/maintenance.*", "/bright", "/bright/*"]
+    error_message = "With bright off, its address must show the maintenance page and nothing else."
   }
 }
 

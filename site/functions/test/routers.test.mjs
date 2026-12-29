@@ -202,7 +202,7 @@ test("dev: only Stripe's exact webhook POST passes without the cookie", async ()
 test("dev: a stranger gets neon1.tech's not-found page, and only the files it loads", async () => {
   const page = (await site(event("/nope"))).body.data;
   for (const uri of ["/", "/blog/", "/1NEON/", "/1NEON/api/me", "/__preview"]) assert.equal((await dev(devEvent(uri))).body.data, page, uri);
-  for (const uri of ["/shared/neon1.css", "/shared/pairs.css", "/shared/not-found.css", "/shared/not-found.js", "/shared/rain.js", "/shared/sea.js", "/shared/site-frame.js", ...["gear", "look", "pairs", "prefs", "settings"].map((f) => `/shared/ui/${f}.js`)]) assert.equal((await dev(devEvent(uri))).uri, "/releases/aaaaaaaaaaaa" + uri, uri);
+  for (const uri of ["/shared/neon1.css", "/shared/pairs.css", "/shared/not-found.css", "/shared/not-found.js", "/shared/rain.js", "/shared/sea.js", "/shared/site-frame.js", "/shared/pause-banner.mjs", ...["gear", "look", "pairs", "prefs", "privacy-state", "settings"].map((f) => `/shared/ui/${f}.js`)]) assert.equal((await dev(devEvent(uri))).uri, "/releases/aaaaaaaaaaaa" + uri, uri);
   assert.equal((await dev(devEvent("/fonts/figtree-latin-wght-normal.woff2"))).uri, "/fonts/figtree-latin-wght-normal.woff2");
   // Home-screen bookmarks fetch the touch icon without the dev cookie
   for (const uri of ["/apple-touch-icon.png", "/apple-touch-icon-precomposed.png"]) assert.notEqual((await dev(devEvent(uri))).statusCode, 404, uri);
@@ -453,6 +453,8 @@ test("dev: bright routes stay behind the gate and preserve other paths", async (
     assert.equal((await dev(devEvent(uri, { cookies }))).uri, "/bright/index.html");
   }
   assert.equal((await dev(devEvent("/bright", { cookies }))).headers.location.value, "/bright/");
+  for (const uri of ["/bright/live", "/bright/live/", "/bright/live/courses/math/lessons/math.fractions.adding/"]) assert.equal((await dev(devEvent(uri, { cookies }))).uri, "/bright/live.html");
+  assert.equal((await dev(devEvent("/bright/live"))).statusCode, 404);
   for (const uri of ["/bright/assets/index-abcd.js", "/bright/fonts/figtree-latin-wght-normal.woff2"]) {
     assert.equal((await dev(devEvent(uri))).statusCode, 404);
     assert.equal((await dev(devEvent(uri, { cookies }))).uri, uri);
@@ -472,6 +474,7 @@ test("dev: bright routes stay behind the gate and preserve other paths", async (
   // The API answers for itself behind its own behavior
   assert.equal((await dev(devEvent("/bright/api/me"))).statusCode, 404);
   assert.equal((await dev(devEvent("/bright/api/me", { cookies }))).uri, "/bright/api/me");
+  for (const uri of ["/bright/courses", "/bright/signin", "/bright/courses/math/lessons/math.fractions.adding", "/bright/courses/math/lessons/math.fractions.adding/practice"]) assert.equal((await dev(devEvent(uri, { cookies }))).headers.location.value, uri + "/");
   for (const uri of ["/bright/assets/../secret", "/bright/index.php", "/bright/a b/", "/bright/sims/../secret", "/bright/sims/a/b/c.js", "/bright/sims/phet/ohms-law/../x_en.html", "/bright/sims/phet/ohms-law/1.4.12/other.js"]) {
     assert.equal((await dev(devEvent(uri, { cookies }))).statusCode, 404);
   }
@@ -490,6 +493,13 @@ test("bright: app routes get the shell, its files and sims pass, and anything el
     assert.equal((await bright(event(uri))).uri, uri, uri);
   }
   assert.equal((await bright(event("/bright/sims/fraction-bars/"))).uri, "/bright/sims/fraction-bars/index.html");
+  // A last slash left off is put back
+  for (const uri of ["/bright/live", "/bright/live/", "/bright/live/courses/math/lessons/math.fractions.adding/"]) assert.equal((await bright(event(uri))).uri, "/bright/live.html");
+  for (const uri of ["/bright", "/bright/courses", "/bright/signin", "/bright/courses/math/lessons/math.fractions.adding", "/bright/courses/math/lessons/math.fractions.adding/practice", "/bright/sims/ramp"]) {
+    const r = await bright(event(uri));
+    assert.equal(r.statusCode, 301, uri);
+    assert.equal(r.headers.location.value, uri + "/");
+  }
   for (const uri of ["/brightx", "/bright.html", "/bright/assets/../secret", "/bright/index.php", "/bright/a b/", "/bright/sims/../secret", "/bright/sims/a/b/c.js", "/bright/sims/phet/ohms-law/../x_en.html", "/bright/sims/phet/ohms-law/1.4.12/other.js"]) {
     const r = await bright(event(uri));
     assert.equal(r.statusCode, 404, uri);

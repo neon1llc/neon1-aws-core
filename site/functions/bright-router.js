@@ -90,6 +90,11 @@ async function handler(event) {
   // goes to the same path on the apex
   if (host === "www.neon1.tech" || host === "mta-sts.neon1.tech") return redirect("https://neon1.tech" + uri + query(request));
   if (uri === "/bright") return redirect("/bright/" + query(request));
+  // The walkthroughs are a page of their own beside the app, and bright's addresses inside them sit under it
+  if (/^\/bright\/live(\/([\w.-]+\/)*)?$/.test(uri)) {
+    request.uri = "/bright/live.html";
+    return request;
+  }
   // Built files: hashed scripts and styles, and fonts
   if (/^\/bright\/(assets|fonts)\/[a-zA-Z0-9._-]+$/.test(uri)) return request;
   // A sim's files, one folder deep
@@ -105,5 +110,7 @@ async function handler(event) {
     request.uri = "/bright/index.html";
     return request;
   }
+  // An address typed or shared without its last slash gets it. A dot may be in a lesson's name, never in another page's
+  if (/^\/bright\/(courses\/([\w-]+\/)+[\w.-]+(\/[\w-]+)?|([\w-]+\/)*[\w-]+)$/.test(uri)) return redirect(uri + "/" + query(request));
   return notFound();
 }

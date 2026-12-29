@@ -17,12 +17,13 @@ DOCKER_RUN     := docker run --rm -u "$$(id -u):$$(id -g)" -v "$(CURDIR):/src" -
 
 .DEFAULT_GOAL := help
 .PHONY: dev-status dev-stop dev-lift dev-guard-test dev-guard-check
+.PHONY: audit headers
 .PHONY: help check fmt fmt-check validate test lint sec secrets dev-router plan apply stack account
 
 
 ##@ Checks
 
-check: fmt-check validate test lint sec secrets ## Run every static check
+check: fmt-check validate test lint sec secrets audit ## Run every static check
 
 fmt: ## Format all Terraform files
 	terraform fmt -recursive
@@ -42,7 +43,7 @@ dev-router: node_modules ## Rebuild site/functions/dev-router.js from the live r
 
 test: node_modules ## Run Terraform validation tests and the site function fixtures
 	node site/functions/build-dev.mjs --check
-	node --test site/functions/test/routers.test.mjs site/functions/test/dev-auth.test.mjs site/functions/test/not-found-edge.test.mjs
+	node --test site/functions/test/routers.test.mjs site/functions/test/maintenance.test.mjs site/functions/test/dev-auth.test.mjs site/functions/test/not-found-edge.test.mjs
 	python3 scripts/test-iam-guards.py
 	node --test account/uptime-alert/index.test.mjs
 	node --test dev-guard/lambda/estimate.test.mjs dev-guard/lambda/meter.test.mjs dev-guard/lambda/stop.test.mjs dev-guard/lambda/index.test.mjs
@@ -86,6 +87,12 @@ secrets: ## Scan the git history for secrets with gitleaks
 		$(DOCKER_RUN) $(GITLEAKS_IMAGE) git --redact --no-banner /src; \
 	fi
 
+audit: ## Fail on a known serious flaw in the build tools
+	npm audit --audit-level=high
+
+headers: ## Check the live site's security headers
+	scripts/check-headers.sh
+
 
 ##@ Stacks
 
@@ -99,8 +106,13 @@ apply: stack account ## Apply the saved plan for one stack: make apply STACK=sit
 	@test -f $(STACK)/$(PLAN) || { echo "apply: run make plan STACK=$(STACK) first"; exit 1; }
 	@terraform -chdir=$(STACK) apply -input=false $(PLAN); \
 	status=$$?; \
+	mkdir -p "$(dir $(APPLY_LOG))"; \
+	echo "$$(date -u +%Y-%m-%dT%H:%M:%SZ) $(STACK) $$(git describe --always --dirty --abbrev=12 --exclude '*') exit=$$status" >> "$(APPLY_LOG)"; \
 	rm -f $(STACK)/$(PLAN); \
 	exit $$status
+
+# One line per apply by hand: when, which stack, which commit (-dirty if the tree had changes), and how it ended
+APPLY_LOG ?= $(HOME)/.local/state/neon1/terraform-applies.log
 
 # The account every plan and apply must run in: EXPECTED_ACCOUNT, else the untracked .expected-account
 # file. The credentials in the environment must belong to it before Terraform starts
