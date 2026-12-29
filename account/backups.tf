@@ -1,4 +1,4 @@
-# account/backups.tf - Daily backups of 1NEON production's data, in a vault that refuses early deletion, each copied
+# account/backups.tf - Daily backups of 1NEON's and bright's production data, in a vault that refuses early deletion, each copied
 # to the backup account (made by backup-account/, which applies first).
 
 
@@ -19,7 +19,25 @@ module "backup" {
     "arn:aws:dynamodb:us-east-1:${local.account}:table/1neon-prod",
     "arn:aws:s3:::neon1-1neon-docs-prod",
     "arn:aws:s3:::neon1-1neon-records-prod",
+    # Its records only: bright's file bucket has no versions, which AWS Backup needs, so an erased file really goes
+    "arn:aws:dynamodb:us-east-1:${local.account}:table/bright-prod",
   ]
+}
+
+
+# The backup account may send a copy back in, to be restored here, and nothing else
+resource "aws_backup_vault_policy" "backup" {
+  backup_vault_name = module.backup.vault_name
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { AWS = "arn:aws:iam::${local.backup_account}:root" }
+      Action    = "backup:CopyIntoBackupVault"
+      Resource  = "*"
+    }]
+  })
 }
 
 
