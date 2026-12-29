@@ -210,6 +210,13 @@ data "aws_iam_policy_document" "boundary_portal_dev" {
     resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/${local.portal_dev}*"]
   }
 
+  # Its table's change stream, read only, for the locked copy of the audit trail
+  statement {
+    sid       = "Stream"
+    actions   = ["dynamodb:DescribeStream", "dynamodb:GetRecords", "dynamodb:GetShardIterator", "dynamodb:ListStreams"]
+    resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/${local.portal_dev}/stream/*"]
+  }
+
   statement {
     sid = "Objects"
     actions = [

@@ -21,6 +21,13 @@ data "aws_iam_policy_document" "boundary_portal" {
     resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/${local.portal_prefix}*"]
   }
 
+  # Its table's change stream, read only, for the locked copy of the audit trail
+  statement {
+    sid       = "Stream"
+    actions   = ["dynamodb:DescribeStream", "dynamodb:GetRecords", "dynamodb:GetShardIterator", "dynamodb:ListStreams"]
+    resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/${local.portal_prefix}/stream/*"]
+  }
+
   # The shared AI credit ledger (one table per stage, neon1-credits-<stage>): reads, and appends of entries. It is shared with
   # Bright and admin, so one account has one balance; 1NEON's Neo and Trin charge it. No table management
   statement {
