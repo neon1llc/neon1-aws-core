@@ -156,6 +156,8 @@ async function handler(event) {
       request.uri = "/bright/index.html";
       return request;
     }
+    // No last slash: added, as bright-router.js does
+    if (/^\/bright\/(courses\/([\w-]+\/)+[\w.-]+|([\w-]+\/)*[\w-]+)$/.test(uri)) return go(uri + "/");
     return closed();
   }
   // Visit counting: only the collector's two public routes, under their own path there
