@@ -29,3 +29,40 @@ run "site_bucket_blocks_public_access" {
     error_message = "The production site origin must block all public bucket access paths."
   }
 }
+
+# Off, the site deploys before bright's production stack exists and reads none of its parameters
+run "bright_off" {
+  command = plan
+
+  variables {
+    expected_account_id = "000000000000"
+    bright              = false
+  }
+
+  assert {
+    condition     = [for b in aws_cloudfront_distribution.site.ordered_cache_behavior : b.path_pattern if startswith(b.path_pattern, "/bright")] == ["/bright/maintenance.*", "/bright", "/bright/*"]
+    error_message = "With bright off, its address must show the maintenance page and nothing else."
+  }
+}
+
+# CloudFront takes the first matching behavior, so the narrower bright patterns must come first
+run "bright_routes_in_order" {
+  command = plan
+
+  variables {
+    expected_account_id = "000000000000"
+    bright              = true
+  }
+
+  assert {
+    condition = [for b in aws_cloudfront_distribution.site.ordered_cache_behavior : b.path_pattern if startswith(b.path_pattern, "/bright")] == [
+      "/bright/api/*", "/bright/sims/phet/*", "/bright/sims/*", "/bright*",
+    ]
+    error_message = "bright's behaviors must run API, PhET sims, sims, then the app."
+  }
+
+  assert {
+    condition     = one([for b in aws_cloudfront_distribution.site.ordered_cache_behavior : b.viewer_protocol_policy if b.path_pattern == "/bright/api/*"]) == "https-only"
+    error_message = "bright's API must refuse plain HTTP."
+  }
+}

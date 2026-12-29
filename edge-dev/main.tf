@@ -46,10 +46,10 @@ locals {
       ["media-src 'self' blob: ${local.bright_files}", "connect-src 'self' ${local.bright_files} wss://*.livekit.cloud https://*.livekit.cloud", "upgrade-insecure-requests"],
     ))
     # Bright's simulations (pinned Chalk & Code sims): embedded by Bright's own pages only. A few sims carry inline styles
-    bright_sims = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'; upgrade-insecure-requests"
+    bright_sims = "sandbox allow-scripts; default-src 'self'; script-src 'self' https://dev.neon1.tech; style-src 'self' https://dev.neon1.tech 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'; upgrade-insecure-requests"
     # PhET's sims, pinned by checksum in neon1-bright: each build is one file with inline scripts, and newer builds compile
     # code at load, so this path alone allows both. Nothing may load from or report to another site, which also stops PhET's own analytics
-    bright_phet = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'; upgrade-insecure-requests"
+    bright_phet = "sandbox allow-scripts; default-src 'self'; script-src 'self' https://dev.neon1.tech 'unsafe-inline' 'unsafe-eval'; style-src 'self' https://dev.neon1.tech 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'; upgrade-insecure-requests"
     # The portal also loads Cloudflare Turnstile, the bot check on its sign-up form (script and its frame)
     portal = join("; ", concat(
       [for d in local.csp_common : d == "script-src 'self'" ? "script-src 'self' https://challenges.cloudflare.com" : d],
@@ -182,7 +182,7 @@ resource "aws_cloudfront_origin_request_policy" "amplify_dev" {
   cookies_config {
     cookie_behavior = "whitelist"
     cookies {
-      items = ["amplify_consent", "neon1_device", "neon1_privacy"]
+      items = ["amplify_consent", "neon1_device", "neon1_device_request", "neon1_privacy"]
     }
   }
 
@@ -263,6 +263,21 @@ resource "aws_cloudfront_function" "dev_router" {
   code    = file("${path.module}/../site/functions/dev-router.js")
 
   key_value_store_associations = [aws_cloudfront_key_value_store.dev.arn]
+}
+
+
+# The live maintenance page's two functions (site/maintenance.tf); the page reads dev's store
+resource "aws_cloudfront_function" "maintenance" {
+  for_each = { page = "maintenance", files = "maintenance-files" }
+
+  name    = "neon1-${each.value}-dev"
+  runtime = "cloudfront-js-2.0"
+  comment = "dev.neon1.tech/maintenance/<product>/: the maintenance page's ${each.key}"
+  publish = true
+  # Without whole-line comments and empty lines, as in site/maintenance.tf
+  code = replace(file("${path.module}/../site/functions/${each.value}.js"), "/(?m)^[ \\t]*(//.*)?\\n/", "")
+
+  key_value_store_associations = each.key == "page" ? [aws_cloudfront_key_value_store.dev.arn] : []
 }
 
 
@@ -392,6 +407,28 @@ resource "aws_cloudfront_distribution" "dev" {
         event_type   = "origin-request"
         lambda_arn   = aws_lambda_function.dev_auth.qualified_arn
         include_body = true
+      }
+    }
+  }
+
+  # Each product's maintenance page, at /maintenance/<product>/, to look at while its own paths hold the real thing.
+  # The functions answer every request themselves; the page only to signed-in devices
+  dynamic "ordered_cache_behavior" {
+    # A list, since CloudFront takes the first match and a map would sort the wider pattern first
+    for_each = [["/maintenance/*maintenance.*", "files"], ["/maintenance", "page"], ["/maintenance/*", "page"]]
+    content {
+      path_pattern               = ordered_cache_behavior.value[0]
+      target_origin_id           = "s3-dev"
+      viewer_protocol_policy     = "redirect-to-https"
+      allowed_methods            = ["GET", "HEAD"]
+      cached_methods             = ["GET", "HEAD"]
+      compress                   = true
+      cache_policy_id            = local.caching_optimized_policy
+      response_headers_policy_id = aws_cloudfront_response_headers_policy.dev["site"].id
+
+      function_association {
+        event_type   = "viewer-request"
+        function_arn = aws_cloudfront_function.maintenance[ordered_cache_behavior.value[1]].arn
       }
     }
   }

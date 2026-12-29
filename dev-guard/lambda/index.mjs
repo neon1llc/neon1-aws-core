@@ -1,9 +1,10 @@
-// dev-guard/lambda/index.mjs - Every five minutes, estimates what dev has cost from its usage counts, sends a
-// phone alert at each amount passed. It never stops dev by itself; `make dev-stop` does that by hand. Billing
+// dev-guard/lambda/index.mjs - Every five minutes, estimates what dev has cost from its usage counts, checks the month against
+// the bill, and sends a phone alert at each amount passed. It never stops dev by itself; `make dev-stop` does that by hand. Billing
 // data runs hours late; usage counts don't.
 //
 // scripts/dev-guard.sh sends the requests a person makes: status, stop, lift and test.
 
+import { BudgetsClient, DescribeBudgetCommand } from "@aws-sdk/client-budgets";
 import { CloudWatchClient, GetMetricStatisticsCommand } from "@aws-sdk/client-cloudwatch";
 import { DescribeRuleCommand, DisableRuleCommand, EnableRuleCommand, EventBridgeClient } from "@aws-sdk/client-eventbridge";
 import { AttachRolePolicyCommand, AttachUserPolicyCommand, DetachRolePolicyCommand, DetachUserPolicyCommand, IAMClient, ListAttachedRolePoliciesCommand } from "@aws-sdk/client-iam";
@@ -17,6 +18,7 @@ import { poolAlert } from "./pool.mjs";
 import { lift, stop } from "./stop.mjs";
 
 const config = JSON.parse(process.env.CONFIG ?? "{}");
+const billing = new BudgetsClient({ region: "us-east-1" });
 const cloudwatch = new CloudWatchClient({});
 const events = new EventBridgeClient({});
 const iam = new IAMClient({});
@@ -66,26 +68,57 @@ export async function usage(now) {
 }
 
 
+// --- The bill ---
+
+
+// What AWS has billed dev this month, from the neon1-dev budget: every service, up to a day late. Nothing on the month's first
+// day, when the budget may still hold last month's total, and nothing when it can't be read; the usage estimate stands then
+export async function billed(now) {
+  if (now.getUTCDate() === 1) return undefined;
+  try {
+    const { Budget } = await billing.send(new DescribeBudgetCommand({ AccountId: config.account, BudgetName: config.budget }));
+    const usd = Number(Budget?.CalculatedSpend?.ActualSpend?.Amount ?? NaN);
+    return Number.isFinite(usd) ? usd : undefined;
+  } catch (error) {
+    console.error("The bill can't be read", error?.name);
+    return undefined;
+  }
+}
+
+
 // --- Stopping and lifting ---
 
 
-const attach = (roles) => Promise.all(roles.map((RoleName) => iam.send(new AttachRolePolicyCommand({ RoleName, PolicyArn: config.denyApp }))));
+// Something already detached, or a role or rule since deleted, counts as done
+const gone = (error) => { if (error.name !== "NoSuchEntityException" && error.name !== "ResourceNotFoundException") throw error; };
 
-// Something already detached counts as done
-const gone = (error) => { if (error.name !== "NoSuchEntityException") throw error; };
+// Tries every identity before it reports a failure, so one bad name never leaves the rest of dev running
+const attach = async (roles) => {
+  const tried = await Promise.allSettled(roles.map((RoleName) => iam.send(new AttachRolePolicyCommand({ RoleName, PolicyArn: config.denyApp })).catch(gone)));
+  return tried.flatMap((one, i) => one.status === "rejected" ? [`${roles[i]}: ${one.reason?.message ?? one.reason}`] : []);
+};
+
+// The admin user and the daily role lose dev's data and functions. Neither may be missing, so nothing is skipped
+const attachOperators = async () => {
+  const tried = await Promise.allSettled([
+    iam.send(new AttachUserPolicyCommand({ UserName: config.operator, PolicyArn: config.denyOperator })),
+    iam.send(new AttachRolePolicyCommand({ RoleName: config.operatorRole, PolicyArn: config.denyOperator })),
+  ]);
+  return tried.flatMap((one, i) => one.status === "rejected" ? [`${[config.operator, config.operatorRole][i]}: ${one.reason?.message ?? one.reason}`] : []);
+};
 
 const detach = (roles) => Promise.all(roles.map((RoleName) => iam.send(new DetachRolePolicyCommand({ RoleName, PolicyArn: config.denyApp })).catch(gone)));
 
 // Which rules are on now, so a lift turns on only those
 const running = async (rules) => {
   const on = [];
-  for (const Name of rules) if ((await events.send(new DescribeRuleCommand({ Name }))).State === "ENABLED") on.push(Name);
+  for (const Name of rules) if ((await events.send(new DescribeRuleCommand({ Name })).catch(gone))?.State === "ENABLED") on.push(Name);
   return on;
 };
 
 const pause = async (rules) => { for (const Name of rules) await events.send(new DisableRuleCommand({ Name })); };
 
-const resume = (rules) => Promise.all(rules.map((Name) => events.send(new EnableRuleCommand({ Name }))));
+const resume = (rules) => Promise.all(rules.map((Name) => events.send(new EnableRuleCommand({ Name })).catch(gone)));
 
 async function denied(RoleName) {
   const out = await iam.send(new ListAttachedRolePoliciesCommand({ RoleName }));
@@ -99,12 +132,13 @@ const steps = {
   resume,
   save: (state) => save(state),
   deny: async () => {
-    await attach(config.roles);
-    await iam.send(new AttachUserPolicyCommand({ UserName: config.operator, PolicyArn: config.denyOperator }));
+    const failed = [...await attach(config.roles), ...await attachOperators()];
+    if (failed.length) throw new Error(`Not stopped: ${failed.join(", ")}`);
   },
   allow: async () => {
     await detach(config.roles);
     await iam.send(new DetachUserPolicyCommand({ UserName: config.operator, PolicyArn: config.denyOperator })).catch(gone);
+    await iam.send(new DetachRolePolicyCommand({ RoleName: config.operatorRole, PolicyArn: config.denyOperator })).catch(gone);
   },
 };
 
@@ -131,13 +165,13 @@ async function pools(month, now) {
   return config.pools.map(([id, name, limit]) => ({ id, name, spent: micro / 1e6, limit: totals({ ...part(state, id), spent: micro }, baseOf({ limit }, month), now).limit / 1e6 }));
 }
 
-// The month's estimate, for admin; written when it moves by a cent
-async function share(month, dollars, now) {
+// The month's total, for admin, and whether it is AWS's bill or the estimate; written when it moves by a cent
+async function share(month, { month: dollars, billed: fromBill }, now) {
   try {
     const micro = Math.round(dollars * 1e6);
     const seen = (await db.send(new GetCommand({ TableName: config.meter, Key: { pk: "DEV", sk: month } }))).Item;
-    if (seen && Math.abs(seen.micro - micro) < 1e4) return;
-    await db.send(new PutCommand({ TableName: config.meter, Item: { pk: "DEV", sk: month, micro, at: now.toISOString() } }));
+    if (seen && Math.abs(seen.micro - micro) < 1e4 && Boolean(seen.billed) === fromBill) return;
+    await db.send(new PutCommand({ TableName: config.meter, Item: { pk: "DEV", sk: month, micro, billed: fromBill, at: now.toISOString() } }));
   } catch (error) {
     console.error("Estimate not shared", error?.name);
   }
@@ -208,7 +242,8 @@ export async function handler(event = {}) {
   // Stop, then lift, the throwaway role and rule only, reading the result back
   if (event.do === "test") {
     if (event.hold) {
-      await attach([config.canary.role]);
+      const failed = await attach([config.canary.role]);
+      if (failed.length) throw new Error(`Not stopped: ${failed.join(", ")}`);
       const paused = await running([config.canary.rule]);
       await pause(paused);
       return { denied: await denied(config.canary.role), paused };
@@ -242,13 +277,15 @@ export async function handler(event = {}) {
   return done;
 }
 
-// What dev has spent and the amounts that alert; the estimate goes to the log and to admin
+// What dev has spent and the amounts that alert; the total goes to the log and to admin. The estimate counts six kinds of
+// use, so the month is the bill once that is higher
 async function measure(day, now, state) {
   const month = day.slice(0, 7);
-  const spent = estimate(await usage(now));
+  const [counted, bill = 0] = await Promise.all([usage(now).then(estimate), billed(now)]);
+  const spent = { ...counted, month: Math.max(counted.month, bill), billed: bill > counted.month };
   const limits = { day: config.day, month: limitFor(month, config.month) + (await additions(month, now)), told: await toldOn(day) };
-  console.log(JSON.stringify({ event: "estimate", today: spent.today, month: spent.month, byKind: spent.byKind, stopped: !!state.stopped }));
-  await share(month, spent.month, now);
+  console.log(JSON.stringify({ event: "estimate", today: spent.today, month: spent.month, estimated: counted.month, billed: spent.billed, byKind: spent.byKind, stopped: !!state.stopped }));
+  await share(month, spent, now);
   return { spent, limits };
 }
 

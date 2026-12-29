@@ -5,7 +5,7 @@ Watches what dev costs and alerts the phone. It never stops dev by itself, and i
 | Amount | What happens | Read from |
 | --- | --- | --- |
 | $0.25, $0.50, and $1.00 in a UTC day | Phone alert and email | Usage counts, every five minutes |
-| $5 in a month ($41 for December 2026) | Phone alert and email, once a day | Usage counts, every five minutes |
+| $5 in a month ($60 for December 2026) | Phone alert and email, once a day | The `neon1-dev` budget (AWS's bill, up to a day late) or the usage estimate, whichever is higher |
 
 `make dev-status` shows today's estimate and what it was spent on.
 
@@ -31,11 +31,11 @@ If the meter can't be read, replays, seeding, and evals wait, and deploys go ahe
 
 ## Stop dev by hand
 
-`make dev-stop` is for a runaway cost that can't be ended at its source. It denies every dev role all AWS access, pauses dev's schedules, and denies the admin user dev's tables, functions, and uploads. Data stays as it is. `make dev-lift` starts dev again, also after a stop that failed partway.
+`make dev-stop` is for a runaway cost that can't be ended at its source. It denies every dev role all AWS access, pauses dev's schedules, and denies the admin user and the `daily-operator` role dev's tables, functions, and uploads. Tally's rows from the Mac keep arriving. Apply `account` before this stack: it names `daily-operator`. Data stays as it is. `make dev-lift` starts dev again, also after a stop that failed partway.
 
 ## What it can't see
 
-S3 requests and CloudFront key-value calls have no free usage counts. On December 22, with more than 50 deploys, they cost $0.83. The `neon1-dev-daily` budget emails about them the next day. Bedrock has its own budgets and stop in `account/`.
+S3 requests and CloudFront key-value calls have no free usage counts. On December 22, with more than 50 deploys, they cost $0.83. The monthly total has them once AWS bills them; the daily alerts never do. The `neon1-dev-daily` budget emails about them the next day. Bedrock has its own budgets and stop in `account/`.
 
 ## Keep it right
 

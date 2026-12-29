@@ -10,7 +10,7 @@
 set -euo pipefail
 
 product="${1:-}" action="${2:-status}"
-[[ "$product" =~ ^[a-z0-9]+$ ]] || { sed -n '3,4p' "$0" >&2; exit 2; }
+[[ "$product" =~ ^[A-Za-z0-9]+$ ]] || { sed -n '3,4p' "$0" >&2; exit 2; }
 shift $(( $# > 1 ? 2 : 1 ))
 name="${STORE:-neon1-site-release}" key="maintenance:$product"
 

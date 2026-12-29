@@ -81,7 +81,7 @@ data "aws_iam_policy_document" "boundary_portal" {
   # Invites and account switches in 1NEON's user pool only
   statement {
     sid       = "Directory"
-    actions   = ["cognito-idp:AdminGetUser", "cognito-idp:AdminCreateUser", "cognito-idp:AdminDisableUser", "cognito-idp:AdminEnableUser", "cognito-idp:AdminUserGlobalSignOut", "cognito-idp:AdminSetUserMFAPreference", "cognito-idp:AdminDeleteUser"]
+    actions   = ["cognito-idp:AdminGetUser", "cognito-idp:AdminCreateUser", "cognito-idp:AdminDisableUser", "cognito-idp:AdminEnableUser", "cognito-idp:AdminUserGlobalSignOut", "cognito-idp:AdminSetUserMFAPreference", "cognito-idp:AdminDeleteUser", "cognito-idp:AdminListGroupsForUser"]
     resources = ["arn:aws:cognito-idp:us-east-1:${local.account}:userpool/${var.portal_user_pool_id}"]
   }
 
@@ -268,6 +268,13 @@ data "aws_iam_policy_document" "boundary_amplify_dev" {
     sid       = "Pipeline"
     actions   = ["states:StartExecution", "lambda:InvokeFunction"]
     resources = ["arn:aws:states:us-east-1:${local.account}:stateMachine:neon1-amplify-dev-*", "arn:aws:lambda:us-east-1:${local.account}:function:neon1-amplify-dev-*"]
+  }
+
+  # A summary rebuild that keeps failing waits in its own queue
+  statement {
+    sid       = "RebuildQueue"
+    actions   = ["sqs:SendMessage"]
+    resources = ["arn:aws:sqs:us-east-1:${local.account}:neon1-amplify-dev-insights-rebuild-dlq"]
   }
 
   # The human check: the API asks it to remember a browser after an emailed code
