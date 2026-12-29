@@ -1,5 +1,5 @@
 # github/main.tf - GitHub Actions access to AWS through OIDC: no stored keys, and each role
-# trusts only one repository's main branch.
+# trusts only one repository's main branch, or its version tags where only a tag may change production.
 
 
 # The account ID for ARNs, and the repository each role trusts
@@ -34,7 +34,7 @@ resource "aws_iam_openid_connect_provider" "github" {
 # Pushes to main only. Pull requests, other branches and environments get a
 # different subject claim and can't assume any of these roles
 data "aws_iam_policy_document" "trust" {
-  for_each = local.repos
+  for_each = { for name, repo in local.repos : name => repo if name != "terraform" }
 
   statement {
     actions = ["sts:AssumeRoleWithWebIdentity"]
@@ -54,6 +54,31 @@ data "aws_iam_policy_document" "trust" {
       test     = "StringEquals"
       variable = "${local.oidc_host}:sub"
       values   = ["repo:${each.value}:ref:refs/heads/main"]
+    }
+  }
+}
+
+
+# This repository's applies: version tags only, so a push to main can't change production
+data "aws_iam_policy_document" "trust_release" {
+  statement {
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+
+    principals {
+      type        = "Federated"
+      identifiers = [aws_iam_openid_connect_provider.github.arn]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "${local.oidc_host}:aud"
+      values   = ["sts.amazonaws.com"]
+    }
+
+    condition {
+      test     = "StringLike"
+      variable = "${local.oidc_host}:sub"
+      values   = ["repo:${local.repos.terraform}:ref:refs/tags/v*"]
     }
   }
 }

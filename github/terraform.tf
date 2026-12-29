@@ -6,7 +6,7 @@
 resource "aws_iam_role" "terraform" {
   name               = "github-neon1-infra-terraform"
   description        = "GitHub Actions Terraform runs for ${local.repos.terraform}"
-  assume_role_policy = data.aws_iam_policy_document.trust["terraform"].json
+  assume_role_policy = data.aws_iam_policy_document.trust_release.json
 }
 
 
