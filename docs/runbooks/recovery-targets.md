@@ -8,6 +8,9 @@ How soon each service should be back, and how much recent data a failure could c
 | 1NEON, a bad release | 1 hour | None | Pause or cut off first, then ship the earlier release | Pause 17 seconds, cut off 13 seconds, earlier release live in 20 seconds after a 16-minute check run (dev, December 25, 2026) |
 | 1NEON, damaged or deleted data | 4 hours | 5 minutes | Point-in-time restore to a side table, compare, then switch | Under 12 minutes for 398 MB and 282,000 items (dev, December 25, 2026). A production copy was restored on December 26, 2026 |
 | 1NEON, the table or a bucket lost | 1 day | 1 day | Restore the daily backup, or its copy in the backup account (`account/backups.tf`) | From an AWS Backup: 8 minutes for a table of 104 MB and 289,594 items, 16 minutes for 300 files, 368 MB (dev, December 29, 2026) |
+| bright, damaged data | 4 hours | 5 minutes | Point-in-time restore to a side table, compare, then switch | Not measured. Same method as 1NEON |
+| bright, the table lost | 1 day | 1 day | Restore the daily backup (`account/backups.tf`) | Not measured |
+| Sign-in accounts, all of them | 1 day | Passkeys, passwords, and authenticator codes: AWS can't export them | Make a new pool, then every account from the backed-up tables (1NEON's `scripts/rebuild-sign-ins.mjs`) | Accounts only: 4 made-up people in 6 seconds (dev, December 29, 2026) |
 | Neo's chat | 1 hour | None: it keeps no conversations | Ship the earlier release | 11 seconds each way (dev, December 25, 2026) |
 | Email and phone alerts (notify) | 1 hour | Alerts sent while it's down, and its log | Apply the earlier release | 32 seconds to apply, 55 seconds to go back (dev, December 25, 2026) |
 | Admin | 1 day | 5 minutes | Ship the earlier release, or a point-in-time restore | Not measured |
