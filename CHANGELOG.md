@@ -4,15 +4,27 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 ## Unreleased
 
-- `backup-account/`: a role opened by one Google Workspace account can restore a copy and read it, for an hour at a time, with no stored key. Each sign-in and restore is emailed. Not applied.
+- `backup-account/`: a role opened by one Google Workspace account can restore a copy and read it, for an hour at a time, with no stored key. Each sign-in and restore is emailed. Applied December 29, 2026.
+<<<<<<< HEAD
 - `account/`, `edge-dev/`: development's spending has one definition, the cost category's `development` value, which the $15 budget leaves out and the `neon1-dev` budgets count. It now holds rented job machines and model calls made by hand or by a dev function, as well as the `Environment=dev` tag. About $6 of December 2026 moves. Applied.
+=======
+>>>>>>> origin/dev
 - `account/`: both alert topics share one encryption key, and one alarm watches every function for refused calls. The uptime topic's old key stays until Pradeep agrees to delete it. Not applied.
 - `account/`: the daily operator role works only in us-east-1 and us-east-2. Elsewhere it may tend Lambda@Edge log groups, look without changing anything, and reach Bedrock's US inference regions. Not applied.
 - `account/`: root in use, new users, keys, and sign-in sources, lost second factors, lifted boundaries, organization changes, and changes to the audit trail, its bucket, the state bucket, backups, keys, and the stop policies email the owner directly from topic `neon1-account-security`. The daily operator role can't switch the rules or the topic off. Each address confirms once by email. Not applied.
+
+## v0.18.0 - 2026-12-29
+
+- `github/`: production 1NEON's and Neo's ceilings let them call neon1-verify's production function, for the human check. Neither uses it yet.
+- `github/`: Amplify's production ceiling lets its functions call neon1-verify's production function, for **connect this browser**. Apply after neon1-verify's production stack and before Amplify's.
+- `account/`, `edge-dev/`: development's spending has one definition, the cost category's `development` value, which the $15 budget leaves out and the `neon1-dev` budgets count. It now holds rented job machines and model calls made by hand or by a dev function, as well as the `Environment=dev` tag. About $6 of December 2026 moves. Applied.
 - `dev-guard/`: dev deploys may spend $10 in December 2026. January goes back to $2.50, and December's $60 total stays.
-- `github/`: 1NEON's functions may read their own table's change stream, on dev and in production, and its Terraform role may connect that stream to 1NEON's own functions. Apply before the 1NEON release that copies its audit trail to a locked bucket. Not applied.
-- `credits-dev/`: AI credit entries over seven years old expire, once 1NEON has carried paid balances forward. Not applied.
-- `github/`: neon1-site's two deploy roles may read the site's own stylesheets, so a release can carry earlier ones for recorded visits. Applied for dev's role only.
+- `github/`: Neo's production deploy role may set up the API's access log. Apply before Neo turns it on.
+- `github/`: Amplify's production ceiling covers the visit analysis: the site's own request logs, its lists, evidence, pipeline, and the queue for a failed rebuild.
+- `site/`, `edge-dev/`: the maintenance page and the dev sign-in keep their colors when a browser forces Dark Reader.
+- `github/`: 1NEON's functions may read their own table's change stream, on dev and in production, and its Terraform role may connect that stream to 1NEON's own functions. Apply before the 1NEON release that copies its audit trail to a locked bucket.
+- `credits-dev/`: AI credit entries over seven years old expire, once 1NEON has carried paid balances forward.
+- `github/`: neon1-site's two deploy roles may read the site's own stylesheets, so a release can carry earlier ones for recorded visits.
 
 ## v0.17.0 - 2026-12-29
 
