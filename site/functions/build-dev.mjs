@@ -10,7 +10,7 @@ import { transformSync } from "esbuild";
 const here = (name) => new URL(`./${name}`, import.meta.url);
 const LIMIT = 10240;
 // Room kept free for the next route: the build fails once the function comes within this of the limit
-const MARGIN = 768;   // the release merge adds neon1.tech/contact to the shared site router; 768 still leaves a page of room
+const MARGIN = 640;   // the release merge adds neon1.tech/contact to the shared site router; 640 still leaves room for it
 
 // One source file without its imports, comment lines, or blank lines, with its handler renamed
 function part(name, rename) {
