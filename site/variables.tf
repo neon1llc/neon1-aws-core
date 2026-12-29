@@ -42,5 +42,5 @@ variable "expected_account_id" {
 variable "bright" {
   description = "Route /bright and /bright/api/* to bright's production stack."
   type        = bool
-  default     = false
+  default     = true
 }
