@@ -174,12 +174,12 @@ const chooseStep = (email, session, options) => lead(`Signing in as <b>${esc(ema
 
 // Step two: the code. The account rides along off screen, so a password manager knows whose code it is;
 // Cognito's session string ties the code to the request that sent it
-const codeStep = (email, session, problem = "") => lead(`We sent a code to <b>${esc(email)}</b>.`) + notice(problem) +
+const codeStep = (email, session, problem = "", again = false) => lead(`${again ? "A new code was sent" : "A code was sent"} to <b>${esc(email)}</b>.`) + notice(problem) +
   `<form id="code-form" name="code" method="post">${account(email)}<input type="hidden" name="session" value="${esc(session)}">` +
   '<div class="n1-field"><label for="code">Code</label>' +
   '<input id="code" class="n1-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="12" required autofocus></div>' +
   '<button class="n1-go" type="submit">Sign in</button></form>' +
-  `<nav class="n1-more"><button type="submit" form="code-form" name="again" value="1" formnovalidate>Send a new code</button>${other}</nav>`;
+  `<nav class="n1-more"><button type="submit" form="code-form" name="again" value="new" formnovalidate>Send a new code</button>${other}</nav>`;
 
 
 // --- The handler, built from its dependencies so tests can supply fakes ---
@@ -246,17 +246,17 @@ export function makeHandler({ config, keys, idp, now = () => Date.now() }) {
   const pick = (email, session, method) => respond(email, "SELECT_CHALLENGE", session, { ANSWER: method });
 
   // The card waiting for the mailed code, once Cognito says it sent one
-  function sent(k, email, r) {
+  function sent(k, email, r, again) {
     if (r.ChallengeName !== "EMAIL_OTP" || !r.Session) return first(trouble(), email);
-    return card(codeStep(email, r.Session), pending(k, email, r.Session));
+    return card(codeStep(email, r.Session, "", again), pending(k, email, r.Session));
   }
 
   // Asks Cognito to mail a code. An account with other ways in is asked to pick the emailed one
-  async function send(k, email) {
+  async function send(k, email, again) {
     try {
       let r = await initiate(email, "EMAIL_OTP");
       if (r.ChallengeName === "SELECT_CHALLENGE") r = await pick(email, r.Session, "EMAIL_OTP");
-      return sent(k, email, r);
+      return sent(k, email, r, again);
     } catch (e) {
       return first(trouble(e), email);
     }
@@ -351,7 +351,7 @@ export function makeHandler({ config, keys, idp, now = () => Date.now() }) {
     if (!email) return first();
     if (form.get("machine")) return machine(k, form, email);
     const session = form.get("session") || "";
-    if (form.get("again")) return send(k, email);
+    if (form.get("again")) return send(k, email, form.get("again") === "new");
     if (!session) return begin(k, email);
     const passkey = form.get("passkey");
     if (passkey) {

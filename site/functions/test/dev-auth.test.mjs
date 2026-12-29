@@ -108,6 +108,13 @@ test("the email sends a code; the code step is marked up for password managers",
   assert.ok(!r.body.includes(keys.link));
 });
 
+test("the code step says a code was sent, and says a new one was when it is asked for again", async () => {
+  pool = () => ({ ChallengeName: "EMAIL_OTP", Session: "sess-1" });
+  assert.match((await submit({ username: "a@neon1.example" })).body, />A code was sent to <b>a@neon1\.example<\/b>/);
+  assert.match((await submit({ username: "a@neon1.example", session: "sess-1", again: "1" })).body, />A code was sent to </);
+  assert.match((await submit({ username: "a@neon1.example", session: "sess-1", again: "new" })).body, />A new code was sent to </);
+});
+
 test("an email without a passkey is mailed a code at once, with no passkey offer", async () => {
   called = [];
   pool = (action) => (action === "InitiateAuth" ? { ChallengeName: "SELECT_CHALLENGE", Session: "pick", AvailableChallenges: ["EMAIL_OTP", "PASSWORD"] } : { ChallengeName: "EMAIL_OTP", Session: "sess-2" });
