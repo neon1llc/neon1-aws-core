@@ -254,8 +254,9 @@ resource "aws_cloudwatch_event_rule" "entered" {
   state = "ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS"
 
   event_pattern = jsonencode({
-    detail-type = ["AWS API Call via CloudTrail"]
-    detail      = { eventName = ["AssumeRoleWithSAML", "StartRestoreJob"] }
+    # The console sign-in is the one that names the address it came from; for the first, AWS names only itself
+    detail-type = ["AWS API Call via CloudTrail", "AWS Console Sign In via CloudTrail"]
+    detail      = { eventName = ["AssumeRoleWithSAML", "ConsoleLogin", "StartRestoreJob"] }
   })
 
   depends_on = [aws_iam_role.entry]
@@ -309,6 +310,6 @@ resource "aws_cloudwatch_event_target" "entered" {
       who  = "$.detail.userIdentity.arn"
       name = "$.detail.userIdentity.userName"
     }
-    input_template = "\"neon1's backup account: <what> at <when> UTC from <from> (<who><name>). If this wasn't you or a planned test, change the Google Workspace password and sign out its sessions, then revoke the neon1-emergency role's sessions from the main account. One already open can last an hour more.\""
+    input_template = "\"neon1's backup account: <what> at <when> from <from> (<who><name>). If this wasn't you or a planned test, change the Google Workspace password and sign out its sessions, then revoke the neon1-emergency role's sessions from the main account. One already open can last an hour more.\""
   }
 }
