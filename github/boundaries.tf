@@ -346,6 +346,18 @@ data "aws_iam_policy_document" "boundary_amplify_prod" {
       values   = ["ssm.us-east-1.amazonaws.com"]
     }
   }
+
+  # The connect code, from the one address every neon1 code comes from
+  statement {
+    sid       = "ConnectCodeMail"
+    actions   = ["ses:SendEmail"]
+    resources = ["arn:aws:ses:us-east-1:${local.account}:identity/*", "arn:aws:ses:us-east-1:${local.account}:configuration-set/1neon-prod"]
+    condition {
+      test     = "StringEquals"
+      variable = "ses:FromAddress"
+      values   = ["security@notify.neon1.tech"]
+    }
+  }
 }
 
 # No mail, SMS, or model actions: Amplify drafts outreach but cannot deliver it.
