@@ -61,7 +61,18 @@ data "aws_iam_policy_document" "chat_terraform" {
       "arn:aws:dynamodb:us-east-1:${local.account}:table/${local.chat_prefix}",
       "arn:aws:lambda:us-east-1:${local.account}:function:${local.chat_prefix}",
       "arn:aws:logs:us-east-1:${local.account}:log-group:/aws/lambda/${local.chat_prefix}*",
+      "arn:aws:logs:us-east-1:${local.account}:log-group:/aws/apigateway/${local.chat_prefix}*",
     ]
+  }
+
+  # The API's access log: CloudWatch Logs authorizes log delivery only on "*"
+  statement {
+    sid = "ApiLogDelivery"
+    actions = [
+      "logs:CreateLogDelivery", "logs:GetLogDelivery", "logs:UpdateLogDelivery", "logs:DeleteLogDelivery", "logs:ListLogDeliveries",
+      "logs:PutResourcePolicy", "logs:DescribeResourcePolicies",
+    ]
+    resources = ["*"]
   }
 
   # Service alarms: their email topic, the alarms themselves, and reading alarm state
