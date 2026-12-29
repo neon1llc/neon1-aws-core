@@ -4,5 +4,6 @@ The `credits-dev/` stack creates `neon1-credits-dev`, the append-only AI-credit 
 
 ```sh
 export AWS_PROFILE=neon1
-cd credits-dev && terraform init && terraform plan -out=tfplan && terraform apply tfplan
+make plan STACK=credits-dev
+make apply STACK=credits-dev
 ```

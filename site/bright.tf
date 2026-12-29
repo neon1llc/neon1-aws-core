@@ -1,7 +1,7 @@
 # site/bright.tf - bright at neon1.tech/bright (resources owned by the neon1llc/neon1-bright repo,
 # infra/envs/prod), when var.bright is on. The same routes and headers as edge-dev's bright, without
 # the dev gate and noindex: the API through its secret header, bright's app and sims from bright/ in
-# this stack's bucket, and the pinned PhET sims under their own policy. The behaviors are in main.tf.
+# this stack's bucket, and the pinned PhET sims under their own policy. The behaviors are in distribution.tf.
 
 
 locals {

@@ -4,6 +4,9 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 ## Unreleased
 
+- `site/`, `edge-dev/`, `github/`: each large `main.tf` is split into files named for their purpose, with every block unchanged. Plans are the same as before.
+- `credits-dev/`, `signup-guard-dev/`: they take the expected account like every other stack, so `make plan` works on them. It refused their missing variable before.
+- `make test` fails when the two sign-up guard stacks differ by more than their environment.
 - `edge-dev/`: signed-out dev pages load `/shared/pause-banner.mjs` and any module in `/shared/ui/`, so settings open before sign-in and a new module there needs no change here.
 - `dev-guard/`: the dev stop and the spend estimate cover every dev role, schedule, table, and function in the account, 18 roles more than before (Neo, the human check, Amplify's pipeline, admin's keys and lock). A listed role that no longer exists doesn't stop the rest from being stopped. Not applied.
 - `account/`: the monthly Bedrock limit's description says whom it stops and that the apps have their own caps. Not applied.

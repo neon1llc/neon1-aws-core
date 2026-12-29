@@ -42,4 +42,4 @@ S3 requests and CloudFront key-value calls have no free usage counts. On Decembe
 - `make dev-guard-check` fails when a dev role isn't covered. Run it after adding one, and add new dev tables, functions, and schedules to `main.tf`.
 - `make dev-guard-test` proves the stop by hand and its lift on a throwaway role.
 - `neon1-dev-guard-not-working` emails when the guard has no clean run for 30 minutes.
-- Extend the monthly limits in `edge-dev/main.tf` by November 2027.
+- Extend the monthly limits in `edge-dev/budgets.tf` by November 2027.
