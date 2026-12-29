@@ -106,6 +106,6 @@ async function handler(event) {
     return request;
   }
   // An address typed or shared without its last slash gets it. A dot may be in a lesson's name, never in another page's
-  if (/^\/bright\/(courses\/([\w-]+\/)+[\w.-]+|([\w-]+\/)*[\w-]+)$/.test(uri)) return redirect(uri + "/" + query(request));
+  if (/^\/bright\/(courses\/([\w-]+\/)+[\w.-]+(\/[\w-]+)?|([\w-]+\/)*[\w-]+)$/.test(uri)) return redirect(uri + "/" + query(request));
   return notFound();
 }

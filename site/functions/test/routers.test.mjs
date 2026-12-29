@@ -472,7 +472,7 @@ test("dev: bright routes stay behind the gate and preserve other paths", async (
   // The API answers for itself behind its own behavior
   assert.equal((await dev(devEvent("/bright/api/me"))).statusCode, 404);
   assert.equal((await dev(devEvent("/bright/api/me", { cookies }))).uri, "/bright/api/me");
-  for (const uri of ["/bright/courses", "/bright/signin", "/bright/courses/math/lessons/math.fractions.adding"]) assert.equal((await dev(devEvent(uri, { cookies }))).headers.location.value, uri + "/");
+  for (const uri of ["/bright/courses", "/bright/signin", "/bright/courses/math/lessons/math.fractions.adding", "/bright/courses/math/lessons/math.fractions.adding/practice"]) assert.equal((await dev(devEvent(uri, { cookies }))).headers.location.value, uri + "/");
   for (const uri of ["/bright/assets/../secret", "/bright/index.php", "/bright/a b/", "/bright/sims/../secret", "/bright/sims/a/b/c.js", "/bright/sims/phet/ohms-law/../x_en.html", "/bright/sims/phet/ohms-law/1.4.12/other.js"]) {
     assert.equal((await dev(devEvent(uri, { cookies }))).statusCode, 404);
   }
@@ -492,7 +492,7 @@ test("bright: app routes get the shell, its files and sims pass, and anything el
   }
   assert.equal((await bright(event("/bright/sims/fraction-bars/"))).uri, "/bright/sims/fraction-bars/index.html");
   // A last slash left off is put back
-  for (const uri of ["/bright", "/bright/courses", "/bright/signin", "/bright/courses/math/lessons/math.fractions.adding", "/bright/sims/ramp"]) {
+  for (const uri of ["/bright", "/bright/courses", "/bright/signin", "/bright/courses/math/lessons/math.fractions.adding", "/bright/courses/math/lessons/math.fractions.adding/practice", "/bright/sims/ramp"]) {
     const r = await bright(event(uri));
     assert.equal(r.statusCode, 301, uri);
     assert.equal(r.headers.location.value, uri + "/");
