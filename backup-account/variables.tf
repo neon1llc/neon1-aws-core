@@ -32,6 +32,13 @@ variable "emergency_email" {
   default     = "pradeep@neon1.tech"
 }
 
+# Empty until the Google app exists; the plan stops until it matches
+variable "google_metadata_sha256" {
+  description = "SHA-256 of the reviewed Google SAML metadata in Parameter Store."
+  type        = string
+  default     = ""
+}
+
 variable "monthly_budget_usd" {
   description = "Backup account spend per month that sends an email."
   type        = number

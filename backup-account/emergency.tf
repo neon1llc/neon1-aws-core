@@ -5,7 +5,8 @@
 #
 # Google's side is a custom SAML app: ACS URL https://signin.aws.amazon.com/saml, entity ID urn:amazon:webservices,
 # name ID the primary email, and AWS's Role and RoleSessionName attributes. Its metadata (a public certificate and
-# an address, no secret) is kept in Parameter Store, so an apply without it fails and never removes this way in.
+# an address, no secret) is kept in Parameter Store, and its hash here: everyday roles can write a parameter, and
+# whoever chooses the metadata chooses who may enter. An apply with either missing fails and never removes this way in.
 
 
 # --- Who may enter ---
@@ -22,13 +23,19 @@ resource "aws_iam_saml_provider" "google" {
 
   lifecycle {
     prevent_destroy = true
+
+    precondition {
+      condition     = sha256(nonsensitive(data.aws_ssm_parameter.google.value)) == var.google_metadata_sha256
+      error_message = "Google's metadata in Parameter Store isn't the one reviewed. Compare it with a fresh download from the Google Admin console before changing google_metadata_sha256."
+    }
   }
 
   depends_on = [aws_iam_role.entry]
 }
 
-# One person, by the address Google vouches for, so another Workspace account can't use it. Whether they passed a
-# second step is Google's to enforce: AWS isn't told
+# One person, by the address Google vouches for, so another Workspace user can't use it. A Workspace super admin could
+# reset that person or change what Google sends, so it is only as safe as the Workspace's admins. Whether they passed
+# a second step is Google's to enforce: AWS isn't told
 resource "aws_iam_role" "emergency" {
   provider             = aws.backup
   name                 = "neon1-emergency"
@@ -59,7 +66,7 @@ resource "aws_iam_role" "emergency" {
 # --- What they may do ---
 
 
-# Restored tables and buckets are named neon1-restored-*. Nothing else in the account can be read, changed, or deleted
+# Restore into names that start with neon1-restored-: this role can't read or delete a table or bucket named otherwise
 resource "aws_iam_role_policy" "emergency" {
   provider = aws.backup
   name     = "restore-and-read"
@@ -231,12 +238,14 @@ resource "aws_cloudtrail" "watch" {
   depends_on = [aws_s3_bucket_policy.watch]
 }
 
-# A sign-in sent to another region's address isn't seen here, but a restore is: the vault is in this region, and
-# nothing can be read before one
+# A sign-in sent to another region's address isn't seen here, but a restore is, since the vault is in this region.
+# So delete what was restored as soon as it has been used: until then it can be read without a restore
 resource "aws_cloudwatch_event_rule" "entered" {
   provider    = aws.backup
   name        = "neon1-emergency-used"
   description = "Someone signed in through Google, or started restoring a copy"
+  # CloudTrail counts this sign-in as a read, which a rule leaves out unless told otherwise
+  state = "ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS"
 
   event_pattern = jsonencode({
     detail-type = ["AWS API Call via CloudTrail"]
@@ -255,6 +264,7 @@ resource "aws_sns_topic" "entered" {
   depends_on = [aws_iam_role.entry]
 }
 
+# No condition on which rule: AWS has said EventBridge can't use one with SNS, and a lost notice is worse than a fake one
 resource "aws_sns_topic_policy" "entered" {
   provider = aws.backup
   arn      = aws_sns_topic.entered.arn
@@ -266,7 +276,6 @@ resource "aws_sns_topic_policy" "entered" {
       Principal = { Service = "events.amazonaws.com" }
       Action    = "sns:Publish"
       Resource  = aws_sns_topic.entered.arn
-      Condition = { ArnEquals = { "aws:SourceArn" = aws_cloudwatch_event_rule.entered.arn } }
     }]
   })
 }
@@ -293,6 +302,6 @@ resource "aws_cloudwatch_event_target" "entered" {
       who  = "$.detail.userIdentity.arn"
       name = "$.detail.userIdentity.userName"
     }
-    input_template = "\"neon1's backup account: <what> at <when> UTC from <from> (<who><name>). If this wasn't you or a planned test, change the Google Workspace password and sign out its sessions, then check the restored tables and buckets.\""
+    input_template = "\"neon1's backup account: <what> at <when> UTC from <from> (<who><name>). If this wasn't you or a planned test, change the Google Workspace password and sign out its sessions, then revoke the neon1-emergency role's sessions from the main account. One already open can last an hour more.\""
   }
 }

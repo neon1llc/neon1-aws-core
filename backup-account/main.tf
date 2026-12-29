@@ -189,6 +189,29 @@ resource "aws_iam_role_policy_attachment" "restore" {
   policy_arn = "arn:aws:iam::aws:policy/${each.value}"
 }
 
+# AWS's restore policies can write to any bucket. This keeps files in this account, out of the trail's bucket
+resource "aws_iam_role_policy" "restore_here" {
+  provider = aws.backup
+  name     = "restore-only-here"
+  role     = aws_iam_role.restore.name
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect      = "Deny"
+        Action      = ["s3:PutObject", "s3:DeleteObject", "s3:DeleteObjectVersion"]
+        NotResource = "arn:aws:s3:::neon1-restored-*"
+      },
+      {
+        Effect    = "Deny"
+        Action    = "s3:PutObject"
+        Resource  = "*"
+        Condition = { StringNotEquals = { "aws:ResourceAccount" = aws_organizations_account.backup.id } }
+      },
+    ]
+  })
+}
 
 # For sending a copy back to the main account's vault, to be restored there
 resource "aws_iam_role_policy" "return" {

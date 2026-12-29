@@ -45,7 +45,8 @@ override_resource {
 }
 
 variables {
-  expected_account_id = "000000000000"
+  expected_account_id    = "000000000000"
+  google_metadata_sha256 = "ab6c5f3237f551d208fc2ca5225a4cca20b3fd638794a804f0ed5549d5041734"
 }
 
 run "only_one_google_account_may_enter" {
@@ -84,5 +85,24 @@ run "it_cannot_touch_copies_or_permissions" {
       alltrue([for r in flatten([s.Resource]) : strcontains(r, "neon1-restored-")])
     if anytrue([for a in flatten([s.Action]) : contains(["dynamodb:Scan", "dynamodb:DeleteTable", "s3:GetObject", "s3:DeleteObject", "s3:DeleteBucket"], a)])])
     error_message = "Reading and deleting must stay on neon1-restored-* tables and buckets."
+  }
+}
+
+run "metadata_nobody_reviewed_is_refused" {
+  command = plan
+
+  variables {
+    google_metadata_sha256 = ""
+  }
+
+  expect_failures = [aws_iam_saml_provider.google]
+}
+
+run "a_sign_in_is_noticed" {
+  command = plan
+
+  assert {
+    condition     = aws_cloudwatch_event_rule.entered.state == "ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS"
+    error_message = "The rule must receive read-only events, or a sign-in sends no email."
   }
 }
