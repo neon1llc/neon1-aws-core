@@ -2,7 +2,7 @@
 
 neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH` until the first complete release, v1.0.0 (see neon1's [versioning standard](https://neon1.tech/knowledge/standards/versioning/)). Each release is tagged on the commit that was applied, once every stack's run has passed.
 
-## Unreleased
+## v0.17.0 - 2026-12-29
 
 - CI applies `site` and `dns` only from a version tag that is on `main` and matches the changelog. A push to `main` only plans. `release.yml`, started by hand, makes the tag and starts the apply, so a release or a shutoff needs no Mac. `github/`: the role that applies them trusts version tags and no longer trusts `main`. Apply `github/` before the first tag, or its run is refused.
 - `account/`: bright production's table joins the daily backups, and the backup vault takes copies sent back from the backup account. Not applied.
