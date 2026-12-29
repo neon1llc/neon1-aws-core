@@ -30,10 +30,10 @@ async function open(blob) {
   return Buffer.from(await decrypter.decrypt(readFileSync(file)));
 }
 
-async function rows(TableName) {
+async function rows(TableName, keyNames) {
   const found = new Map();
   for await (const page of paginateScan({ client: ddb }, { TableName, ConsistentRead: true })) {
-    for (const item of page.Items ?? []) found.set(JSON.stringify([item.pk, item.sk]), item);
+    for (const item of page.Items ?? []) found.set(JSON.stringify(keyNames.map((name) => item[name])), item);
   }
   return found;
 }
@@ -91,7 +91,8 @@ try {
     await new Promise((done) => setTimeout(done, 15_000));
   }
 
-  const [live, restored] = [await rows(SOURCE), await rows(TARGET)];
+  const keyNames = keySchema.map((key) => key.AttributeName);
+  const [live, restored] = [await rows(SOURCE, keyNames), await rows(TARGET, keyNames)];
   const missing = [...live.keys()].filter((k) => !restored.has(k)).length;
   const changed = [...restored].filter(([k, item]) => live.has(k) && !isDeepStrictEqual(item, live.get(k))).length;
   const extra = [...restored.keys()].filter((k) => !live.has(k)).length;
