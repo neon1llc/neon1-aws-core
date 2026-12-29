@@ -1,7 +1,7 @@
 # github/modules/app-deploy/main.tf - One app's deploy role in one environment: it plans the app's stack and ships its code.
 #
 # Every role ships function code, routes, and web files. A stack whose function roles carry a permission ceiling also gets
-# new functions, their permissions under that ceiling, schedules, alarms, log settings, and new queues. No role deletes
+# new functions, their permissions under that ceiling, schedules, alarms, and log settings. No role deletes
 # anything but its own state lock, and none can change what holds or guards data: tables, buckets and their rules, sign-in,
 # API authorizers, DNS, mail, CloudFront, trust policies, parameters, and budgets. A plan with any of those stops in the
 # app's own check (scripts/apply-stack.mjs) and is applied by hand.
