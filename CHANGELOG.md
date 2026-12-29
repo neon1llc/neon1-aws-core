@@ -2,6 +2,10 @@
 
 neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH` until the first complete release, v1.0.0 (see neon1's [versioning standard](https://neon1.tech/knowledge/standards/versioning/)). Each release is tagged on the commit that was applied, once every stack's run has passed.
 
+## Unreleased
+
+- `github/`: Amplify's production ceiling lets its functions call neon1-verify's production function, for **connect this browser**. Apply after neon1-verify's production stack and before Amplify's.
+
 ## v0.18.0 - 2026-12-29
 
 - `account/`, `edge-dev/`: development's spending has one definition, the cost category's `development` value, which the $15 budget leaves out and the `neon1-dev` budgets count. It now holds rented job machines and model calls made by hand or by a dev function, as well as the `Environment=dev` tag. About $6 of December 2026 moves. Applied.

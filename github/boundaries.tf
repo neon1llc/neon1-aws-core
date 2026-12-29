@@ -375,6 +375,13 @@ data "aws_iam_policy_document" "boundary_amplify_prod" {
     }
   }
 
+  # The human check: the API asks it about an address before mailing a code, and to remember a browser after one
+  statement {
+    sid       = "HumanCheck"
+    actions   = ["lambda:InvokeFunction"]
+    resources = ["arn:aws:lambda:us-east-1:${local.account}:function:neon1-verify-prod"]
+  }
+
   # The connect code, from the one address every neon1 code comes from
   statement {
     sid       = "ConnectCodeMail"
