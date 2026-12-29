@@ -15,7 +15,9 @@ import crypto from 'crypto';
 var GATE = "n1dev";
 var PREVIEW = "n1preview";
 // The files the not-found page and the sign-in (dev-auth.mjs, with the site's frame) load, all public on neon1.tech
-var PAGE_FILES = /^\/(shared\/(neon1\.css|pairs\.css|not-found\.css|(not-found|rain|sea|site-frame|ui\/(gear|look|pairs|prefs|settings))\.js)|fonts\/[a-z0-9-]+\.woff2|favicon[a-z0-9.-]*|apple-touch-icon(-precomposed)?\.png)$/;
+var PAGE_FILES = /^\/(shared\/(neon1\.css|pairs\.css|not-found\.css|(not-found|rain|sea|site-frame|ui\/[a-z-]+)\.js|pause-banner\.mjs)|fonts\/[a-z0-9-]+\.woff2|favicon[a-z0-9.-]*|apple-touch-icon(-precomposed)?\.png)$/;
+// What a bright sim's page loads: open-source teaching files, nothing about anyone
+var SIM_FILES = /^\/bright\/sims\/[\w-]+\/[\w.-]+\.(js|css)$/;
 // Branch preview names, as the dev deploy writes them (lowercase, digits, and dashes)
 var BRANCH = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
@@ -114,6 +116,8 @@ async function handler(event) {
   if (WEBHOOKS.test(uri) && request.method === "POST") return request;
   if (key.length < 32 || !signedIn(request, key, now)) {
     if (PAGE_FILES.test(uri)) return siteHandler(event);
+    // bright's sims run in a sandbox with an origin of their own, so their scripts are asked for without the cookie
+    if (SIM_FILES.test(uri)) return request;
     if (host !== SB_DEV || key.length < 32) return closed();
     if (uri !== "/__in") return go("https://dev.neon1.tech/__standby");
     var t = param(request, "t").split(".");
@@ -140,16 +144,15 @@ async function handler(event) {
   if (host === "dev.neon1.tech" && (uri === "/bright" || uri.indexOf("/bright/") === 0)) {
     if (uri === "/bright") return go("/bright/");
     if (uri.indexOf("/bright/api/") === 0) return request;
-    if (/^\/bright\/(assets|fonts)\/[a-zA-Z0-9._-]+$/.test(uri)) return request;
-    // The pinned simulations are static files; a sim's folder opens its page
-    if (/^\/bright\/sims\/[a-z0-9-]+\/[a-zA-Z0-9._-]+$/.test(uri)) return request;
+    // The pinned simulations are static files too; a sim's folder opens its page
+    if (/^\/bright\/(assets|fonts|sims\/[\w-]+)\/[\w.-]+$/.test(uri)) return request;
     // PhET sims pinned to their last CC BY 4.0 builds: /bright/sims/phet/<sim>/<version>/<sim>_en.html
-    if (/^\/bright\/sims\/phet\/[a-z0-9-]+\/[0-9]+(\.[0-9]+)*\/[a-z0-9-]+_en\.html$/.test(uri)) return request;
+    if (/^\/bright\/sims\/phet\/[\w-]+\/\d[\d.]*\/[\w-]+_en\.html$/.test(uri)) return request;
     if (/^\/bright\/sims\/[a-z0-9-]+\/$/.test(uri)) {
       request.uri = uri + "index.html";
       return request;
     }
-    if (/^\/bright\/([a-zA-Z0-9._-]+\/)*$/.test(uri)) {
+    if (/^\/bright\/([\w.-]+\/)*$/.test(uri)) {
       request.uri = "/bright/index.html";
       return request;
     }

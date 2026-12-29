@@ -6,6 +6,7 @@ import { test } from "node:test";
 
 // Every @aws-sdk package becomes one whose clients call `aws(command, input)` below
 const NAMES = {
+  "@aws-sdk/client-budgets": ["BudgetsClient", "DescribeBudgetCommand"],
   "@aws-sdk/client-cloudwatch": ["CloudWatchClient", "GetMetricStatisticsCommand"],
   "@aws-sdk/client-eventbridge": ["EventBridgeClient", "DescribeRuleCommand", "DisableRuleCommand", "EnableRuleCommand"],
   "@aws-sdk/client-iam": ["IAMClient", "AttachRolePolicyCommand", "AttachUserPolicyCommand", "DetachRolePolicyCommand", "DetachUserPolicyCommand", "ListAttachedRolePoliciesCommand"],
@@ -18,7 +19,7 @@ const code = (names) => names.map((name) => `export class ${name} { constructor(
   + "\nexport const DynamoDBDocumentClient = { from: () => ({ send: (c) => globalThis.aws(c.constructor.name, c.input) }) };";
 registerHooks({ resolve: (name, context, next) => NAMES[name] ? { url: `data:text/javascript,${encodeURIComponent(code(NAMES[name]))}`, shortCircuit: true } : next(name, context) });
 
-process.env.CONFIG = JSON.stringify({ tables: ["t"], functions: {}, apis: [], distributions: [], roles: ["dev-role"], rules: ["a", "b"], operator: "me", denyApp: "deny", denyOperator: "deny-me", canary: { role: "canary", rule: "canary" }, state: "/state", meter: "meter", notify: "notify", day: [0.25], month: { default: 5 }, devBudgets: [], credits: "credits", admin: "https://admin/#financials", pools: [["free-ai", "Free AI use", { default: 15e6 }]] });
+process.env.CONFIG = JSON.stringify({ tables: ["t"], functions: {}, apis: [], distributions: [], roles: ["dev-role"], rules: ["a", "b"], operator: "me", operatorRole: "me-daily", denyApp: "deny", denyOperator: "deny-me", canary: { role: "canary", rule: "canary" }, state: "/state", account: "1", budget: "neon1-dev", meter: "meter", notify: "notify", day: [0.25], month: { default: 5 }, devBudgets: [], credits: "credits", admin: "https://admin/#financials", pools: [["free-ai", "Free AI use", { default: 15e6 }]] });
 const { handler } = await import("./index.mjs");
 
 // Two schedules on, a table busy enough to pass $0.25 today, and an `on` hook for a command
@@ -52,6 +53,38 @@ test("a check alerts once a day for each amount", async () => {
   const sent = s.alerts.length;
   await handler();
   assert.equal(s.alerts.length, sent);
+});
+
+// The checks below run on a day the bill counts, and once on the first of a month
+const on = (t, date, usd) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date(date) });
+  const s = dev();
+  const { aws } = globalThis;
+  globalThis.aws = async (name, input) => {
+    if (name !== "DescribeBudgetCommand") return aws(name, input);
+    if (usd === undefined) throw new Error("denied");
+    return { Budget: { CalculatedSpend: { ActualSpend: { Amount: String(usd), Unit: "USD" } } } };
+  };
+  return s;
+};
+
+test("the month is what AWS billed once that is more than the estimate", async (t) => {
+  const s = on(t, "2026-12-15T12:00:00Z", 9);
+  await handler();
+  assert.deepEqual([s.rows.get("DEV|2026-12").micro, s.rows.get("DEV|2026-12").billed], [9e6, true]);
+  assert.equal(s.alerts[0].title, "Dev has passed $5.00 this month");
+  assert.match(s.alerts[0].text, /about \$9\.00/);
+});
+
+test("a smaller bill, one that can't be read, or last month's leaves the estimate", async (t) => {
+  for (const [date, usd] of [["2026-12-15T12:00:00Z", 0.01], ["2026-12-15T12:00:00Z", undefined], ["2027-01-01T12:00:00Z", 60]]) {
+    const s = on(t, date, usd);
+    await handler();
+    const { micro, billed } = s.rows.get(`DEV|${date.slice(0, 7)}`);
+    assert.deepEqual([micro, billed], [7.5e6, false]);
+    assert.match(s.alerts[0].text, /about \$7\.50/);
+    t.mock.timers.reset();
+  }
 });
 
 const MONTH = new Date().toISOString().slice(0, 7);
@@ -143,3 +176,42 @@ for (const during of ["InvokeCommand", "PutCommand", "GetMetricStatisticsCommand
     assert.deepEqual([s.rules.a, s.rules.b, s.param.paused], ["ENABLED", "ENABLED", []]);
   });
 }
+
+test("a stop and a lift reach the daily role as well as the admin user", async () => {
+  dev();
+  const { aws } = globalThis;
+  const calls = [];
+  globalThis.aws = (name, input) => { if (input?.PolicyArn === "deny-me") calls.push(`${name} ${input.UserName ?? input.RoleName}`); return aws(name, input); };
+  await handler({ do: "stop" });
+  await handler({ do: "lift" });
+  assert.deepEqual(calls, ["AttachUserPolicyCommand me", "AttachRolePolicyCommand me-daily", "DetachUserPolicyCommand me", "DetachRolePolicyCommand me-daily"]);
+});
+
+test("a stop reaches the rest of dev when a listed role or rule is gone, and says which role refused", async () => {
+  const s = dev();
+  const { aws } = globalThis;
+  const attached = [];
+  const missing = (name) => { throw Object.assign(new Error("not found"), { name }); };
+  globalThis.aws = async (name, input) => {
+    if (name === "AttachRolePolicyCommand") { if (input.RoleName === "dev-role") missing("NoSuchEntityException"); attached.push(input.RoleName); }
+    if (name === "DescribeRuleCommand" && input.Name === "a") missing("ResourceNotFoundException");
+    return aws(name, input);
+  };
+  await handler({ do: "stop" });
+  assert.deepEqual([attached, s.param.stopped, s.param.paused, s.rules.b], [["me-daily"], true, ["b"], "DISABLED"]);
+  globalThis.aws = async (name, input) => { if (name === "AttachRolePolicyCommand") throw new Error("throttled"); return aws(name, input); };
+  await assert.rejects(handler({ do: "stop" }), /Not stopped: dev-role: throttled/);
+});
+
+test("a dev role that refuses the stop doesn't leave the admin user or the daily role undenied", async () => {
+  dev();
+  const { aws } = globalThis;
+  const attached = [];
+  globalThis.aws = async (name, input) => {
+    if (name === "AttachRolePolicyCommand" && input.RoleName === "dev-role") throw new Error("refused");
+    if (input?.PolicyArn === "deny-me" && name.startsWith("Attach")) attached.push(input.UserName ?? input.RoleName);
+    return aws(name, input);
+  };
+  await assert.rejects(handler({ do: "stop" }), /Not stopped: dev-role: refused/);
+  assert.deepEqual(attached.sort(), ["me", "me-daily"]);
+});

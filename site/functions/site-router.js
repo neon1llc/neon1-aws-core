@@ -64,7 +64,7 @@ function toApex(request) {
 // The standby switch: the "standby" key in the release store names the one screen every address goes to.
 // "on" is the logo alone, at /0.02114327026183836867574769946219965694743118463914; no key, or any other value, is off. A new reason (say
 // /maintenance) is a line here and in standbyFile, a page under standby/, and its name as the key's value.
-// site-router.js, portal-router.js, and catchall.js carry this same block, and a test checks they match
+// site-router.js, portal-router.js, bright-router.js, and catchall.js carry this same block, and a test checks they match
 function standbyPage(v) {
   if (v === "on") return "/0.02114327026183836867574769946219965694743118463914";
   return "";
@@ -111,11 +111,11 @@ async function handler(event) {
     // standby.neon1.tech has nothing while the switch is off; standby-dev always has the default screen
     var now = "/0.02114327026183836867574769946219965694743118463914";
     if (host === "standby.neon1.tech") now = await standbyNow();
-    if (!now) return notFound();
-    var screen = standbyFile(uri);
-    if (screen) { request.uri = screen; return inRelease(request); }
-    if (STANDBY_FILES.test(uri)) return inRelease(request);
-    return toStandby(host, now);
+    var screen = now && standbyFile(uri);
+    if (screen) request.uri = screen;
+    // Switched off, its not-found page still loads its own styles, font, and rain, as on every other name
+    if (screen || (now ? STANDBY_FILES : /^\/(shared|fonts)\//).test(uri)) return inRelease(request);
+    return now ? toStandby(host, now) : notFound();
   }
   // Standby on: every other host and path goes to the screen, except what mail servers and scanners read; dev has no switch
   var page = host === "dev.neon1.tech" ? "" : await standbyNow();

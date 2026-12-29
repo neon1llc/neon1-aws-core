@@ -202,7 +202,7 @@ test("dev: only Stripe's exact webhook POST passes without the cookie", async ()
 test("dev: a stranger gets neon1.tech's not-found page, and only the files it loads", async () => {
   const page = (await site(event("/nope"))).body.data;
   for (const uri of ["/", "/blog/", "/1NEON/", "/1NEON/api/me", "/__preview"]) assert.equal((await dev(devEvent(uri))).body.data, page, uri);
-  for (const uri of ["/shared/neon1.css", "/shared/pairs.css", "/shared/not-found.css", "/shared/not-found.js", "/shared/rain.js", "/shared/sea.js", "/shared/site-frame.js", ...["gear", "look", "pairs", "prefs", "settings"].map((f) => `/shared/ui/${f}.js`)]) assert.equal((await dev(devEvent(uri))).uri, "/releases/aaaaaaaaaaaa" + uri, uri);
+  for (const uri of ["/shared/neon1.css", "/shared/pairs.css", "/shared/not-found.css", "/shared/not-found.js", "/shared/rain.js", "/shared/sea.js", "/shared/site-frame.js", "/shared/pause-banner.mjs", ...["gear", "look", "pairs", "prefs", "privacy-state", "settings"].map((f) => `/shared/ui/${f}.js`)]) assert.equal((await dev(devEvent(uri))).uri, "/releases/aaaaaaaaaaaa" + uri, uri);
   assert.equal((await dev(devEvent("/fonts/figtree-latin-wght-normal.woff2"))).uri, "/fonts/figtree-latin-wght-normal.woff2");
   // Home-screen bookmarks fetch the touch icon without the dev cookie
   for (const uri of ["/apple-touch-icon.png", "/apple-touch-icon-precomposed.png"]) assert.notEqual((await dev(devEvent(uri))).statusCode, 404, uri);
@@ -294,6 +294,9 @@ test("standby off: the standby host has nothing, not the screen, its files, or a
       assert.equal(r.statusCode, 404, uri);
       assert.equal(r.headers["cache-control"].value, "no-store");
     }
+    // The not-found page's own files answer, so it is never bare text
+    for (const uri of ["/shared/neon1.css", "/shared/not-found.css", "/shared/not-found.js", "/shared/rain.js"]) assert.equal((await s(event(uri, { host: "standby.neon1.tech" }))).uri, `/releases/0123456789ab${uri}`);
+    assert.equal((await s(event("/fonts/jetbrains-mono.woff2", { host: "standby.neon1.tech" }))).uri, "/fonts/jetbrains-mono.woff2");
   }
 });
 
@@ -347,6 +350,7 @@ test("standby off: no key, an unknown value, or a failed read changes nothing", 
       ["portal-router.js", event("/1NEON/me"), (r) => r.uri === "/1NEON/index.html"],
       ["catchall.js", event("/x", { host: "t.neon1.tech" }), (r) => r.statusCode === 404],
       ["standby-guard.js", event("/1NEON/api/me"), (r) => r.uri === "/1NEON/api/me"],
+      ["bright-router.js", event("/bright/family/"), (r) => r.uri === "/bright/index.html"],
     ]) assert.ok(expect(await loadWith(file, k)(e)), `${file} ${JSON.stringify(keys)}`);
   }
 });
@@ -356,6 +360,7 @@ test("standby: the switch block is the same in the site router, the portal route
   assert.ok(block("site-router.js"));
   assert.equal(block("portal-router.js"), block("site-router.js"));
   assert.equal(block("catchall.js"), block("site-router.js"));
+  assert.equal(block("bright-router.js"), block("site-router.js"));
 });
 
 test("standby on dev: standby-dev serves the screen itself behind the gate, and the dev host has no standby", async () => {
@@ -401,7 +406,7 @@ test("standby-dev: a dev sign-in carries over with a one-minute pass, and nothin
 
 
 test("the functions never put await inside a call's arguments, which CloudFront Functions reject", () => {
-  for (const f of ["site-router.js", "portal-router.js", "catchall.js", "standby-guard.js", "dev-gate.js", "dev-router.js"]) {
+  for (const f of ["site-router.js", "portal-router.js", "bright-router.js", "catchall.js", "standby-guard.js", "dev-gate.js", "dev-router.js"]) {
     assert.doesNotMatch(readFileSync(new URL(`../${f}`, import.meta.url), "utf8"), /\(\s*await /, f);
   }
 });
@@ -410,7 +415,7 @@ test("the functions never put await inside a call's arguments, which CloudFront 
 // CloudFront has no global `cf`: a function that reads the store must import it, or every request it
 // handles fails. The fake above hides a missing import, so the files are read as text here
 test("every function that reads the store imports cloudfront", () => {
-  for (const name of ["site-router", "portal-router", "catchall", "standby-guard", "dev-router"]) {
+  for (const name of ["site-router", "portal-router", "bright-router", "catchall", "standby-guard", "dev-router"]) {
     const code = readFileSync(new URL(`../${name}.js`, import.meta.url), "utf8");
     if (/\bcf\.kvs\(/.test(code)) assert.match(code, /(^|;)import cf from ?["']cloudfront["'];/m, `${name}.js uses cf without importing it`);
   }
@@ -436,7 +441,7 @@ test("visit counting answers 503 while standby is on", async () => {
   }
 });
 
-test("dev: Bright routes stay behind the gate and preserve other paths", async () => {
+test("dev: bright routes stay behind the gate and preserve other paths", async () => {
   const cookies = { n1dev: await signIn() };
   const course = "/bright/courses/chalk-and-code/";
   const lessons = ["logic-and-circuits.true-or-false.statements", "coding.telling-a-computer.instructions-in-order",
@@ -454,12 +459,15 @@ test("dev: Bright routes stay behind the gate and preserve other paths", async (
   }
   // The pinned sims are static files; a sim's folder opens its page
   for (const uri of ["/bright/sims/fraction-bars/index.html", "/bright/sims/fraction-bars/preview.png", "/bright/sims/lib/p5.min.js"]) {
-    assert.equal((await dev(devEvent(uri))).statusCode, 404);
+    if (!uri.endsWith(".js")) assert.equal((await dev(devEvent(uri))).statusCode, 404);
     assert.equal((await dev(devEvent(uri, { cookies }))).uri, uri);
   }
   assert.equal((await dev(devEvent("/bright/sims/fraction-bars/", { cookies }))).uri, "/bright/sims/fraction-bars/index.html");
   // PhET's pinned builds: one file per sim and version
   assert.equal((await dev(devEvent("/bright/sims/phet/ohms-law/1.4.12/ohms-law_en.html"))).statusCode, 404);
+  // A sandboxed sim asks for its files without the cookie; its page still needs it
+  assert.equal((await dev(devEvent("/bright/sims/lib/sim-kit.js"))).uri, "/bright/sims/lib/sim-kit.js");
+  for (const uri of ["/bright/sims/ramp/", "/bright/sims/ramp/index.html", "/bright/sims/../api/me.js", "/bright/assets/index.js"]) assert.equal((await dev(devEvent(uri))).statusCode, 404, uri);
   assert.equal((await dev(devEvent("/bright/sims/phet/ohms-law/1.4.12/ohms-law_en.html", { cookies }))).uri, "/bright/sims/phet/ohms-law/1.4.12/ohms-law_en.html");
   // The API answers for itself behind its own behavior
   assert.equal((await dev(devEvent("/bright/api/me"))).statusCode, 404);
@@ -468,4 +476,39 @@ test("dev: Bright routes stay behind the gate and preserve other paths", async (
     assert.equal((await dev(devEvent(uri, { cookies }))).statusCode, 404);
   }
   assert.equal((await dev(devEvent("/1NEON/", { cookies }))).uri, "/1NEON/index.html");
+});
+
+
+// --- neon1.tech/bright: bright-router.js, the same paths dev-gate.js lets through, with no gate ---
+
+test("bright: app routes get the shell, its files and sims pass, and anything else is not found", async () => {
+  const bright = loadWith("bright-router.js", {});
+  for (const uri of ["/bright/", "/bright/courses/", "/bright/courses/chalk-and-code/lessons/coding.loops-and-patterns.repeat-blocks/try/", "/bright/family/", "/bright/join/invite/"]) {
+    assert.equal((await bright(event(uri))).uri, "/bright/index.html", uri);
+  }
+  for (const uri of ["/bright/assets/index-abcd.js", "/bright/fonts/figtree-latin-wght-normal.woff2", "/bright/sims/fraction-bars/preview.png", "/bright/sims/lib/p5.min.js", "/bright/sims/phet/ohms-law/1.4.12/ohms-law_en.html"]) {
+    assert.equal((await bright(event(uri))).uri, uri, uri);
+  }
+  assert.equal((await bright(event("/bright/sims/fraction-bars/"))).uri, "/bright/sims/fraction-bars/index.html");
+  for (const uri of ["/brightx", "/bright.html", "/bright/assets/../secret", "/bright/index.php", "/bright/a b/", "/bright/sims/../secret", "/bright/sims/a/b/c.js", "/bright/sims/phet/ohms-law/../x_en.html", "/bright/sims/phet/ohms-law/1.4.12/other.js"]) {
+    const r = await bright(event(uri));
+    assert.equal(r.statusCode, 404, uri);
+    assert.equal(r.headers["cache-control"].value, "no-store");
+    assert.equal(r.body.data, (await site(event("/nope"))).body.data);
+  }
+});
+
+test("bright: the bare path and www redirect keep their query", async () => {
+  const bright = loadWith("bright-router.js", {});
+  assert.equal((await bright(event("/bright", { qs: { code: { value: "abc" } } }))).headers.location.value, "/bright/?code=abc");
+  const r = await bright(event("/bright/family/", { host: "www.neon1.tech", qs: { a: { value: "1" } } }));
+  assert.equal(r.statusCode, 301);
+  assert.equal(r.headers.location.value, "https://neon1.tech/bright/family/?a=1");
+});
+
+test("bright: standby on sends every bright page to the screen", async () => {
+  const bright = loadWith("bright-router.js", { standby: "on" });
+  const r = await bright(event("/bright/family/"));
+  assert.equal(r.statusCode, 302);
+  assert.equal(r.headers.location.value, "https://standby.neon1.tech/0.02114327026183836867574769946219965694743118463914");
 });

@@ -8,39 +8,64 @@ locals {
   notify  = "neon1-notify-prod"
 
   # Every dev role: apps, deployers, and the machine sign-in the test replayer uses. make dev-guard-check
-  # fails when a role tagged Environment=dev is missing
+  # fails when a dev role is missing. The guard's own roles and the spending meter's are left out, or a stop
+  # couldn't be lifted. Checked against the account on 2026-12-28
   roles = [
     "1neon-dev-api", "1neon-dev-auth-trigger", "1neon-dev-machine-auth",
     "bright-dev-api",
-    "neon1-admin-dev-lambda", "neon1-admin-dev-not-found", "neon1-admin-dev-signin-forward",
-    "neon1-amplify-dev-api", "neon1-amplify-dev-lifecycle",
+    "neon1-admin-dev-gate", "neon1-admin-dev-keys", "neon1-admin-dev-lambda", "neon1-admin-dev-lock",
+    "neon1-admin-dev-not-found", "neon1-admin-dev-signin-forward",
+    "neon1-amplify-dev-analyze", "neon1-amplify-dev-api", "neon1-amplify-dev-enrich-bot", "neon1-amplify-dev-enrich-device",
+    "neon1-amplify-dev-enrich-network", "neon1-amplify-dev-enrich-tor", "neon1-amplify-dev-insights", "neon1-amplify-dev-lifecycle",
+    "neon1-amplify-dev-lineage", "neon1-amplify-dev-lists", "neon1-amplify-dev-merge", "neon1-amplify-dev-pending",
+    "neon1-amplify-dev-pipeline", "neon1-amplify-dev-pipeline-schedule", "neon1-amplify-dev-security",
+    "neon1-chat-dev",
     "neon1-dev-auth", "neon1-dev-not-found",
     "neon1-notify-dev", "neon1-notify-dev-inbound",
+    "neon1-verify-dev",
     "github-1neon-dev-deploy", "github-neon1-site-dev-deploy",
   ]
 
+  # Every dev rule that runs on a timer. Rules that wait for a security event (neon1-admin-dev-security*) cost
+  # nothing until one happens, and stay on
   rules = [
     "1neon-dev-outbox", "bright-dev-digest", "bright-dev-retention",
-    "neon1-admin-dev-daily", "neon1-admin-dev-leads",
-    "neon1-amplify-dev-growth-daily", "neon1-amplify-dev-growth-send", "neon1-amplify-dev-raw-expiration",
+    "neon1-admin-dev-daily", "neon1-admin-dev-leads", "neon1-admin-dev-token",
+    "neon1-amplify-dev-growth-daily", "neon1-amplify-dev-growth-send", "neon1-amplify-dev-insights", "neon1-amplify-dev-lists",
+    "neon1-amplify-dev-pipeline-rebuild", "neon1-amplify-dev-raw-expiration", "neon1-amplify-dev-security",
+    "neon1-verify-dev-refresh",
   ]
 
-  tables = ["1neon-dev", "bright-dev", "neon1-signup-guard-dev", "neon1-admin-dev-snapshots", "neon1-amplify-dev", "neon1-credits-dev", "neon1-notify-dev"]
+  tables = [
+    "1neon-dev", "bright-dev", "neon1-admin-dev-auth", "neon1-admin-dev-snapshots", "neon1-amplify-dev", "neon1-chat-dev",
+    "neon1-credits-dev", "neon1-notify-dev", "neon1-signup-guard-dev", "neon1-verify-dev",
+  ]
 
-  # Function memory in MB, for its compute cost
+  # Function memory in MB, for its compute cost. Each function is two metric reads every five minutes and each table
+  # two: about 760,000 a month in all, inside CloudWatch's free million
   functions = {
-    "1neon-dev-api"    = 1024, "1neon-dev-auth-trigger" = 512, "1neon-dev-machine-auth" = 256
-    "bright-dev-api"   = 512
-    "neon1-admin-dev"  = 1024, "neon1-amplify-dev-api" = 256, "neon1-amplify-dev-lifecycle" = 128
-    "neon1-notify-dev" = 256, "neon1-notify-dev-inbound" = 256
+    "1neon-dev-api"                   = 1024, "1neon-dev-auth-trigger" = 512, "1neon-dev-machine-auth" = 256
+    "bright-dev-api"                  = 1024
+    "neon1-admin-dev"                 = 1024, "neon1-admin-dev-gate" = 1024, "neon1-admin-dev-keys" = 1024, "neon1-admin-dev-lock" = 512
+    "neon1-admin-dev-not-found"       = 128
+    "neon1-amplify-dev-analyze"       = 512, "neon1-amplify-dev-api" = 256, "neon1-amplify-dev-enrich-bot" = 256
+    "neon1-amplify-dev-enrich-device" = 256, "neon1-amplify-dev-enrich-network" = 512, "neon1-amplify-dev-enrich-tor" = 256
+    "neon1-amplify-dev-insights"      = 512, "neon1-amplify-dev-lifecycle" = 128, "neon1-amplify-dev-lineage" = 256
+    "neon1-amplify-dev-lists"         = 512, "neon1-amplify-dev-merge" = 256, "neon1-amplify-dev-pending" = 256, "neon1-amplify-dev-security" = 512
+    "neon1-chat-dev"                  = 256
+    "neon1-dev-auth"                  = 512, "neon1-dev-not-found" = 128
+    "neon1-notify-dev"                = 256, "neon1-notify-dev-inbound" = 256
+    "neon1-verify-dev"                = 256, "neon1-verify-dev-refresh" = 512
   }
 
-  apis          = ["1neon-dev", "bright-dev-api", "neon1-amplify-dev", "neon1-admin-dev"]
+  apis          = ["1neon-dev", "bright-dev-api", "neon1-amplify-dev", "neon1-admin-dev", "neon1-chat-dev"]
   distributions = ["E3UUHHM5P1UB1A", "EJB358PQGN655"]
 
-  # The admin user test scripts run as
-  operator = "break-glass-admin"
-  state    = "/neon1/dev-guard/state"
+  # Who test scripts run as: the admin user, and the role daily work uses (account/sso.tf)
+  operator      = "break-glass-admin"
+  operator_role = "daily-operator"
+  state         = "/neon1/dev-guard/state"
+  budget        = "neon1-dev"
 
   role_arn = "arn:aws:iam::${local.account}:role/"
   rule_arn = "arn:aws:events:us-east-1:${local.account}:rule/"
@@ -132,6 +157,11 @@ data "aws_iam_policy_document" "guard" {
     actions   = ["cloudwatch:GetMetricStatistics"]
     resources = ["*"]
   }
+  # The month's bill for dev, from its budget (edge-dev)
+  statement {
+    actions   = ["budgets:ViewBudget"]
+    resources = ["arn:aws:budgets::${local.account}:budget/${local.budget}"]
+  }
   statement {
     actions   = ["iam:AttachRolePolicy", "iam:DetachRolePolicy"]
     resources = [for r in concat(local.roles, [aws_iam_role.canary.name]) : "${local.role_arn}${r}"]
@@ -144,6 +174,15 @@ data "aws_iam_policy_document" "guard" {
   statement {
     actions   = ["iam:AttachUserPolicy", "iam:DetachUserPolicy"]
     resources = ["arn:aws:iam::${local.account}:user/${local.operator}"]
+    condition {
+      test     = "ArnEquals"
+      variable = "iam:PolicyARN"
+      values   = [aws_iam_policy.operator.arn]
+    }
+  }
+  statement {
+    actions   = ["iam:AttachRolePolicy", "iam:DetachRolePolicy"]
+    resources = ["${local.role_arn}${local.operator_role}"]
     condition {
       test     = "ArnEquals"
       variable = "iam:PolicyARN"
@@ -214,11 +253,14 @@ resource "aws_lambda_function" "guard" {
         roles         = local.roles
         rules         = local.rules
         operator      = local.operator
+        operatorRole  = local.operator_role
         denyApp       = aws_iam_policy.app.arn
         denyOperator  = aws_iam_policy.operator.arn
         canary        = { role = aws_iam_role.canary.name, rule = aws_cloudwatch_event_rule.canary.name }
         state         = local.state
         notify        = local.notify
+        account       = local.account
+        budget        = local.budget
         day           = var.day_alerts_usd
         month         = var.month_alert_usd
         meter         = aws_dynamodb_table.budgets.name
@@ -306,7 +348,7 @@ resource "aws_iam_role" "canary" {
   name = "neon1-dev-guard-canary"
   assume_role_policy = jsonencode({
     Version   = "2012-10-17"
-    Statement = [{ Effect = "Allow", Action = "sts:AssumeRole", Principal = { AWS = "arn:aws:iam::${local.account}:user/${local.operator}" } }]
+    Statement = [{ Effect = "Allow", Action = "sts:AssumeRole", Principal = { AWS = ["arn:aws:iam::${local.account}:user/${local.operator}", "${local.role_arn}${local.operator_role}"] } }]
   })
 }
 

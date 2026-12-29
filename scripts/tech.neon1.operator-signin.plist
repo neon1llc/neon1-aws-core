@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- scripts/tech.neon1.operator-signin.plist - Runs operator-signin.sh each hour on the Mac. Replace REPO with the
+     path to this checkout, copy to ~/Library/LaunchAgents, and load with launchctl bootstrap gui/$UID. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>tech.neon1.operator-signin</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>REPO/scripts/operator-signin.sh</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>OPERATOR_SIGNIN_DAYS</key>
+    <string>7</string>
+  </dict>
+  <key>StartInterval</key>
+  <integer>3600</integer>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>StandardErrorPath</key>
+  <string>/tmp/tech.neon1.operator-signin.log</string>
+</dict>
+</plist>

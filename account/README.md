@@ -20,3 +20,33 @@ make apply STACK=account
 To restore from a copy: assume `OrganizationAccountAccessRole` in the backup account as `break-glass-admin`, then start a restore job from `neon1-backup-copies` with the `neon1-restore` role, or copy the recovery point back to this account first.
 
 Changing the copy vault's lock or policy means detaching the `neon1-backup-account` service control policy first, then reattaching it.
+
+`sso.tf` holds the two sign-ins through IAM Identity Center. The operator sign-in does one thing: it steps into the `daily-operator` role, which carries the daily limits. AWS owns the role a sign-in lands on and nothing can attach a policy to it, so the spend stops are attached to `daily-operator`. On the Mac, the `neon1-operator` profile names that role and takes its credentials from the sign-in:
+
+```
+[profile neon1-operator-signin]
+sso_session = neon1-operator
+sso_account_id = <account>
+sso_role_name = neon1-operator
+
+[profile neon1-operator]
+role_arn = arn:aws:iam::<account>:role/daily-operator
+role_session_name = pradeep
+source_profile = neon1-operator-signin
+region = us-east-1
+
+[profile neon1-eval]
+role_arn = arn:aws:iam::<account>:role/neon1-eval
+source_profile = neon1-operator
+region = us-east-1
+```
+
+Change the Mac profile in the same sitting as the apply: until then the old `neon1-operator` profile can do nothing but step into the role. In the console the sign-in tile lands on that empty role too; use Switch Role to `daily-operator`. Sessions on `daily-operator` last one hour and the CLI renews them while the sign-in lasts, so a tool that copies credentials out stops after an hour.
+
+Apply order: `account`, then `dev-guard`. `dev-guard` names `daily-operator` in a trust policy, and IAM refuses a role that doesn't exist yet. Between the two applies a dev stop doesn't reach the daily role. After both, check whether a stop is on now (`aws iam list-attached-user-policies --user-name break-glass-admin`): one that tripped before the apply is not on `daily-operator`, so attach `neon1-bedrock-deny` to it by hand, or run `make dev-stop` again for the dev one.
+
+The daily role can't do these, so they stay with `break-glass-admin`: applying `account` or `github`; changing a role's trust; adding permissions to a role without first putting it under a `neon1-boundary-*` or `neon1-tools-*-boundary` boundary; changing those boundary policies; handing a role to Step Functions, EC2, or GuardDuty's malware scan; detaching the Bedrock stop or changing its budget, `neon1-eval`, or `neon1-budget-action`.
+
+`mac-jobs.tf` is the user for Tally, the sign-in count, and the session health check. Make its access key by hand as `break-glass-admin` and store it in the Keychain behind a `credential_process` profile named `neon1-mac-jobs`; it is never in state.
+
+`operator-signin.tf` emails when the operator sign-in has a day left, when it has lapsed, and when no count has arrived for three days. The Mac runs `scripts/operator-signin.sh` each hour from launchd (`scripts/tech.neon1.operator-signin.plist`) and sends the days left with the jobs key. Sign in with `scripts/operator-signin.sh login`, at install and every time after, so the count starts at the sign-in; a plain `aws sso login` leaves the old count, and a "has lapsed" email follows while the sign-in works. Expect one "no count" email soon after the first apply; it clears once the Mac job sends a count. `OPERATOR_SIGNIN_DAYS` in the plist must match the sign-in length set in Identity Center (Settings, Authentication, session duration), which is 8 hours until changed.

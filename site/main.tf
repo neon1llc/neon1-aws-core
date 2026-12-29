@@ -357,10 +357,82 @@ resource "aws_cloudfront_distribution" "site" {
     }
   }
 
-  # /maintenance/ and bright's address show the maintenance pages (maintenance.tf). The function answers every request itself,
-  # so the origin is never reached and nothing is cached. /brightx and the like stay the site's not-found page
+  # --- bright at /bright, when var.bright is on (resources owned by neon1llc/neon1-bright; bright.tf) ---
+
+  # bright's HTTP API. CloudFront adds the secret header, so the API refuses anything that skips neon1.tech
+  dynamic "origin" {
+    for_each = var.bright ? [1] : []
+    content {
+      origin_id   = "bright-api"
+      domain_name = data.aws_ssm_parameter.bright["api_domain"].value
+
+      custom_header {
+        name  = "x-origin-verify"
+        value = data.aws_ssm_parameter.bright["origin_secret"].value
+      }
+
+      custom_origin_config {
+        http_port              = 80
+        https_port             = 443
+        origin_protocol_policy = "https-only"
+        origin_ssl_protocols   = ["TLSv1.2"]
+      }
+    }
+  }
+
+  # API first: never cached; cookies, query strings, and the headers it reads, with the portal API's policy
   dynamic "ordered_cache_behavior" {
-    for_each = ["/maintenance/maintenance.*", "/maintenance", "/maintenance/", "/bright/maintenance.*", "/bright", "/bright/*"]
+    for_each = var.bright ? [1] : []
+    content {
+      path_pattern               = "/bright/api/*"
+      target_origin_id           = "bright-api"
+      viewer_protocol_policy     = "https-only"
+      allowed_methods            = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
+      cached_methods             = ["GET", "HEAD"]
+      compress                   = true
+      cache_policy_id            = local.caching_disabled_policy
+      origin_request_policy_id   = aws_cloudfront_origin_request_policy.portal_api.id
+      response_headers_policy_id = aws_cloudfront_response_headers_policy.site.id
+
+      # 503 while the standby switch is on
+      function_association {
+        event_type   = "viewer-request"
+        function_arn = aws_cloudfront_function.standby_guard.arn
+      }
+    }
+  }
+
+  # bright's page paths, each with its own headers. CloudFront takes the first match, so PhET's sims come
+  # before /bright/sims/*, and both before /bright*. A list, not a map: a map would sort /bright* first
+  dynamic "ordered_cache_behavior" {
+    for_each = var.bright ? [["/bright/sims/phet/*", "phet"], ["/bright/sims/*", "sims"], ["/bright*", "app"]] : []
+    content {
+      path_pattern               = ordered_cache_behavior.value[0]
+      target_origin_id           = "s3-website-origin"
+      viewer_protocol_policy     = "redirect-to-https"
+      allowed_methods            = ["GET", "HEAD"]
+      cached_methods             = ["GET", "HEAD"]
+      compress                   = true
+      cache_policy_id            = local.caching_optimized_policy
+      response_headers_policy_id = aws_cloudfront_response_headers_policy.bright[ordered_cache_behavior.value[1]].id
+
+      function_association {
+        event_type   = "viewer-request"
+        function_arn = aws_cloudfront_function.bright_router[0].arn
+      }
+
+      lambda_function_association {
+        event_type   = "origin-response"
+        lambda_arn   = aws_lambda_function.not_found.qualified_arn
+        include_body = false
+      }
+    }
+  }
+
+  # /maintenance/, and bright's address while var.bright is off, show the maintenance pages (maintenance.tf). The function answers
+  # every request itself, so the origin is never reached and nothing is cached. /brightx and the like stay the site's not-found page
+  dynamic "ordered_cache_behavior" {
+    for_each = concat(["/maintenance/maintenance.*", "/maintenance", "/maintenance/"], var.bright ? [] : ["/bright/maintenance.*", "/bright", "/bright/*"])
     content {
       path_pattern               = ordered_cache_behavior.value
       target_origin_id           = "s3-website-origin"
@@ -644,7 +716,7 @@ resource "aws_cloudfront_origin_request_policy" "amplify" {
   cookies_config {
     cookie_behavior = "whitelist"
     cookies {
-      items = ["amplify_consent", "neon1_device", "neon1_privacy"]
+      items = ["amplify_consent", "neon1_device", "neon1_device_request", "neon1_privacy"]
     }
   }
 

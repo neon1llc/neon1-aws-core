@@ -14,10 +14,11 @@ body{margin:0;background:var(--bg);color:var(--text);font:var(--fs-base)/1.6 var
 :root[data-pair-mode=dark] .tape,[data-rain-screen] .tape{--a:color-mix(in srgb,var(--amber) 14%,var(--bg));--b:color-mix(in srgb,var(--amber) 24%,var(--bg));color:var(--text);border-color:var(--amber)}
 main{min-height:calc(100svh - var(--top,6.5rem));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--sp-6);padding:var(--sp-6) var(--sp-4)}
 .mark{position:relative;z-index:2;margin:0;line-height:0;width:min(48rem,100%,90svh)}
-.mark svg{width:100%;overflow:visible;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
-.t0,.star{--c:var(--accent)}.t1{--c:color-mix(in srgb,var(--accent) 72%,var(--bg))}.t2{--c:color-mix(in srgb,var(--accent) 48%,var(--bg))}
-:root[data-faulty] :is(.t0,.t1,.t2,.star):not(.lit){--c:color-mix(in srgb,var(--accent) 24%,var(--bg))}:root[data-faulty] .lit{--c:var(--accent)}
-.mark path{stroke:var(--c)}.mark .star{fill:var(--c);stroke:none}:root[data-pair-mode=dark] .lit{filter:drop-shadow(0 0 1.5px var(--accent))}
+.mark svg{width:100%;overflow:visible;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.t0,.star{--c:var(--accent)}.t1{--c:color-mix(in srgb,var(--accent) 72%,var(--bg))}.t2{--c:color-mix(in srgb,var(--accent) 48%,var(--bg))}.t3{--c:color-mix(in srgb,var(--accent) 32%,var(--bg))}
+:root[data-faulty] :is(.t0,.t1,.t2,.t3,.star):not(.lit){--c:color-mix(in srgb,var(--accent) 24%,var(--bg))}:root[data-faulty] .lit{--c:var(--accent)}
+.mark :is(path,circle){stroke:var(--c)}.mark .star{fill:var(--c);stroke:none}:root[data-pair-mode=dark] .lit{filter:drop-shadow(0 0 1.5px var(--accent))}
+.icon{width:auto;text-align:center;font:600 var(--fs-3xl,2.25rem)/1.2 var(--mono)}.icon svg{display:block;width:min(15rem,30svh);margin:0 auto var(--sp-4)}.icon.small{width:auto;font-size:var(--fs-xl)}.icon.small svg{width:5rem;margin-bottom:var(--sp-2)}
 .under,.card{position:relative;z-index:2;width:min(36rem,100%);text-align:center}
 .card{padding:var(--sp-6) var(--sp-5);border-radius:var(--r-lg);background:var(--panel);border:1px solid var(--line-strong);box-shadow:var(--lift-1)}
 .card>*::after{content:none!important}[data-rain-screen] .card{background:rgb(13 2 8/.8);border-color:rgb(0 255 65/.16)}
@@ -37,7 +38,7 @@ main .links{margin-top:var(--sp-4);color:var(--muted)}.links a{display:inline-fl
 var JS = `const root = document.documentElement, $ = (s) => document.querySelector(s), rand = ([a, b]) => a + Math.random() * (b - a);
 const FADE = [140, 300], BLINKS = [1, 4], OFF = [40, 110], ON = [70, 260], HOLD = [600, 1300], REST = [150, 500];
 const less = matchMedia("(prefers-reduced-motion: reduce)"), still = () => less.matches || root.dataset.motion === "off";
-const wait = (ms) => new Promise((r) => setTimeout(r, ms)), tracks = [".t0", ".t1", ".t2"].map($), star = $(".star");
+const wait = (ms) => new Promise((r) => setTimeout(r, ms)), tracks = [".t0", ".t1", ".t2", ".t3"].map($).filter(Boolean), star = $(".star");
 const flashes = [];
 // Waits until a flash now would be at most the third within a second
 async function room() {
@@ -46,7 +47,7 @@ async function room() {
   flashes.push(performance.now()); if (flashes.length > 3) flashes.shift();
 }
 async function line(track, first) {
-  const parts = first ? [track, star] : [track], lit = (on) => parts.forEach((p) => p.classList.toggle("lit", on));
+  const parts = first && star ? [track, star] : [track], lit = (on) => parts.forEach((p) => p.classList.toggle("lit", on));
   await room();
   const ms = rand(FADE), color = (p) => getComputedStyle(p)[p === star ? "fill" : "stroke"], dim = parts.map(color);
   lit(true);
@@ -59,13 +60,13 @@ async function run() {
   for (;;) {
     if (still() || document.hidden) { delete root.dataset.faulty; await wait(500); continue; }
     root.dataset.faulty = "";
-    for (let i = 0; i < 3 && !still(); i++) await line(tracks[i], i === 0);
+    for (let i = 0; i < tracks.length && !still(); i++) await line(tracks[i], i === 0);
     await wait(rand(REST));
   }
 }
 const form = $("form");
 if (form) form.addEventListener("submit", (e) => { e.preventDefault(); $(".said").textContent = "Read-only login isn't open during this maintenance. Nothing was sent."; });
-else if (star) run();
+else if (tracks.length) run();
 // The bar's height follows the screen and the reader's size setting, so the section starts wherever the tape really ends
 const fit = () => root.style.setProperty("--top", $("main").getBoundingClientRect().top + scrollY + "px");
 fit(); new ResizeObserver(fit).observe(document.body);

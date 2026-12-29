@@ -75,7 +75,7 @@ def check_boundaries(source: str) -> None:
 # Fail when a CI role may read a whole parameter path that also holds app or sign-in secrets. SecureStrings
 # under the account's default SSM key decrypt for any role allowed to get them, so names must be exact.
 def check_parameter_reads(source: str) -> None:
-    for path in ("/1neon/prod/*", "/neon1-chat/prod/*"):
+    for path in ("/1neon/prod/*", "/neon1-chat/prod/*", "/bright/prod/*"):
         if f"parameter{path}" in statement_block(source, "PortalParameters"):
             raise AssertionError(f"the Terraform role must read named parameters, not {path}")
     for sid in ("DevParamsRead", "FindDev"):
@@ -117,6 +117,20 @@ def check_attached_policies(source: str) -> None:
     for part in ('"Deny"', "iam:CreatePolicyVersion", "policy/neon1-dev-spend-stop*", "policy/neon1-bedrock-deny"):
         if part not in fixed:
             raise AssertionError(f"the operator role must deny {part}")
+    stays = statement_block(source, "BedrockStopStaysOn")
+    for part in ('"Deny"', "iam:DetachRolePolicy", "policy/neon1-bedrock-deny"):
+        if part not in stays:
+            raise AssertionError(f"the operator role must deny {part} for the Bedrock stop")
+    roles = statement_block(source, "StopRolesAreFixed")
+    for part in ('"Deny"', "iam:DeleteRolePolicy", "iam:PutRolePermissionsBoundary", "role/neon1-eval", "role/neon1-budget-action"):
+        if part not in roles:
+            raise AssertionError(f"the operator role must deny {part} on the stop's roles")
+    budget = statement_block(source, "BedrockBudgetIsFixed")
+    for part in ('"Deny"', "budgets:ExecuteBudgetAction", "budgets:ModifyBudget", "budget/neon1-bedrock-*"):
+        if part not in budget:
+            raise AssertionError(f"the operator role must deny {part}")
+    if 'resources = [aws_iam_role.daily.arn]' not in source:
+        raise AssertionError("the operator sign-in must step only into the daily role")
 
 
 # Report both source checks only after every guard has passed.
