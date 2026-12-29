@@ -4,6 +4,7 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 ## Unreleased
 
+- `credits-dev/`: AI credit entries over seven years old expire, once 1NEON has carried paid balances forward. Not applied.
 - `dev-guard/`, `edge-dev/`: December 2026's limits are doubled: dev's monthly alert to $120, deploys to $5, evals to $6, and test replays to $3. January's are unchanged.
 - CI applies `site` and `dns` only when a version is released: `release.yml`, started by hand on `main`, tags the changelog's newest version and starts the run that applies it. A push to `main` only plans, and a tag starts nothing. An old release can't be run again over a newer one. No Mac is needed, and the roles' trust doesn't change.
 - `account/`: an alarm that goes off, clears, and goes off again within ten minutes sends every notice. The second one was dropped as a repeat.
