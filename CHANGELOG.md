@@ -4,6 +4,7 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 ## Unreleased
 
+- `github/`: bright, admin, Amplify, and notify each get a deploy role for dev and one for production, so their workflows can deploy without the Mac. A role ships code, routes, and web files, and for all but admin also new functions, function permissions under a boundary, schedules, and alarms. Nothing it can do deletes data or changes sign-in, DNS, mail, or a bucket's rules. bright's and notify's functions get permission boundaries, as 1NEON's and Amplify's have. Apply before the releases of bright and notify that attach them. Not applied.
 - `account/`, `edge-dev/`: development's spending has one definition, the cost category's `development` value, which the $15 budget leaves out and the `neon1-dev` budgets count. It now holds rented job machines and model calls made by hand or by a dev function, as well as the `Environment=dev` tag. About $6 of December 2026 moves. Applied.
 - `account/`: both alert topics share one encryption key, and one alarm watches every function for refused calls. The uptime topic's old key stays until Pradeep agrees to delete it. Not applied.
 - `account/`: the daily operator role works only in us-east-1 and us-east-2. Elsewhere it may tend Lambda@Edge log groups, look without changing anything, and reach Bedrock's US inference regions. Not applied.

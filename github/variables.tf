@@ -159,3 +159,11 @@ variable "portal_trin_embed_id" {
   type        = string
   default     = "amazon.titan-embed-text-v2:0"
 }
+
+
+# bright's drafting model and its fallback, matching ai_model and ai_model_fallback in neon1-bright's module (without "us.")
+variable "bright_model_ids" {
+  description = "Bedrock model IDs bright's API may call."
+  type        = list(string)
+  default     = ["anthropic.claude-haiku-4-5-20251001-v1:0", "anthropic.claude-sonnet-4-6"]
+}

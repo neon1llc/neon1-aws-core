@@ -177,6 +177,39 @@ def check_deploy_reach(source: str) -> None:
         raise AssertionError("the dev deploy roles must refuse Dependabot's branches")
 
 
+# Fail when an app's deploy role (github/apps.tf) could be taken by a tag, a pull request, or a pattern of branches, could delete
+# or open anything, or could change what holds or guards data.
+def check_app_deploys(module: str, variables: str, apps: str) -> None:
+    trust = module.split('data "aws_iam_policy_document" "trust"', 1)[1].split("\nresource ", 1)[0]
+    if trust.count('test     = "StringEquals"') != 2 or "StringLike" in trust or "values   = [var.subject]" not in trust:
+        raise AssertionError("an app deploy role must trust one exact subject")
+    if ":ref:refs/heads/(dev|main)$" not in variables:
+        raise AssertionError("an app deploy role's subject must be a dev or main branch")
+    if 'app_branch = { dev = "dev", prod = "main" }' not in apps:
+        raise AssertionError("dev roles trust dev and prod roles trust main")
+    ship = module.split('data "aws_iam_policy_document" "ship"', 1)[1].split('data "aws_iam_policy_document" "look"', 1)[0]
+    actions = set(re.findall(r'"([a-z0-9-]+:[A-Za-z*]+)"', ship))
+    for action in actions - {"iam:PermissionsBoundary", "iam:PassedToService", "lambda:Principal"}:
+        verb = action.split(":")[1]
+        if "*" in verb or (re.match(r"(Delete|Remove|Detach|Attach)", verb) and action != "s3:DeleteObject"):
+            raise AssertionError(f"an app deploy role must not have {action}")
+    if ship.count('"s3:DeleteObject"') != 1 or '"s3:DeleteObject"' not in statement_block(ship, "StateLock") or "terraform.tfstate.tflock" not in statement_block(ship, "StateLock"):
+        raise AssertionError("an app deploy role may delete only its own state lock")
+    banned = {
+        "iam:UpdateAssumeRolePolicy", "iam:PutRolePermissionsBoundary", "iam:CreatePolicyVersion", "lambda:CreateFunctionUrlConfig",
+        "lambda:UpdateFunctionUrlConfig", "s3:PutBucketPolicy", "s3:PutBucketPublicAccessBlock", "dynamodb:UpdateTable",
+        "cloudfront:UpdateDistribution", "route53:ChangeResourceRecordSets", "sqs:SetQueueAttributes",
+    }
+    if actions & banned:
+        raise AssertionError(f"an app deploy role must not have {sorted(actions & banned)}")
+    if "iam:PermissionsBoundary" not in statement_block(ship, "BoundedRoles") or "iam:PassedToService" not in statement_block(ship, "PassRoles"):
+        raise AssertionError("an app deploy role must keep function roles under their boundary")
+    if "lambda:Principal" not in statement_block(ship, "Invokers"):
+        raise AssertionError("an app deploy role may grant invokes only to named AWS services")
+    if "/neon1-bright@" not in apps or 'boundary_arn = ""' not in apps.split('"neon1-admin-${env}" = {', 1)[1]:
+        raise AssertionError("admin's deploy role must change no IAM")
+
+
 # Report both source checks only after every guard has passed.
 def main() -> int:
     """Run both checks on the github stack and report success only after every guard passes."""
@@ -191,6 +224,8 @@ def main() -> int:
     check_function_exposure(source)
     check_prod_ceiling(boundaries)
     check_deploy_reach(source)
+    module = root / "github" / "modules" / "app-deploy"
+    check_app_deploys((module / "main.tf").read_text(), (module / "variables.tf").read_text(), (root / "github" / "apps.tf").read_text())
     check_attached_policies((root / "account" / "sso.tf").read_text())
     print("IAM trust and boundary source checks passed")
     return 0

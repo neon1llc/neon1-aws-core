@@ -1,6 +1,6 @@
 # github
 
-Lets GitHub Actions reach AWS without stored keys. It holds the account's GitHub OIDC provider, five roles, and the permission boundaries those roles must put on any function role they create. Each role is trusted only for pushes to `main` of one repository, matched by owner and repository ID as well as name.
+Lets GitHub Actions reach AWS without stored keys. It holds the account's GitHub OIDC provider, the roles below, and the permission boundaries those roles must put on any function role they create. A production role is trusted only for `main` of one repository, matched by owner and repository ID as well as name.
 
 | Role | Repository | What it can do |
 |---|---|---|
@@ -9,6 +9,7 @@ Lets GitHub Actions reach AWS without stored keys. It holds the account's GitHub
 | `github-1neon-deploy` | neon1llc/neon1-1NEON | Write the app's files under `1NEON/`, upload code to the two `1neon-prod-*` functions, and invalidate the CDN. |
 | `github-1neon-terraform` | neon1llc/neon1-1NEON | Apply 1NEON's `infra/envs/prod`: its buckets, table, functions, user pool, HTTP API, schedule, alarms, texting number, and mail identity, each scoped to 1NEON's names or IDs. |
 | `github-neon1-chat-terraform` | neon1llc/neon1-chat | Apply the assistant's `infra/`, which also ships its code: table, function, HTTP API, alarms, and budget. |
+| `github-<app>-<env>-deploy` | neon1llc/neon1-bright, neon1-admin, neon1-amplify, neon1-notify | Plan one app's stack in one environment and ship its code. The `dev` role trusts the `dev` branch, the `prod` role `main`. See below. |
 
 Roles that create function roles must attach their boundary (`boundaries.tf`) and can never remove it. The IDs that scope the user pool, the HTTP APIs, and the assistant's model are variables (`portal_user_pool_id`, `portal_api_id`, `chat_api_id`, `chat_model_id`). If one of those resources is replaced, put its new ID there and apply this stack before the other stack touches it.
 
@@ -35,6 +36,26 @@ gh variable set AWS_DEPLOY_ROLE_ARN --repo neon1llc/neon1-site \
   --body "$(terraform -chdir=github output -raw site_deploy_role_arn)"
 gh variable set AWS_TERRAFORM_ROLE_ARN --repo neon1llc/neon1-aws-core \
   --body "$(terraform -chdir=github output -raw terraform_role_arn)"
+```
+
+## App deploy roles
+
+`apps.tf` gives bright, admin, Amplify, and notify a deploy role each for dev and for production, all from `modules/app-deploy`. Their workflows run `terraform plan` and `apply`, so each role reads its own stack's settings and writes its own state, but it changes only part of the stack:
+
+| Through GitHub | By hand on the Mac |
+|---|---|
+| Function code and settings, API routes and stages, web files, cache clearing | Tables, buckets and their rules, parameters, budgets, topics |
+| bright, Amplify, and notify only: new functions, function permissions under their boundary, schedules, alarms, log settings, new queues, workflows | Sign-in pools and clients, API authorizers, DNS, mail, CloudFront, a role's trust, any boundary |
+| | Everything in admin but function code, routes, and web files |
+| | Anything deleted or replaced |
+
+Each app's `scripts/apply-stack.mjs` reads the plan first and stops before any change when it holds something from the second column.
+
+A role finds its API by name and admin's distribution by tag, so if one is replaced, apply this stack again. After the first apply, set `AWS_DEV_DEPLOY_ROLE_ARN` and `AWS_PROD_DEPLOY_ROLE_ARN` in each repository from the `app_deploy_role_arns` output, and store the stack's private values, which only its deploy role reads:
+
+```bash
+aws ssm put-parameter --type SecureString --overwrite --name /neon1/deploy/bright-dev \
+  --value file://infra/envs/dev/private.auto.tfvars
 ```
 
 The bucket and distribution IDs default to the `site` stack's current values. Update them here if either one is replaced.
