@@ -44,7 +44,7 @@ make apply STACK=site      # applies exactly that plan
 
 `make check` uses tflint, trivy, and gitleaks when installed, and their pinned Docker images when not. Without tflint or Docker, lint is skipped locally. Accepted trivy findings and their reasons are in `.trivyignore`.
 
-Pushing to `main` runs the checks, then plans and applies `site` and `dns` with the role from the repository variable `AWS_TERRAFORM_ROLE_ARN`. CI only plans `github`, because that role can't change IAM. Apply `github` by hand, as [github/README.md](github/README.md) describes. A new stack needs a line in the workflow matrix and access in that role's policy.
+Pushing to `main` runs the checks, then plans and applies `site` and `dns` with the role from the repository variable `AWS_TERRAFORM_ROLE_ARN`. CI only plans the others, with a read-only role, and doesn't plan `backup-account`, which needs the full administrator. Apply `github` by hand, as [github/README.md](github/README.md) describes. A new stack needs a line in the workflow matrix and its state path in `plan_stacks` (`github/plan.tf`).
 
 Changes move through neon1's four [release levels](https://github.com/neon1llc/neon1-corpus/blob/main/corpus/standards/versioning.md#release-levels): Implemented, Verified, Released, and Qualified. Every stack's plan or apply passing and the tag mark Released. I read any plan that replaces or destroys a resource before applying it. Qualified needs a tested recovery, such as restoring neon1.tech from this repository.
 

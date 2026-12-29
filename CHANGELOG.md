@@ -7,6 +7,7 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 - `site/`, `edge-dev/`: /bright/live opens bright's walkthroughs. Apply it before the bright release that adds the page.
 - `site/`, `edge-dev/`, `github/`: each large `main.tf` is split into files named for their purpose, with every block unchanged. Plans are the same as before.
 - `credits-dev/`, `signup-guard-dev/`: they take the expected account like every other stack, so `make plan` works on them. It refused their missing variable before.
+- CI plans every stack but `backup-account`, six more than before, with the read-only role. Apply `github/` before this reaches `main`, or those six plans are refused. Not applied.
 - `make test` fails when the two sign-up guard stacks differ by more than their environment.
 
 ## v0.16.0 - 2026-12-28
