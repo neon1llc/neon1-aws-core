@@ -295,7 +295,7 @@ data "aws_iam_policy_document" "boundary_amplify_dev" {
   statement {
     sid       = "ConnectCodeMail"
     actions   = ["ses:SendEmail"]
-    resources = ["arn:aws:ses:us-east-1:${local.account}:identity/*"]
+    resources = ["arn:aws:ses:us-east-1:${local.account}:identity/*", "arn:aws:ses:us-east-1:${local.account}:configuration-set/1neon-dev"]
     condition {
       test     = "StringEquals"
       variable = "ses:FromAddress"
