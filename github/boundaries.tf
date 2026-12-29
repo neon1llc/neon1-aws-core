@@ -168,7 +168,7 @@ resource "aws_iam_policy" "boundary_chat" {
   policy      = data.aws_iam_policy_document.boundary_chat.json
 }
 
-# Dev Neo's own ceiling: the same, plus the human check. The shared one above also holds production
+# Dev Neo's own ceiling: the same, plus the human check and the credit ledger. The shared one above also holds production
 data "aws_iam_policy_document" "boundary_chat_dev" {
   source_policy_documents = [data.aws_iam_policy_document.boundary_chat.json]
 
@@ -177,6 +177,13 @@ data "aws_iam_policy_document" "boundary_chat_dev" {
     sid       = "Verify"
     actions   = ["lambda:InvokeFunction"]
     resources = ["arn:aws:lambda:us-east-1:${local.account}:function:neon1-verify-dev"]
+  }
+
+  # Neo's own use, one line per answer appended to dev's credit ledger. It can't read the ledger
+  statement {
+    sid       = "Ledger"
+    actions   = ["dynamodb:PutItem"]
+    resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-credits-dev"]
   }
 }
 
@@ -322,6 +329,13 @@ data "aws_iam_policy_document" "boundary_amplify_prod" {
     sid       = "Secrets"
     actions   = ["ssm:GetParameter", "ssm:GetParameters"]
     resources = ["arn:aws:ssm:us-east-1:${local.account}:parameter/neon1-amplify/prod/*"]
+  }
+
+  # Asks admin whether an owner request passes its browser check, lock, and passkey tap
+  statement {
+    sid       = "AdminGate"
+    actions   = ["lambda:InvokeFunction"]
+    resources = ["arn:aws:lambda:us-east-1:${local.account}:function:neon1-admin-prod-gate"]
   }
 
   statement {
