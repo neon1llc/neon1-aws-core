@@ -2,6 +2,8 @@
 
 The `account/` stack owns account-wide guardrails: the CloudTrail audit trail and protected log bucket, recurring and one-time spend budgets with their alerts (the `neon1-cost-alerts` topic, sent on by neon1-notify), cost anomaly notifications, and shared security controls defined in this directory. It does not own application resources or the Route 53 zone.
 
+`security-alerts.tf` emails the owner about account events that are never routine (root in use, new ways in, and changes to the trail, backups, keys, or the alerts themselves) through the `neon1-account-security` topic. It depends on no app stack. After the first apply, confirm both email subscriptions, then check delivery with a harmless event, such as creating and deleting an IAM user with no permissions.
+
 This stack is applied manually and is excluded from CI apply. Use the approved `neon1` profile, review the plan, and apply only after an owner approves the exact plan:
 
 ```sh
@@ -49,4 +51,4 @@ The daily role can't do these, so they stay with `break-glass-admin`: applying `
 
 `mac-jobs.tf` is the user for Tally, the sign-in count, and the session health check. Make its access key by hand as `break-glass-admin` and store it in the Keychain behind a `credential_process` profile named `neon1-mac-jobs`; it is never in state.
 
-`operator-signin.tf` emails when the operator sign-in has a day or less left, and when no count has arrived for three days. The Mac runs `scripts/operator-signin.sh` each hour from launchd (`scripts/tech.neon1.operator-signin.plist`) and sends the days left with the jobs key. Sign in with `scripts/operator-signin.sh login`, at install and every time after, so the count starts at the sign-in; a plain `aws sso login` leaves the old count, and a "day or less left" email follows while the sign-in works. Expect one "no count" email soon after the first apply; it clears once the Mac job sends a count. `OPERATOR_SIGNIN_DAYS` in the plist must match the sign-in length set in Identity Center (Settings, Authentication, session duration), which is 8 hours until changed.
+`operator-signin.tf` emails when the operator sign-in has a day left, when it has lapsed, and when no count has arrived for three days. The Mac runs `scripts/operator-signin.sh` each hour from launchd (`scripts/tech.neon1.operator-signin.plist`) and sends the days left with the jobs key. Sign in with `scripts/operator-signin.sh login`, at install and every time after, so the count starts at the sign-in; a plain `aws sso login` leaves the old count, and a "has lapsed" email follows while the sign-in works. Expect one "no count" email soon after the first apply; it clears once the Mac job sends a count. `OPERATOR_SIGNIN_DAYS` in the plist must match the sign-in length set in Identity Center (Settings, Authentication, session duration), which is 8 hours until changed.
