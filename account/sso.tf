@@ -163,7 +163,7 @@ data "aws_iam_policy_document" "operator" {
     resources = ["arn:aws:budgets::${data.aws_caller_identity.current.account_id}:budget/neon1-bedrock-*"]
   }
   # neon1 runs in us-east-1, with a few rules in us-east-2. Anywhere else, daily work may only tend the log groups
-  # Lambda@Edge writes where CloudFront runs it (scripts/edge-log-retention.sh) and look at metrics. Global services
+  # Lambda@Edge writes where CloudFront runs it (scripts/edge-log-retention.sh) and look, without changing anything. Global services
   # (IAM, CloudFront, Route 53, billing) answer from us-east-1, so they need no exception
   statement {
     sid    = "OnlyOurRegions"
@@ -174,6 +174,9 @@ data "aws_iam_policy_document" "operator" {
       "logs:TagResource", "logs:ListTagsForResource", "logs:FilterLogEvents", "logs:GetLogEvents", "logs:StartQuery",
       "logs:GetQueryResults", "cloudwatch:GetMetricData", "cloudwatch:ListMetrics",
       "bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream",
+      # Looking for things that shouldn't be there
+      "ec2:Describe*", "lambda:List*", "s3:List*", "dynamodb:List*", "kms:List*", "kms:Describe*", "backup:List*",
+      "backup:Describe*", "cloudtrail:LookupEvents", "cloudtrail:Describe*", "tag:GetResources",
     ]
     resources = ["*"]
     condition {

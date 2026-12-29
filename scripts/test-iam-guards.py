@@ -152,9 +152,16 @@ def check_attached_policies(source: str) -> None:
     for part in ('"Deny"', "not_actions", "aws:RequestedRegion", "StringNotEquals", "local.regions"):
         if part not in regions:
             raise AssertionError(f"the operator role's region limit must have {part}")
-    for wide in ('"*"]\n    resources', "iam:", "s3:", "lambda:", "ec2:Run", "logs:Delete", "logs:*"):
-        if wide in regions.split("resources")[0]:
-            raise AssertionError(f"the operator role's region limit must not except {wide}")
+    import re
+    excepted = re.findall(r'"([a-z0-9-]+:[A-Za-z*]+)"', regions.split("resources")[0])
+    writes = {"logs:CreateLogGroup", "logs:PutRetentionPolicy", "logs:TagResource", "logs:StartQuery"}
+    for action in excepted:
+        verb = action.split(":")[1]
+        reads = verb.startswith(("Describe", "List", "Get", "Filter", "Lookup", "Invoke"))
+        if not reads and action not in writes:
+            raise AssertionError(f"the operator role's region limit must not except {action}")
+    if not excepted or "*" in [a.split(":")[1] for a in excepted]:
+        raise AssertionError("the operator role's region limit must name its exceptions")
     if 'resources = [aws_iam_role.daily.arn]' not in source:
         raise AssertionError("the operator sign-in must step only into the daily role")
 

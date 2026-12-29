@@ -4,7 +4,7 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 ## Unreleased
 
-- `account/`: the daily operator role works only in us-east-1 and us-east-2. Elsewhere it may tend Lambda@Edge log groups, read metrics, and reach Bedrock's US inference regions. Not applied.
+- `account/`: the daily operator role works only in us-east-1 and us-east-2. Elsewhere it may tend Lambda@Edge log groups, look without changing anything, and reach Bedrock's US inference regions. Not applied.
 - `account/`: root in use, new users, keys, and sign-in sources, lost second factors, lifted boundaries, organization changes, and changes to the audit trail, its bucket, the state bucket, backups, keys, and the stop policies email the owner directly from topic `neon1-account-security`. The daily operator role can't switch the rules or the topic off. Each address confirms once by email. Not applied.
 - `dev-guard/`: dev deploys may spend $10 in December 2026. January goes back to $2.50, and December's $60 total stays.
 - `github/`: 1NEON's functions may read their own table's change stream, on dev and in production, and its Terraform role may connect that stream to 1NEON's own functions. Apply before the 1NEON release that copies its audit trail to a locked bucket. Not applied.
