@@ -34,7 +34,7 @@ case "${1:-}" in
     me=$(curl -sf https://checkip.amazonaws.com)
     az group create -n "$GROUP" -l eastus -o none
     # The VM removes its whole resource group, and can touch nothing else
-    az vm create -g "$GROUP" -n view --image Ubuntu2404 --size Standard_B2ms --os-disk-size-gb 64 \
+    az vm create -g "$GROUP" -n view --image Ubuntu2404 --size "${SIZE:-Standard_D2s_v4}" --os-disk-size-gb 64 \
       --assign-identity --role Contributor --scope "$(az group show -n "$GROUP" --query id -o tsv)" \
       --admin-username neon1 --generate-ssh-keys --nsg-rule NONE --custom-data <(sed "s/@HOURS@/$HOURS/; s/@GROUP@/$GROUP/" cloud-init.sh) -o none
     az network nsg rule create -g "$GROUP" --nsg-name viewNSG -n ssh --priority 100 --source-address-prefixes "$me/32" \
