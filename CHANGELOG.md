@@ -4,6 +4,7 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 ## Unreleased
 
+- `dev-guard/`: dev deploys may spend $5 in December 2026, up from $2.50. January goes back to $2.50.
 - CI applies `site` and `dns` only when a version is released: `release.yml`, started by hand on `main`, tags the changelog's newest version and starts the run that applies it. A push to `main` only plans, and a tag starts nothing. An old release can't be run again over a newer one. No Mac is needed, and the roles' trust doesn't change.
 - `account/`: an alarm that goes off, clears, and goes off again within ten minutes sends every notice. The second one was dropped as a repeat.
 - `account/`: bright production's table joins the daily backups, and the backup vault takes copies sent back from the backup account. Not applied.
