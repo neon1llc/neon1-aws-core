@@ -4,6 +4,7 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 ## v0.18.0 - 2026-12-29
 
+- `account/`, `edge-dev/`: development's spending has one definition, the cost category's `development` value, which the $15 budget leaves out and the `neon1-dev` budgets count. It now holds rented job machines and model calls made by hand or by a dev function, as well as the `Environment=dev` tag. About $6 of December 2026 moves. Applied.
 - `dev-guard/`: dev deploys may spend $10 in December 2026. January goes back to $2.50, and December's $60 total stays.
 - `github/`: Neo's production deploy role may set up the API's access log. Apply before Neo turns it on.
 - `github/`: Amplify's production ceiling covers the visit analysis: the site's own request logs, its lists, evidence, pipeline, and the queue for a failed rebuild.
