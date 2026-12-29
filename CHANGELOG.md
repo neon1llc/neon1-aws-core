@@ -4,6 +4,8 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 ## Unreleased
 
+- `account/`, `edge-dev/`: development's spending has one definition, the cost category's `development` value, which the $15 budget leaves out and the `neon1-dev` budgets count. It now holds rented job machines and model calls made by hand or by a dev function, as well as the `Environment=dev` tag. About $6 of December 2026 moves.
+- `account/`: both alert topics share one encryption key, one alarm watches every function for refused calls, and the operator sign-in has one "ending" alarm in place of two. The uptime topic's old key stays until Pradeep agrees to delete it. Not applied.
 - `dev-guard/`: dev deploys may spend $10 in December 2026. January goes back to $2.50, and December's $60 total stays.
 - `github/`: 1NEON's functions may read their own table's change stream, on dev and in production, and its Terraform role may connect that stream to 1NEON's own functions. Apply before the 1NEON release that copies its audit trail to a locked bucket. Not applied.
 - `credits-dev/`: AI credit entries over seven years old expire, once 1NEON has carried paid balances forward. Not applied.

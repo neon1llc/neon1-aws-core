@@ -1,30 +1,30 @@
-# account/operator-signin.tf - Emails the owner when the operator sign-in on the Mac has a day left, when it has
-# lapsed, and when the Mac has sent no count for three days. The Mac sends the days left each hour with the jobs key
+# account/operator-signin.tf - Emails the owner when the operator sign-in on the Mac has a day or less left,
+# and when the Mac has sent no count for three days. The Mac sends the days left each hour with the jobs key
 # (scripts/operator-signin.sh), so the reading doesn't depend on the sign-in.
 
 locals {
   signin_alerts = "arn:aws:sns:us-east-1:${local.account}:neon1-admin-prod-alerts"
-  signin_alarms = {
-    ending = { threshold = 1, says = "The AWS operator sign-in on the Mac has a day or less left." }
-    lapsed = { threshold = 0, says = "The AWS operator sign-in on the Mac has lapsed." }
-  }
 }
 
+# Stays on until the next sign-in, so it also covers one that has lapsed
 resource "aws_cloudwatch_metric_alarm" "operator_signin" {
-  for_each = local.signin_alarms
-
-  alarm_name          = "neon1-operator-signin-${each.key}"
-  alarm_description   = "${each.value.says} On the Mac, run scripts/operator-signin.sh login in neon1-aws-core."
+  alarm_name          = "neon1-operator-signin-ending"
+  alarm_description   = "The AWS operator sign-in on the Mac has a day or less left, or has lapsed. On the Mac, run scripts/operator-signin.sh login in neon1-aws-core."
   namespace           = "Tally"
   metric_name         = "OperatorSigninDaysLeft"
   statistic           = "Minimum"
   period              = 3600
   evaluation_periods  = 1
   comparison_operator = "LessThanOrEqualToThreshold"
-  threshold           = each.value.threshold
+  threshold           = 1
   # A sleeping Mac sends nothing; the alarm keeps its state, so a wake doesn't email again
   treat_missing_data = "ignore"
   alarm_actions      = [local.signin_alerts]
+}
+
+moved {
+  from = aws_cloudwatch_metric_alarm.operator_signin["ending"]
+  to   = aws_cloudwatch_metric_alarm.operator_signin
 }
 
 # A count that stops arriving would otherwise look the same as a healthy sign-in

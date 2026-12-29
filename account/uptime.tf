@@ -33,8 +33,8 @@ resource "aws_route53_health_check" "api" {
 }
 
 
-# The alert topic is encrypted with its own key. CloudWatch can't publish through the AWS managed SNS key,
-# so the policy lets this account's alarms use this one
+# The key the alert topic used before it moved to the shared one in cost-alerts.tf. Nothing is encrypted under it once the
+# topic has moved; delete it only with Pradeep's yes
 resource "aws_kms_key" "uptime" {
   description             = "neon1 uptime alert topic"
   enable_key_rotation     = true
@@ -71,7 +71,7 @@ resource "aws_kms_alias" "uptime" {
 # The alarm publishes here, and the function below turns each change into a short email
 resource "aws_sns_topic" "uptime" {
   name              = "neon1-uptime"
-  kms_master_key_id = aws_kms_key.uptime.arn
+  kms_master_key_id = aws_kms_key.cost_alerts.arn
 }
 
 # Each alarm change goes to the function below
@@ -182,6 +182,27 @@ resource "aws_cloudwatch_metric_alarm" "api_down" {
   comparison_operator = "LessThanThreshold"
   threshold           = 1
   treat_missing_data  = "breaching"
+  alarm_actions       = [aws_sns_topic.uptime.arn]
+  ok_actions          = [aws_sns_topic.uptime.arn]
+}
+
+
+# --- Refused calls ---
+
+
+# One alarm for every function in the account, dev's included, in place of one for each API ($0.10 a month each). Lambda
+# refuses a call when a function or the account is out of room; the Throttles metric in the console says which
+resource "aws_cloudwatch_metric_alarm" "throttles" {
+  alarm_name          = "neon1-functions-throttled"
+  alarm_description   = "Lambda refused five or more calls in five minutes, in any function. Open Throttles by function name in CloudWatch to see which. Expected while Neo is paused with concurrency = 0."
+  namespace           = "AWS/Lambda"
+  metric_name         = "Throttles"
+  statistic           = "Sum"
+  period              = 300
+  evaluation_periods  = 1
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  threshold           = 5
+  treat_missing_data  = "notBreaching"
   alarm_actions       = [aws_sns_topic.uptime.arn]
   ok_actions          = [aws_sns_topic.uptime.arn]
 }

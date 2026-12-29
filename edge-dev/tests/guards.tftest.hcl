@@ -58,6 +58,8 @@ run "dev_bucket_and_budget_stay_bounded" {
       # Planned months: December 2026 is $60 (the latest raise), every later month $5
       alltrue([for m, usd in local.dev_month_usd : usd == (m == "2026-12" ? "60.0" : "5.0")]),
       alltrue([for p in aws_budgets_budget.dev.planned_limit : p.unit == "USD"]),
+      # The same definition of development the $15 budget leaves out
+      alltrue([for b in [aws_budgets_budget.dev, aws_budgets_budget.dev_daily] : contains(one([for f in b.cost_filter : f.values if f.name == "CostCategory"]), "neon1-run-rate$development")]),
       aws_budgets_budget.dev.time_unit == "MONTHLY",
     ])
     error_message = "The dev origin must stay private and its budget must remain a five-dollar monthly alert after December 2026."
