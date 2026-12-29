@@ -25,6 +25,13 @@ variable "admin_user" {
   default     = "break-glass-admin"
 }
 
+# Checked against the name Google sends, exactly as written there
+variable "emergency_email" {
+  description = "The one Google Workspace account that may enter the backup account without the main account."
+  type        = string
+  default     = "pradeep@neon1.tech"
+}
+
 variable "monthly_budget_usd" {
   description = "Backup account spend per month that sends an email."
   type        = number
