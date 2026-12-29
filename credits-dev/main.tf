@@ -58,9 +58,11 @@ resource "aws_dynamodb_table" "credits" {
 }
 
 output "table_name" {
-  value = aws_dynamodb_table.credits.name
+  description = "Name of the table"
+  value       = aws_dynamodb_table.credits.name
 }
 
 output "table_arn" {
-  value = aws_dynamodb_table.credits.arn
+  description = "ARN of the table"
+  value       = aws_dynamodb_table.credits.arn
 }

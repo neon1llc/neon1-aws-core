@@ -345,9 +345,11 @@ resource "aws_iam_policy" "boundary_portal_dev" {
 
 # Set as AWS_DEV_DEPLOY_ROLE_ARN in neon1-site and neon1-1NEON
 output "site_dev_deploy_role_arn" {
-  value = aws_iam_role.site_dev_deploy.arn
+  description = "Role neon1-site's dev deploys assume"
+  value       = aws_iam_role.site_dev_deploy.arn
 }
 
 output "portal_dev_deploy_role_arn" {
-  value = aws_iam_role.portal_dev_deploy.arn
+  description = "Role 1NEON's dev deploys assume"
+  value       = aws_iam_role.portal_dev_deploy.arn
 }

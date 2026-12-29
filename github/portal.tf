@@ -350,10 +350,12 @@ resource "aws_iam_role_policy" "portal_terraform" {
 
 # Set as AWS_DEPLOY_ROLE_ARN and AWS_TERRAFORM_ROLE_ARN in neon1llc/neon1-1NEON
 output "portal_deploy_role_arn" {
-  value = aws_iam_role.portal_deploy.arn
+  description = "Role 1NEON's deploys assume"
+  value       = aws_iam_role.portal_deploy.arn
 }
 
 
 output "portal_terraform_role_arn" {
-  value = aws_iam_role.portal_terraform.arn
+  description = "Role 1NEON's Terraform runs assume"
+  value       = aws_iam_role.portal_terraform.arn
 }

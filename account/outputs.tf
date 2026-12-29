@@ -2,9 +2,11 @@
 
 
 output "trail_arn" {
-  value = aws_cloudtrail.account.arn
+  description = "ARN of the account's audit trail"
+  value       = aws_cloudtrail.account.arn
 }
 
 output "trail_bucket" {
-  value = aws_s3_bucket.trail.bucket
+  description = "Bucket the audit trail is written to"
+  value       = aws_s3_bucket.trail.bucket
 }
