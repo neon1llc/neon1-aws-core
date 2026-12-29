@@ -55,8 +55,8 @@ run "dev_bucket_and_budget_stay_bounded" {
       aws_s3_bucket_public_access_block.dev.block_public_policy,
       aws_s3_bucket_public_access_block.dev.ignore_public_acls,
       aws_s3_bucket_public_access_block.dev.restrict_public_buckets,
-      # Planned months: December 2026 is $120 (the latest raise), every later month $5
-      alltrue([for m, usd in local.dev_month_usd : usd == (m == "2026-12" ? "120.0" : "5.0")]),
+      # Planned months: December 2026 is $60 (the latest raise), every later month $5
+      alltrue([for m, usd in local.dev_month_usd : usd == (m == "2026-12" ? "60.0" : "5.0")]),
       alltrue([for p in aws_budgets_budget.dev.planned_limit : p.unit == "USD"]),
       aws_budgets_budget.dev.time_unit == "MONTHLY",
     ])
