@@ -54,6 +54,13 @@ test("any other alarm is named, described, and never said to be the site", async
 });
 
 
+test("an alarm that goes off twice sends twice, and one change delivered twice is one notice", async () => {
+  const key = async (at) => (await sent(change("some-alarm", "ALARM", { StateChangeTime: at })))[0].dedupeKey;
+  assert.notEqual(await key(AT), await key("2026-12-28T17:05:00.000Z"));
+  assert.equal(await key(AT), await key(AT));
+});
+
+
 test("a first reading that is fine sends nothing", async () => {
   assert.deepEqual(await sent(change("some-alarm", "OK", { OldStateValue: "INSUFFICIENT_DATA" })), []);
 });

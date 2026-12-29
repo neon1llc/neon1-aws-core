@@ -4,6 +4,19 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 ## Unreleased
 
+- `account/`, `edge-dev/`: development's spending has one definition, the cost category's `development` value, which the $15 budget leaves out and the `neon1-dev` budgets count. It now holds rented job machines and model calls made by hand or by a dev function, as well as the `Environment=dev` tag. About $6 of December 2026 moves. Applied.
+- `account/`: both alert topics share one encryption key, and one alarm watches every function for refused calls. The uptime topic's old key stays until Pradeep agrees to delete it. Not applied.
+- `account/`: the daily operator role works only in us-east-1 and us-east-2. Elsewhere it may tend Lambda@Edge log groups, look without changing anything, and reach Bedrock's US inference regions. Not applied.
+- `account/`: root in use, new users, keys, and sign-in sources, lost second factors, lifted boundaries, organization changes, and changes to the audit trail, its bucket, the state bucket, backups, keys, and the stop policies email the owner directly from topic `neon1-account-security`. The daily operator role can't switch the rules or the topic off. Each address confirms once by email. Not applied.
+- `dev-guard/`: dev deploys may spend $10 in December 2026. January goes back to $2.50, and December's $60 total stays.
+- `github/`: 1NEON's functions may read their own table's change stream, on dev and in production, and its Terraform role may connect that stream to 1NEON's own functions. Apply before the 1NEON release that copies its audit trail to a locked bucket. Not applied.
+- `credits-dev/`: AI credit entries over seven years old expire, once 1NEON has carried paid balances forward. Not applied.
+- `github/`: neon1-site's two deploy roles may read the site's own stylesheets, so a release can carry earlier ones for recorded visits. Applied for dev's role only.
+
+## v0.17.0 - 2026-12-29
+
+- CI applies `site` and `dns` only when a version is released: `release.yml`, started by hand on `main`, tags the changelog's newest version and starts the run that applies it. A push to `main` only plans, and a tag starts nothing. An old release can't be run again over a newer one. No Mac is needed, and the roles' trust doesn't change.
+- `account/`: an alarm that goes off, clears, and goes off again within ten minutes sends every notice. The second one was dropped as a repeat.
 - `account/`: bright production's table joins the daily backups, and the backup vault takes copies sent back from the backup account. Not applied.
 - `backup-account/`: its restore role may send a copy back to the main account's vault. Not applied.
 - `backup-account/`: a role opened by one Google Workspace account can restore a copy and read it, for an hour at a time, with no stored key. Each sign-in and restore is emailed. Needs Google's metadata in Parameter Store first. Not applied.
@@ -11,6 +24,7 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 - `site/`, `edge-dev/`: /bright/live opens bright's walkthroughs. Apply it before the bright release that adds the page.
 - `site/`, `edge-dev/`, `github/`: each large `main.tf` is split into files named for their purpose, with every block unchanged. Plans are the same as before.
 - `credits-dev/`, `signup-guard-dev/`: they take the expected account like every other stack, so `make plan` works on them. It refused their missing variable before.
+- CI plans every stack but `backup-account`, six more than before, with the read-only role. Apply `github/` before this reaches `main`, or those six plans are refused. Not applied.
 - `make test` fails when the two sign-up guard stacks differ by more than their environment.
 - `github/`: the site's production deploy role can switch the live release store and no other edge store, and the dev deploy roles refuse Dependabot's branches, whose new action versions nobody has read yet. Dev Neo's permission ceiling allows one write to dev's credit ledger. Not applied.
 - `site/` and `edge-dev/`: the 1NEON API receives `origin`, `sec-fetch-site`, and the viewer's rough place in production as well as on dev, so its check on forms sent from another site works, and a sign-in notice can name a place. Neo's API receives `sec-fetch-site`. Not applied.

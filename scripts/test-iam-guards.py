@@ -23,6 +23,17 @@ def statement_block(policy: str, sid: str) -> str:
     return match.group(0)
 
 
+def check_release(workflow: str) -> None:
+    """Fail when anything but a release started by hand on main can take the apply role or apply."""
+    release = "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release != ''"
+    if f"({release} && matrix.apply) && vars.AWS_TERRAFORM_ROLE_ARN" not in workflow:
+        raise AssertionError("only a release on main may take the apply role")
+    if f"if: {release} && matrix.apply && steps.plan" not in workflow:
+        raise AssertionError("only a release on main may apply")
+    if "tags:" in workflow:
+        raise AssertionError("a tag must not start this workflow")
+
+
 def check_trust(source: str) -> None:
     """Fail when a deploy or Terraform role stops trusting only its repository's exact main-branch subject."""
     required_roles = {
@@ -37,7 +48,7 @@ def check_trust(source: str) -> None:
         if expected not in source:
             raise AssertionError(f"{role} must use its repository trust policy")
 
-    trust = source.split('data "aws_iam_policy_document" "trust"', 1)[1]
+    trust = source.split('data "aws_iam_policy_document" "trust"', 1)[1].split("\n}\n", 1)[0]
     if not re.search(r'actions\s*=\s*\["sts:AssumeRoleWithWebIdentity"\]', trust):
         raise AssertionError("GitHub roles must use web identity trust")
     if not re.search(r'variable\s*=\s*"\$\{local\.oidc_host\}:aud"', trust):
@@ -129,6 +140,28 @@ def check_attached_policies(source: str) -> None:
     for part in ('"Deny"', "budgets:ExecuteBudgetAction", "budgets:ModifyBudget", "budget/neon1-bedrock-*"):
         if part not in budget:
             raise AssertionError(f"the operator role must deny {part}")
+    alerts = statement_block(source, "SecurityAlertsStay")
+    for part in ('"Deny"', "events:DeleteRule", "events:DisableRule", "events:RemoveTargets", "rule/neon1-account-security-*"):
+        if part not in alerts:
+            raise AssertionError(f"the operator role must deny {part} on the security alert rules")
+    topic = statement_block(source, "SecurityTopicStays")
+    for part in ('"Deny"', "sns:DeleteTopic", "sns:Unsubscribe", ":neon1-account-security"):
+        if part not in topic:
+            raise AssertionError(f"the operator role must deny {part} on the security alert topic")
+    regions = statement_block(source, "OnlyOurRegions")
+    for part in ('"Deny"', "not_actions", "aws:RequestedRegion", "StringNotEquals", "local.regions"):
+        if part not in regions:
+            raise AssertionError(f"the operator role's region limit must have {part}")
+    import re
+    excepted = re.findall(r'"([a-z0-9-]+:[A-Za-z*]+)"', regions.split("resources")[0])
+    writes = {"logs:CreateLogGroup", "logs:PutRetentionPolicy", "logs:TagResource", "logs:StartQuery"}
+    for action in excepted:
+        verb = action.split(":")[1]
+        reads = verb.startswith(("Describe", "List", "Get", "Filter", "Lookup", "Invoke"))
+        if not reads and action not in writes:
+            raise AssertionError(f"the operator role's region limit must not except {action}")
+    if not excepted or "*" in [a.split(":")[1] for a in excepted]:
+        raise AssertionError("the operator role's region limit must name its exceptions")
     if 'resources = [aws_iam_role.daily.arn]' not in source:
         raise AssertionError("the operator sign-in must step only into the daily role")
 
@@ -151,6 +184,7 @@ def main() -> int:
     source = "\n".join(path.read_text() for path in (root / "github").glob("*.tf"))
     boundaries = (root / "github" / "boundaries.tf").read_text()
     check_trust(source)
+    check_release((root / ".github" / "workflows" / "terraform.yml").read_text())
     check_boundaries(boundaries)
     check_parameter_reads(source)
     check_plan_denies(source)

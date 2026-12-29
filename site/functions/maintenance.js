@@ -77,7 +77,7 @@ function reply(status, words, type, body, more) {
 
 // The frame both pages share: the site's bar and footer around a stripe, if any, and a section that fills the screen
 function shell(title, about, product, base, stripe, main) {
-  return '<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">' +
+  return '<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name=darkreader-lock>' +
     "<title>" + title + '</title><meta name=robots content=noindex><meta name=description content="' + text(about) + '"><link rel=icon href=/favicon.svg>' +
     "<link rel=stylesheet href=/shared/neon1.css><link rel=stylesheet href=/shared/pairs.css><link rel=stylesheet href=" + base + "maintenance.css>" +
     "<script type=module src=/shared/site-frame.js blocking=render></script><script type=module src=" + base + "maintenance.js blocking=render></script>" +

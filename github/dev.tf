@@ -91,6 +91,13 @@ data "aws_iam_policy_document" "site_dev_deploy" {
     resources = ["${local.dev_bucket_arn}/*"]
   }
 
+  # A release carries the public stylesheets earlier releases used, so recorded visits still draw (neon1-site's deploy.py)
+  statement {
+    sid       = "ReadDevStyles"
+    actions   = ["s3:GetObject"]
+    resources = ["${local.dev_bucket_arn}/kept-styles/b/*", "${local.dev_bucket_arn}/releases/*/b/*.css"]
+  }
+
   # The release keys; the deploy also reads "gate" only to know it exists, never to print it
   statement {
     sid = "SwitchDevRelease"
@@ -201,6 +208,13 @@ data "aws_iam_policy_document" "boundary_portal_dev" {
     sid       = "Table"
     actions   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem", "dynamodb:Query", "dynamodb:BatchGetItem", "dynamodb:ConditionCheckItem"]
     resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/${local.portal_dev}*"]
+  }
+
+  # Its table's change stream, read only, for the locked copy of the audit trail
+  statement {
+    sid       = "Stream"
+    actions   = ["dynamodb:DescribeStream", "dynamodb:GetRecords", "dynamodb:GetShardIterator", "dynamodb:ListStreams"]
+    resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/${local.portal_dev}/stream/*"]
   }
 
   statement {

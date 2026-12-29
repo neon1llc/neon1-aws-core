@@ -2,6 +2,8 @@
 
 The `account/` stack owns account-wide guardrails: the CloudTrail audit trail and protected log bucket, recurring and one-time spend budgets with their alerts (the `neon1-cost-alerts` topic, sent on by neon1-notify), cost anomaly notifications, and shared security controls defined in this directory. It does not own application resources or the Route 53 zone.
 
+`security-alerts.tf` emails the owner about account events that are never routine (root in use, new ways in, and changes to the trail, backups, keys, or the alerts themselves) through the `neon1-account-security` topic. It depends on no app stack. After the first apply, confirm both email subscriptions, then check delivery with a harmless event, such as creating and deleting an IAM user with no permissions.
+
 This stack is applied manually and is excluded from CI apply. Use the approved `neon1` profile, review the plan, and apply only after an owner approves the exact plan:
 
 ```sh
@@ -16,6 +18,8 @@ make apply STACK=account
 ## Backups
 
 `backups.tf` backs 1NEON production, and bright production's records, up daily into the `neon1-backup` vault and keeps each backup 35 days. The vault is locked in governance mode: early deletion is refused. A full administrator can remove the lock (`aws backup delete-backup-vault-lock-configuration --backup-vault-name neon1-backup`); the daily operator role can't. Each one is copied to the `neon1-backup` account (`backup-account/`).
+
+To restore from a copy: assume `OrganizationAccountAccessRole` in the backup account as `break-glass-admin`, then copy the recovery point back to this account with the `neon1-restore` role, kept at least 35 days or the vault's lock refuses it, and restore it here. Copying back hasn't been tried on production's vaults yet.
 
 Changing the copy vault's lock or policy means detaching the `neon1-backup-account` service control policy first, then reattaching it.
 

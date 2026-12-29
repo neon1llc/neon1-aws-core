@@ -8,7 +8,7 @@ neon1-aws-core holds the AWS foundations: the account, DNS, GitHub access, the s
 
 Each folder with a `versions.tf` is a stack. State for each is in `s3://neon1-tfstate/<stack>/terraform.tfstate`.
 
-Production's website and DNS, applied by CI on every push to `main`:
+Production's website and DNS, applied by CI when a version is released:
 
 - `site/` hosts neon1.tech: private S3 origin, CloudFront, the certificate, and the apex and `www` records. See [site/README.md](site/README.md).
 - `dns/` holds the zone-wide records no app stack owns: a dated SOA serial, CAA (Amazon only), and the apex mail records for Google Workspace (MX, SPF, DKIM, DMARC, TLS reporting, and BIMI). See [dns/README.md](dns/README.md).
@@ -44,7 +44,7 @@ make apply STACK=site      # applies exactly that plan
 
 `make check` uses tflint, trivy, and gitleaks when installed, and their pinned Docker images when not. Without tflint or Docker, lint is skipped locally. Accepted trivy findings and their reasons are in `.trivyignore`.
 
-Pushing to `main` runs the checks, then plans and applies `site` and `dns` with the role from the repository variable `AWS_TERRAFORM_ROLE_ARN`. CI only plans `github`, because that role can't change IAM. Apply `github` by hand, as [github/README.md](github/README.md) describes. A new stack needs a line in the workflow matrix and access in that role's policy.
+The `release` workflow, started by hand (`gh workflow run release.yml -f version=vX.Y.Z`), tags `main` and starts the run that checks, plans, and applies `site` and `dns` with the role from the repository variable `AWS_TERRAFORM_ROLE_ARN`. The version must be the changelog's newest, tagged on `main`'s newest commit. A push to `main` only plans. Pushing a tag does nothing, because anyone who can push a branch can push a tag, and only `main` is protected. CI only plans the other stacks, with a read-only role, and doesn't plan `backup-account`, which needs the full administrator. Apply `github` by hand, as [github/README.md](github/README.md) describes. A new stack needs a line in the workflow matrix and its state path in `plan_stacks` (`github/plan.tf`).
 
 Changes move through neon1's four [release levels](https://github.com/neon1llc/neon1-corpus/blob/main/corpus/standards/versioning.md#release-levels): Implemented, Verified, Released, and Qualified. Every stack's plan or apply passing and the tag mark Released. I read any plan that replaces or destroys a resource before applying it. Qualified needs a tested recovery, such as restoring neon1.tech from this repository.
 
@@ -52,16 +52,17 @@ Changes move through neon1's four [release levels](https://github.com/neon1llc/n
 
 | Repository | Owns | Reads from others | Deploys |
 |---|---|---|---|
-| neon1-aws-core | The neon1.tech distribution, certificate, and apex and `www` records (`site/`); the SOA, CAA, and apex mail records (`dns/`); every GitHub role and boundary (`github/`) | `/1neon/prod/*`, `/neon1-chat/prod/*`, and, with `bright` on, `/bright/prod/*` in SSM | `site` and `dns` on push to main; `github` by hand |
-| neon1-app-core | Shared app code: `@neon1/tokens`, `@neon1/ui`, `@neon1/portal` | Nothing | Packages to GitHub Packages |
-| neon1-site | The marketing site's files | Nothing | Bucket sync and invalidation on push to main |
-| neon1-1NEON | The portal's buckets, table, functions, user pool, HTTP API, and alarms | Nothing | Terraform and app deploys on push to main |
-| neon1-chat | The assistant's table, function, HTTP API, alarms, and corpus | Nothing | Terraform (which ships the code) on push to main |
+| neon1-aws-core | The neon1.tech distribution, certificate, and apex and `www` records (`site/`); the SOA, CAA, and apex mail records (`dns/`); every GitHub role and boundary (`github/`); the account's guardrails and backups | The address and origin secret that 1NEON, the assistant, bright, and Amplify publish in SSM | `site` and `dns` when a version is released; the rest by hand |
+| neon1-app-core | Shared app code: `@neon1llc/tokens`, `@neon1llc/ui`, `@neon1llc/portal`, `@neon1llc/credits`, `@neon1llc/signup-guard` | Nothing | Packages to GitHub Packages |
+| neon1-site | The website, Knowledge Center, and blog | neon1-corpus | A whole new release on push to main, or on a corpus release |
+| neon1-1NEON | The portal's buckets, table, functions, user pool, HTTP API, and alarms | neon1-corpus, and neon1-notify for alerts | Terraform and app deploys on push to main |
+| neon1-chat | The assistant's table, function, HTTP API, and alarms | neon1-corpus | Terraform (which ships the code) on push to main |
 | neon1-notify | The notice and reply functions, the reply bucket, the SES receipt rule, and the `notify.neon1.tech` mail records | Nothing | Terraform by hand, dev and prod |
-| neon1-admin | The owner console at `admin.neon1.tech` and `admin-dev.neon1.tech`, and the account's external-access analyzer | Read-only views of the others | Production from GitHub Actions; dev by hand |
-| neon1-bright | bright's table, function, HTTP API, sign-in client, materials bucket, and alarms | 1NEON's user pool | Terraform and app deploys, dev and prod |
+| neon1-admin | The owner console, and the account's external-access analyzer | Views of the others | Terraform and app by hand, dev and prod |
+| neon1-bright | bright's table, function, HTTP API, sign-in client, materials bucket, and alarms | 1NEON's user pool | Terraform and app by hand, dev and prod |
+| neon1-amplify | Visit monitoring: its HTTP API, functions, table, and pipeline | The viewer details CloudFront passes on | Terraform by hand, dev and prod |
 
-The SSM parameters are the shared contract. 1NEON publishes `app_bucket_domain` and `api_domain`, and the assistant publishes `api_domain` and `origin_secret`. The `site` stack reads them on each apply, so a first bootstrap goes in this order: the `github` stack by hand, then 1NEON's and the assistant's Terraform, then `site`.
+The SSM parameters are the shared contract. 1NEON publishes `app_bucket_domain` and `api_domain`, and the assistant, bright, and Amplify each publish an `api_domain` and an origin secret. The `site` stack reads them on each apply, so a first bootstrap goes in this order: the `github` stack by hand, then 1NEON's Terraform, the assistant's, bright's, and Amplify's, then `site`.
 
 Manual steps:
 
@@ -70,11 +71,11 @@ Manual steps:
 
 Everything here is production-specific: one account, `us-east-1`, and the names above. A staging account would need its own state bucket, `EXPECTED_ACCOUNT`, and variable values.
 
-To roll back, revert the commit on main and let CI apply it, or apply `github` by hand. State is versioned in `neon1-tfstate`, so a bad state write can be restored from an earlier object version.
+To roll back, revert the commit on main under a new patch version and release it, or apply `github` by hand. The standby screen needs none of this: `scripts/standby.sh on` takes seconds. State is versioned in `neon1-tfstate`, so a bad state write can be restored from an earlier object version.
 
 ## Branch rules
 
-neon1-aws-infrastructure, neon1-site, neon1-1NEON, and neon1-chat carry the same two rulesets on `main`. They're set in each repo's GitHub settings (Rules), not in Terraform.
+neon1-aws-core, neon1-site, neon1-1NEON, and neon1-chat carry the same two rulesets on `main`. They're set in each repo's GitHub settings (Rules), not in Terraform.
 
 - **main: no force push or deletion** blocks force pushes and deleting `main`, for everyone.
 - **main: required checks** requires the repo's CI checks before anything lands on `main`: `ci-secrets`, `ci-app`, and `ci-terraform` in neon1-1NEON and neon1-chat, and `check` in neon1-site and here. Repository admins bypass it, so the owner can still push directly. Dependabot, the corpus refresh, and any other writer need green checks. Deploys wait on their checks for the same commit, so a bypassed push that fails a check still doesn't ship.

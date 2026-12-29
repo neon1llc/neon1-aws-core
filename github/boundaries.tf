@@ -21,6 +21,13 @@ data "aws_iam_policy_document" "boundary_portal" {
     resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/${local.portal_prefix}*"]
   }
 
+  # Its table's change stream, read only, for the locked copy of the audit trail
+  statement {
+    sid       = "Stream"
+    actions   = ["dynamodb:DescribeStream", "dynamodb:GetRecords", "dynamodb:GetShardIterator", "dynamodb:ListStreams"]
+    resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/${local.portal_prefix}/stream/*"]
+  }
+
   # The shared AI credit ledger (one table per stage, neon1-credits-<stage>): reads, and appends of entries. It is shared with
   # Bright and admin, so one account has one balance; 1NEON's Neo and Trin charge it. No table management
   statement {
@@ -297,9 +304,21 @@ data "aws_iam_policy_document" "boundary_amplify_dev" {
     actions   = ["lambda:InvokeFunction"]
     resources = ["arn:aws:lambda:us-east-1:${local.account}:function:neon1-admin-dev-gate"]
   }
+
+  # The connect code, from the one address every neon1 code comes from
+  statement {
+    sid       = "ConnectCodeMail"
+    actions   = ["ses:SendEmail"]
+    resources = ["arn:aws:ses:us-east-1:${local.account}:identity/*", "arn:aws:ses:us-east-1:${local.account}:configuration-set/1neon-dev"]
+    condition {
+      test     = "StringEquals"
+      variable = "ses:FromAddress"
+      values   = ["security@notify.neon1.tech"]
+    }
+  }
 }
 
-# No mail, SMS, or model actions: Amplify drafts outreach but cannot deliver it.
+# No SMS or model actions, and no mail but the connect code: Amplify drafts outreach but cannot deliver it.
 resource "aws_iam_policy" "boundary_amplify_dev" {
   name        = "neon1-boundary-amplify-dev"
   description = "Ceiling for Amplify dev function roles"
@@ -310,6 +329,13 @@ resource "aws_iam_policy" "boundary_amplify_dev" {
 # --- Amplify prod: owner growth API, daily draft job, and raw-event expiry ---
 
 data "aws_iam_policy_document" "boundary_amplify_prod" {
+  # Where a failed rebuild of the insights waits
+  statement {
+    sid       = "RebuildQueue"
+    actions   = ["sqs:SendMessage"]
+    resources = ["arn:aws:sqs:us-east-1:${local.account}:neon1-amplify-prod-insights-rebuild-dlq"]
+  }
+
   # Its own log groups
   statement {
     sid       = "Logs"
@@ -348,9 +374,59 @@ data "aws_iam_policy_document" "boundary_amplify_prod" {
       values   = ["ssm.us-east-1.amazonaws.com"]
     }
   }
+
+  # The connect code, from the one address every neon1 code comes from
+  statement {
+    sid       = "ConnectCodeMail"
+    actions   = ["ses:SendEmail"]
+    resources = ["arn:aws:ses:us-east-1:${local.account}:identity/*", "arn:aws:ses:us-east-1:${local.account}:configuration-set/1neon-prod"]
+    condition {
+      test     = "StringEquals"
+      variable = "ses:FromAddress"
+      values   = ["security@notify.neon1.tech"]
+    }
+  }
+
+  # neon1.tech's own access logs, read for security; no other distribution's
+  statement {
+    sid       = "AccessLogs"
+    actions   = ["s3:GetObject"]
+    resources = ["arn:aws:s3:::neon1-access-logs-${local.account}/AWSLogs/${local.account}/CloudFront/site/*"]
+  }
+
+  statement {
+    sid       = "AccessLogList"
+    actions   = ["s3:ListBucket"]
+    resources = ["arn:aws:s3:::neon1-access-logs-${local.account}"]
+    condition {
+      test     = "StringLike"
+      variable = "s3:prefix"
+      values   = ["AWSLogs/${local.account}/CloudFront/site/*"]
+    }
+  }
+
+  # Evidence kept for one incident
+  statement {
+    sid       = "Evidence"
+    actions   = ["s3:PutObject", "s3:GetObject"]
+    resources = ["arn:aws:s3:::neon1-amplify-prod-evidence-${local.account}/*"]
+  }
+
+  # The visit analysis pipeline: its downloaded public lists, and starting and running its own state machine
+  statement {
+    sid       = "Lists"
+    actions   = ["s3:GetObject", "s3:PutObject"]
+    resources = ["arn:aws:s3:::neon1-amplify-prod-lists-${local.account}/lists/*"]
+  }
+
+  statement {
+    sid       = "Pipeline"
+    actions   = ["states:StartExecution", "lambda:InvokeFunction"]
+    resources = ["arn:aws:states:us-east-1:${local.account}:stateMachine:neon1-amplify-prod-*", "arn:aws:lambda:us-east-1:${local.account}:function:neon1-amplify-prod-*"]
+  }
 }
 
-# No mail, SMS, or model actions: Amplify drafts outreach but cannot deliver it.
+# No SMS or model actions, and no mail but the connect code: Amplify drafts outreach but cannot deliver it.
 resource "aws_iam_policy" "boundary_amplify_prod" {
   name        = "neon1-boundary-amplify-prod"
   description = "Ceiling for Amplify prod function roles"

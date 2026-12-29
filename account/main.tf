@@ -275,9 +275,10 @@ resource "aws_ce_anomaly_subscription" "services" {
 
 
 # Splits the bill so one-time fees and development never count against the recurring budget. One-time means domain
-# registration, renewal, and transfer, plus upfront purchases. Development is what neon1-dev counts, the
-# Environment=dev tag. Everything else recurs, including metered model calls and new kinds of charges nobody has
-# sorted yet. The first rule that matches wins, and a change applies from the start of the current month
+# registration, renewal, and transfer, plus upfront purchases. Development is
+# what neon1-dev counts (edge-dev/budgets.tf reads this same value): the Environment=dev tag, rented machines, and model
+# calls that no production function made. Everything else recurs, including visitors' model calls and new kinds of charges
+# nobody has sorted yet. The first rule that matches wins, and a change applies from the start of the current month
 # After changing a rule, plan again: the 2026-12-28 apply dropped the default value, which the $15 budget counts, and a
 # second apply put it back
 resource "aws_ce_cost_category" "run_rate" {
@@ -329,6 +330,81 @@ resource "aws_ce_cost_category" "run_rate" {
         key           = "Environment"
         values        = ["dev"]
         match_options = ["EQUALS"]
+      }
+    }
+  }
+
+  # Production runs no servers, so any is a rented job machine (neon1-harness tools/big-jobs), tagged or not. The code
+  # also covers disks, load balancers, and NAT gateways: change this rule before production uses one
+  rule {
+    type  = "REGULAR"
+    value = "development"
+    rule {
+      dimension {
+        key           = "SERVICE_CODE"
+        values        = ["AmazonEC2"]
+        match_options = ["EQUALS"]
+      }
+    }
+  }
+
+  # What else those jobs use, such as storage
+  rule {
+    type  = "REGULAR"
+    value = "development"
+    rule {
+      tags {
+        key           = "Project"
+        values        = ["neon1-jobs"]
+        match_options = ["EQUALS"]
+      }
+    }
+  }
+
+  # Model calls carry their caller's tags, not a resource's. A dev function's role says dev
+  rule {
+    type  = "REGULAR"
+    value = "development"
+    rule {
+      tags {
+        key           = "iamPrincipal/Environment"
+        values        = ["dev"]
+        match_options = ["EQUALS"]
+      }
+    }
+  }
+
+  # The evaluation and daily roles, which this stack owns
+  rule {
+    type  = "REGULAR"
+    value = "development"
+    rule {
+      tags {
+        key           = "iamPrincipal/Project"
+        values        = ["neon1-account"]
+        match_options = ["EQUALS"]
+      }
+    }
+  }
+
+  # A model call by a caller with no Project is one made by hand, as break-glass-admin: every function's role has one.
+  # Neo's 60-question test on 2026-12-28 was $2.77 of these
+  rule {
+    type  = "REGULAR"
+    value = "development"
+    rule {
+      and {
+        dimension {
+          key           = "USAGE_TYPE"
+          values        = ["-tokens", "TokenCount"]
+          match_options = ["CONTAINS"]
+        }
+      }
+      and {
+        tags {
+          key           = "iamPrincipal/Project"
+          match_options = ["ABSENT"]
+        }
       }
     }
   }
