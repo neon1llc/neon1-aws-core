@@ -1,6 +1,6 @@
 # github/apps.tf - Deploy roles for bright, admin, Amplify, and notify, one per environment.
 #
-# The dev role trusts the repository's dev branch and the prod role its main branch, by owner and repository ID, and nothing
+# The dev role trusts deploy.yml on the repository's dev branch and the prod role the same file on main, by owner and repository ID, and nothing
 # else: no tag, no pull request, no other branch. What a role may change is in modules/app-deploy. A production deploy is two
 # runs started by hand: the first shows the plan, the second applies that plan and no other (each repository's deploy.yml).
 

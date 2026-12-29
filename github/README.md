@@ -45,13 +45,13 @@ gh variable set AWS_TERRAFORM_ROLE_ARN --repo neon1llc/neon1-aws-core \
 | Through GitHub | By hand on the Mac |
 |---|---|
 | Function code and settings, API routes and stages, web files, cache clearing | Tables, buckets and their rules, parameters, budgets, topics |
-| bright, Amplify, and notify only: new functions, function permissions under their boundary, schedules, alarms, log settings, new queues, workflows | Sign-in pools and clients, API authorizers, DNS, mail, CloudFront, a role's trust, any boundary |
+| bright, Amplify, and notify only: new functions, function permissions under their boundary, schedules, alarms, log settings, workflows | New roles and queues, sign-in pools and clients, API authorizers, DNS, mail, CloudFront, a role's trust, any boundary |
 | | Everything in admin but function code, routes, and web files |
 | | Anything deleted or replaced |
 
 Each app's `scripts/apply-stack.mjs` reads the plan first and stops before any change when it holds something from the second column.
 
-A role finds its API by name and admin's distribution by tag, so if one is replaced, apply this stack again. After the first apply, set `AWS_DEV_DEPLOY_ROLE_ARN` and `AWS_PROD_DEPLOY_ROLE_ARN` in each repository from the `app_deploy_role_arns` output, and store the stack's private values, which only its deploy role reads:
+A role finds its API by name and admin's distribution by tag, so if one is replaced, apply this stack again. Each role trusts one workflow, `deploy.yml`, as it is on `dev` or `main`. So whoever can push to that branch can deploy, and function code runs with the function's own rights. After the first apply, set the secrets `AWS_DEV_DEPLOY_ROLE_ARN` and `AWS_PROD_DEPLOY_ROLE_ARN` in each repository from the `app_deploy_role_arns` output (secrets, because GitHub prints a variable's value and these hold the account number), and store the stack's private values, which only its deploy role reads:
 
 ```bash
 aws ssm put-parameter --type SecureString --overwrite --name /neon1/deploy/bright-dev \

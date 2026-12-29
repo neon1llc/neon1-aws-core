@@ -181,8 +181,8 @@ def check_deploy_reach(source: str) -> None:
 # or open anything, or could change what holds or guards data.
 def check_app_deploys(module: str, variables: str, apps: str) -> None:
     trust = module.split('data "aws_iam_policy_document" "trust"', 1)[1].split("\nresource ", 1)[0]
-    if trust.count('test     = "StringEquals"') != 2 or "StringLike" in trust or "values   = [var.subject]" not in trust:
-        raise AssertionError("an app deploy role must trust one exact subject")
+    if trust.count('test     = "StringEquals"') != 3 or "StringLike" in trust or "values   = [var.subject]" not in trust or "values   = [local.workflow]" not in trust:
+        raise AssertionError("an app deploy role must trust one exact subject and workflow")
     if ":ref:refs/heads/(dev|main)$" not in variables:
         raise AssertionError("an app deploy role's subject must be a dev or main branch")
     if 'app_branch = { dev = "dev", prod = "main" }' not in apps:
@@ -196,9 +196,9 @@ def check_app_deploys(module: str, variables: str, apps: str) -> None:
     if ship.count('"s3:DeleteObject"') != 1 or '"s3:DeleteObject"' not in statement_block(ship, "StateLock") or "terraform.tfstate.tflock" not in statement_block(ship, "StateLock"):
         raise AssertionError("an app deploy role may delete only its own state lock")
     banned = {
-        "iam:UpdateAssumeRolePolicy", "iam:PutRolePermissionsBoundary", "iam:CreatePolicyVersion", "lambda:CreateFunctionUrlConfig",
+        "iam:CreateRole", "iam:UpdateAssumeRolePolicy", "iam:PutRolePermissionsBoundary", "iam:CreatePolicyVersion", "lambda:CreateFunctionUrlConfig",
         "lambda:UpdateFunctionUrlConfig", "s3:PutBucketPolicy", "s3:PutBucketPublicAccessBlock", "dynamodb:UpdateTable",
-        "cloudfront:UpdateDistribution", "route53:ChangeResourceRecordSets", "sqs:SetQueueAttributes",
+        "cloudfront:UpdateDistribution", "route53:ChangeResourceRecordSets", "sqs:CreateQueue", "sqs:SetQueueAttributes",
     }
     if actions & banned:
         raise AssertionError(f"an app deploy role must not have {sorted(actions & banned)}")

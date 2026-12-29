@@ -22,6 +22,7 @@ locals {
   ]])
   alarms   = [for n in local.names : "arn:aws:cloudwatch:${local.regional}:alarm:${n}"]
   rules    = [for n in local.names : "arn:aws:events:*:${var.account}:rule/${n}"]
+  workflow = replace(var.subject, "/^repo:([^@]+)@[0-9]+/([^@]+)@[0-9]+:ref:(.*)$/", "$1/$2/.github/workflows/deploy.yml@$3")
   queues   = [for n in local.names : "arn:aws:sqs:${local.regional}:${n}"]
   machines = [for n in local.names : "arn:aws:states:${local.regional}:stateMachine:${n}"]
   bounded  = var.boundary_arn != ""
@@ -54,6 +55,13 @@ data "aws_iam_policy_document" "trust" {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
       values   = [var.subject]
+    }
+
+    # Only the deploy workflow, as it is on that branch
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:job_workflow_ref"
+      values   = [local.workflow]
     }
   }
 }
@@ -167,27 +175,19 @@ data "aws_iam_policy_document" "ship" {
     }
   }
 
-  # A new or changed function role, only under the ceiling, and handed only to the services that run these stacks.
-  # Workflows act through such a role. A queue is only made: its settings can open it to others, so they change by hand
+  # What a function's role may do, only under the ceiling, and the role handed only to the services that run these stacks.
+  # A new role is made by hand, because whoever makes one also says who may use it, and so is a queue
   dynamic "statement" {
     for_each = local.bounded ? [1] : []
     content {
       sid       = "BoundedRoles"
-      actions   = ["iam:CreateRole", "iam:PutRolePolicy"]
+      actions   = ["iam:PutRolePolicy"]
       resources = local.roles
       condition {
         test     = "StringEquals"
         variable = "iam:PermissionsBoundary"
         values   = [var.boundary_arn]
       }
-    }
-  }
-  dynamic "statement" {
-    for_each = local.bounded ? [1] : []
-    content {
-      sid       = "RoleTags"
-      actions   = ["iam:TagRole"]
-      resources = local.roles
     }
   }
   dynamic "statement" {
@@ -201,14 +201,6 @@ data "aws_iam_policy_document" "ship" {
         variable = "iam:PassedToService"
         values   = ["lambda.amazonaws.com", "states.amazonaws.com", "events.amazonaws.com"]
       }
-    }
-  }
-  dynamic "statement" {
-    for_each = local.bounded ? [1] : []
-    content {
-      sid       = "Queues"
-      actions   = ["sqs:CreateQueue", "sqs:TagQueue"]
-      resources = local.queues
     }
   }
   dynamic "statement" {
@@ -235,6 +227,15 @@ data "aws_iam_policy_document" "ship" {
       sid       = "WebList"
       actions   = ["s3:ListBucket"]
       resources = [statement.value]
+      # A folder in a shared bucket lists only itself
+      dynamic "condition" {
+        for_each = var.files == statement.value ? [] : [trimprefix(var.files, "${statement.value}/")]
+        content {
+          test     = "StringLike"
+          variable = "s3:prefix"
+          values   = ["${condition.value}/*"]
+        }
+      }
     }
   }
   dynamic "statement" {
