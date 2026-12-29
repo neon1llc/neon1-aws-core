@@ -26,3 +26,26 @@ export async function seal(bytes, recipient) {
 
 // Blob names carry no file or client names; the sealed manifest maps them back
 export const blobName = (prefix, source) => `${prefix}/${sha256(Buffer.from(source)).slice(0, 32)}.age`;
+
+// Packs files end to end into blobs of at least `limit` bytes; add() says where each one landed
+export function bundler(prefix, send, limit) {
+  let parts = [];
+  let size = 0;
+  let count = 0;
+  const name = () => blobName(prefix, `bundle/${count}`);
+  const flush = async () => {
+    if (!parts.length) return;
+    await send(name(), Buffer.concat(parts));
+    count += 1;
+    parts = [];
+    size = 0;
+  };
+  const add = async (bytes) => {
+    const at = { blob: name(), offset: size };
+    parts.push(bytes);
+    size += bytes.length;
+    if (size >= limit) await flush();
+    return at;
+  };
+  return { add, flush };
+}

@@ -50,16 +50,22 @@ try {
   let filesSame = 0;
   const bad = [];
   const tableData = [];
+  // Files sit end to end in bundles, in manifest order, so each bundle is fetched once
+  let held = {};
+  const originals = [];
   for (const file of manifest.files) {
-    const bytes = await open(file.blob);
-    if (sha256(bytes) !== file.sha256) { bad.push(`checksum: ${file.blob}`); continue; }
-    if (file.bucket) {
+    if (held.name !== file.blob) held = { name: file.blob, bytes: await open(file.blob) };
+    const bytes = file.offset === undefined ? held.bytes : held.bytes.subarray(file.offset, file.offset + file.size);
+    if (sha256(bytes) !== file.sha256) { bad.push(`checksum: ${file.source}`); continue; }
+    if (file.bucket) originals.push(file);
+    else if (/\/data\/.+\.json\.gz$/.test(file.source)) tableData.push(bytes);
+  }
+  for (let n = 0; n < originals.length; n += 16) {
+    await Promise.all(originals.slice(n, n + 16).map(async (file) => {
       const original = await s3.send(new GetObjectCommand({ Bucket: file.bucket, Key: file.key, VersionId: file.versionId }));
       if (sha256(Buffer.from(await original.Body.transformToByteArray())) === file.sha256) filesSame += 1;
       else bad.push(`differs from source: ${file.blob}`);
-    } else if (/\/data\/.+\.json\.gz$/.test(file.source)) {
-      tableData.push(bytes);
-    }
+    }));
   }
 
   const prefix = `restore/${started}/`;

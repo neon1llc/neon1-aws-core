@@ -123,7 +123,7 @@ resource "aws_lambda_function" "job" {
   filename         = data.archive_file.job.output_path
   source_code_hash = data.archive_file.job.output_base64sha256
   timeout          = 900
-  memory_size      = 1024
+  memory_size      = 2048
 
   environment {
     variables = {

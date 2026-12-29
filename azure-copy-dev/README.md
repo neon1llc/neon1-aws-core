@@ -4,6 +4,8 @@ Copies dev's 1NEON data daily, and chosen dev logs every six days, to Azure Blob
 an [age](https://github.com/FiloSottile/age) public key before it leaves AWS. The job signs in to Azure with a
 short-lived AWS token, so no secret is stored. Dev holds made-up data only.
 
+Files are packed into blobs of about 64 MB, and the manifest says where each one starts.
+
 Applied by hand, and not planned in CI, which has no Azure sign-in.
 
 ```bash

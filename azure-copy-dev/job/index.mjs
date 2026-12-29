@@ -5,7 +5,7 @@ import { DynamoDBClient, DescribeTableCommand, ExportTableToPointInTimeCommand, 
 import { S3Client, ListObjectsV2Command, GetObjectCommand, GetObjectTaggingCommand } from '@aws-sdk/client-s3';
 import { CloudWatchLogsClient, paginateFilterLogEvents } from '@aws-sdk/client-cloudwatch-logs';
 import { CloudWatchClient, PutMetricDataCommand } from '@aws-sdk/client-cloudwatch';
-import { seal, scrub, sha256, blobName } from './lib.mjs';
+import { seal, scrub, sha256, blobName, bundler } from './lib.mjs';
 import { signIn, put } from './azure.mjs';
 
 const env = process.env;
@@ -14,6 +14,10 @@ const s3 = new S3Client({});
 const logs = new CloudWatchLogsClient({});
 // The largest single object held in memory; anything bigger stops the run so it is noticed
 const LIMIT = 200 * 1024 * 1024;
+// Files are packed into blobs of about this size: thousands of small writes would be slow, and Azure bills each one
+const BUNDLE = 64 * 1024 * 1024;
+// Files read from S3 at once
+const AT_ONCE = 16;
 
 async function read(Bucket, Key) {
   const object = await s3.send(new GetObjectCommand({ Bucket, Key }));
@@ -61,15 +65,34 @@ async function copyData(context, send, day) {
   }
 
   // Listed after the export's point in time, so no row points at a file the copy lacks
-  for (const bucket of env.FILE_BUCKETS.split(',')) {
-    for await (const key of keys(bucket)) {
-      const { object, bytes } = await read(bucket, key);
-      const { TagSet } = await s3.send(new GetObjectTaggingCommand({ Bucket: bucket, Key: key }));
-      await add(`s3/${bucket}/${key}`, bytes, {
+  const bundle = bundler(`data/${day}`, send, BUNDLE);
+  const pack = async (bucket, group) => {
+    const found = await Promise.all(group.map(async (key) => {
+      const [{ object, bytes }, { TagSet }] = await Promise.all([
+        read(bucket, key),
+        s3.send(new GetObjectTaggingCommand({ Bucket: bucket, Key: key })),
+      ]);
+      return { key, object, bytes, TagSet };
+    }));
+    for (const { key, object, bytes, TagSet } of found) {
+      files.push({
+        source: `s3/${bucket}/${key}`, ...(await bundle.add(bytes)), size: bytes.length, sha256: sha256(bytes),
         bucket, key, contentType: object.ContentType, versionId: object.VersionId, tags: TagSet,
       });
     }
+  };
+  for (const bucket of env.FILE_BUCKETS.split(',')) {
+    let group = [];
+    for await (const key of keys(bucket)) {
+      group.push(key);
+      if (group.length === AT_ONCE) {
+        await pack(bucket, group);
+        group = [];
+      }
+    }
+    await pack(bucket, group);
   }
+  await bundle.flush();
 
   return {
     table: {
