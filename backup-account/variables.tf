@@ -32,11 +32,11 @@ variable "emergency_email" {
   default     = "pradeep@neon1.tech"
 }
 
-# Empty until the Google app exists; the plan stops until it matches
+# Taken when the Google app was made, December 29, 2026. Its certificate ends November 8, 2031: renew it before then
 variable "google_metadata_sha256" {
   description = "SHA-256 of the reviewed Google SAML metadata in Parameter Store."
   type        = string
-  default     = ""
+  default     = "3f6ceeecece38eb3ef26331506c2ae8699d93d6a3d888a2137031dbe28a4ad61"
 }
 
 variable "monthly_budget_usd" {
