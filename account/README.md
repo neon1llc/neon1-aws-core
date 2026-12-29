@@ -2,6 +2,8 @@
 
 The `account/` stack owns account-wide guardrails: the CloudTrail audit trail and protected log bucket, recurring and one-time spend budgets with their alerts (the `neon1-cost-alerts` topic, sent on by neon1-notify), cost anomaly notifications, and shared security controls defined in this directory. It does not own application resources or the Route 53 zone.
 
+`security-alerts.tf` emails the owner about account events that are never routine (root in use, new ways in, and changes to the trail, backups, keys, or the alerts themselves) through the `neon1-account-security` topic. It depends on no app stack. After the first apply, confirm both email subscriptions, then check delivery with a harmless event, such as creating and deleting an IAM user with no permissions.
+
 This stack is applied manually and is excluded from CI apply. Use the approved `neon1` profile, review the plan, and apply only after an owner approves the exact plan:
 
 ```sh

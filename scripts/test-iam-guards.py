@@ -140,6 +140,14 @@ def check_attached_policies(source: str) -> None:
     for part in ('"Deny"', "budgets:ExecuteBudgetAction", "budgets:ModifyBudget", "budget/neon1-bedrock-*"):
         if part not in budget:
             raise AssertionError(f"the operator role must deny {part}")
+    alerts = statement_block(source, "SecurityAlertsStay")
+    for part in ('"Deny"', "events:DeleteRule", "events:DisableRule", "events:RemoveTargets", "rule/neon1-account-security-*"):
+        if part not in alerts:
+            raise AssertionError(f"the operator role must deny {part} on the security alert rules")
+    topic = statement_block(source, "SecurityTopicStays")
+    for part in ('"Deny"', "sns:DeleteTopic", "sns:Unsubscribe", ":neon1-account-security"):
+        if part not in topic:
+            raise AssertionError(f"the operator role must deny {part} on the security alert topic")
     if 'resources = [aws_iam_role.daily.arn]' not in source:
         raise AssertionError("the operator sign-in must step only into the daily role")
 

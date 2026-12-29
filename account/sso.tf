@@ -161,6 +161,19 @@ data "aws_iam_policy_document" "operator" {
     actions   = ["budgets:ModifyBudget", "budgets:ExecuteBudgetAction", "budgets:UpdateBudgetAction", "budgets:DeleteBudgetAction"]
     resources = ["arn:aws:budgets::${data.aws_caller_identity.current.account_id}:budget/neon1-bedrock-*"]
   }
+  # The account's security emails (security-alerts.tf) can't be switched off from daily work
+  statement {
+    sid       = "SecurityAlertsStay"
+    effect    = "Deny"
+    actions   = ["events:DeleteRule", "events:DisableRule", "events:PutRule", "events:RemoveTargets", "events:PutTargets"]
+    resources = ["arn:aws:events:*:${data.aws_caller_identity.current.account_id}:rule/neon1-account-security-*"]
+  }
+  statement {
+    sid       = "SecurityTopicStays"
+    effect    = "Deny"
+    actions   = ["sns:DeleteTopic", "sns:SetTopicAttributes", "sns:Unsubscribe", "sns:RemovePermission", "sns:AddPermission"]
+    resources = ["arn:aws:sns:*:${data.aws_caller_identity.current.account_id}:neon1-account-security"]
+  }
   # The audit trail's own bucket can be read and never changed
   statement {
     sid       = "AuditLogsStay"
