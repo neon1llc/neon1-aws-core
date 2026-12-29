@@ -1,6 +1,6 @@
 # github/dev.tf - dev.neon1.tech: deploy roles for the site and 1NEON previews, and the permission
 # ceiling for 1NEON's dev functions. The site's dev role trusts every branch (any branch can be
-# previewed), and each dev role reaches only dev resources: the dev bucket, the dev store, and names
+# previewed) but Dependabot's, and each dev role reaches only dev resources: the dev bucket, the dev store, and names
 # under 1neon-dev. Nothing here can touch neon1.tech or 1NEON production.
 
 
@@ -55,6 +55,13 @@ data "aws_iam_policy_document" "dev_trust" {
       test     = "StringLike"
       variable = "${local.oidc_host}:sub"
       values   = each.value
+    }
+
+    # A Dependabot branch runs action versions nobody has read yet
+    condition {
+      test     = "StringNotLike"
+      variable = "${local.oidc_host}:sub"
+      values   = ["repo:*:ref:refs/heads/dependabot/*"]
     }
   }
 }

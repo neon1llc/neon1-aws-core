@@ -133,6 +133,17 @@ def check_attached_policies(source: str) -> None:
         raise AssertionError("the operator sign-in must step only into the daily role")
 
 
+# Fail when the site's production deploy may write any edge store but the live release's, or a dev role
+# trusts a branch Dependabot wrote.
+def check_deploy_reach(source: str) -> None:
+    switch = statement_block(source, "SwitchRelease")
+    if "key-value-store/*" in switch or "data.aws_cloudfront_function.site_router.key_value_store_associations" not in switch:
+        raise AssertionError("the site deploy role must switch the live release store only")
+    trust = source.split('data "aws_iam_policy_document" "dev_trust"', 1)[1].split("\nresource ", 1)[0]
+    if '"StringNotLike"' not in trust or "refs/heads/dependabot/*" not in trust:
+        raise AssertionError("the dev deploy roles must refuse Dependabot's branches")
+
+
 # Report both source checks only after every guard has passed.
 def main() -> int:
     """Run both checks on the github stack and report success only after every guard passes."""
@@ -145,6 +156,7 @@ def main() -> int:
     check_plan_denies(source)
     check_function_exposure(source)
     check_prod_ceiling(boundaries)
+    check_deploy_reach(source)
     check_attached_policies((root / "account" / "sso.tf").read_text())
     print("IAM trust and boundary source checks passed")
     return 0
