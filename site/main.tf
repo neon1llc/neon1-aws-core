@@ -678,10 +678,11 @@ data "aws_ssm_parameter" "chat" {
 }
 
 
-# The assistant needs no cookies or query strings; the viewer's address feeds its rate limit
+# The assistant needs no cookies or query strings; the viewer's address feeds its rate limit, and
+# sec-fetch-site lets it refuse a call that another site's page starts
 resource "aws_cloudfront_origin_request_policy" "chat" {
   name    = "neon1-chat-api"
-  comment = "Content type and viewer address for the neon1.tech assistant"
+  comment = "Content type, calling site, and viewer address for the neon1.tech assistant"
 
   cookies_config {
     cookie_behavior = "none"
@@ -690,7 +691,7 @@ resource "aws_cloudfront_origin_request_policy" "chat" {
   headers_config {
     header_behavior = "whitelist"
     headers {
-      items = ["content-type", "CloudFront-Viewer-Address"]
+      items = ["content-type", "sec-fetch-site", "CloudFront-Viewer-Address"]
     }
   }
 
@@ -746,7 +747,8 @@ data "aws_ssm_parameter" "portal" {
 # The portal API's request policy: every cookie and query string, the few headers the API reads, and
 # CloudFront's own viewer address, which CloudFront always sets itself, so a caller can't choose the
 # address the sign-up and contact limits and signature records see. The Host header stays out, since
-# API Gateway answers only to its own name
+# API Gateway answers only to its own name. Production and dev send the same ten (CloudFront's limit): the
+# API refuses a form sent from another site by origin and sec-fetch-site, and names a sign-in's rough place
 resource "aws_cloudfront_origin_request_policy" "portal_api" {
   name    = "neon1-1neon-api"
   comment = "1NEON API: cookies, query strings, the headers it reads, and the viewer address"
@@ -758,7 +760,11 @@ resource "aws_cloudfront_origin_request_policy" "portal_api" {
   headers_config {
     header_behavior = "whitelist"
     headers {
-      items = ["content-type", "stripe-signature", "user-agent", "x-1neon", "CloudFront-Viewer-Address"]
+      items = [
+        "content-type", "origin", "sec-fetch-site", "stripe-signature", "user-agent", "x-1neon",
+        "CloudFront-Viewer-Address", "CloudFront-Viewer-City", "CloudFront-Viewer-Country",
+        "CloudFront-Viewer-Country-Region-Name",
+      ]
     }
   }
 

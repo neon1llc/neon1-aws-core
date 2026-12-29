@@ -66,3 +66,22 @@ run "bright_routes_in_order" {
     error_message = "bright's API must refuse plain HTTP."
   }
 }
+
+# Production and dev must send the 1NEON API the same headers, or a check that works on dev does nothing in
+# production. The same list stands in both stacks' tests. CloudFront allows ten
+run "portal_api_headers" {
+  command = plan
+
+  variables {
+    expected_account_id = "000000000000"
+  }
+
+  assert {
+    condition = toset(flatten([for c in aws_cloudfront_origin_request_policy.portal_api.headers_config : [for h in c.headers : h.items]])) == toset([
+      "content-type", "origin", "sec-fetch-site", "stripe-signature", "user-agent", "x-1neon",
+      "CloudFront-Viewer-Address", "CloudFront-Viewer-City", "CloudFront-Viewer-Country",
+      "CloudFront-Viewer-Country-Region-Name",
+    ])
+    error_message = "The 1NEON API must receive these ten headers, in production and on dev."
+  }
+}

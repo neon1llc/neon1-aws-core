@@ -4,6 +4,9 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 ## Unreleased
 
+- `github/`: the site's production deploy role can switch the live release store and no other edge store, and the dev deploy roles refuse Dependabot's branches, whose new action versions nobody has read yet. Dev Neo's permission ceiling allows one write to dev's credit ledger. Not applied.
+- `site/` and `edge-dev/`: the 1NEON API receives `origin`, `sec-fetch-site`, and the viewer's rough place in production as well as on dev, so its check on forms sent from another site works, and a sign-in notice can name a place. Neo's API receives `sec-fetch-site`. Not applied.
+- `account/`: another stack's alarm sent to the uptime topic is emailed under its own name. Before, any alarm but the API's said "neon1.tech is down". Not applied.
 - `edge-dev/`: signed-out dev pages load `/shared/pause-banner.mjs` and any module in `/shared/ui/`, so settings open before sign-in and a new module there needs no change here.
 - `dev-guard/`: the dev stop and the spend estimate cover every dev role, schedule, table, and function in the account, 18 roles more than before (Neo, the human check, Amplify's pipeline, admin's keys and lock). A listed role that no longer exists doesn't stop the rest from being stopped. Not applied.
 - `account/`: the monthly Bedrock limit's description says whom it stops and that the apps have their own caps. Not applied.
@@ -13,6 +16,7 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 - CI checks the live security headers every day and after each apply (`scripts/check-headers.sh`), audits the build tools, and limits every job in time. `make apply` writes the stack and commit to a local log.
 - CI: a newer push to a pull request replaces its older checks. Pushes to main and manual runs are never cancelled.
 - `dev-guard/`: the monthly total and its alert follow AWS's bill for dev once that is higher than the estimate, which counts six kinds of use and missed about a quarter of December's bill. Not applied.
+- `github/`: Amplify's production ceiling allows asking admin's gate function about owner requests. Apply once admin's production stack has passkey sign-in. Not applied.
 - `docs/runbooks/recovery-targets.md`: how soon each service should be back, how much data a failure could cost, and what the drills measured.
 - `account/`: a failed backup or copy job emails the alert addresses. Apply by hand. Not applied.
 - `site/functions/`: with the standby switch off, standby.neon1.tech's not-found page loads its own styles instead of showing as plain text.
