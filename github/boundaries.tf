@@ -360,7 +360,7 @@ data "aws_iam_policy_document" "boundary_amplify_prod" {
   }
 }
 
-# No mail, SMS, or model actions: Amplify drafts outreach but cannot deliver it.
+# No SMS or model actions, and no mail but the connect code: Amplify drafts outreach but cannot deliver it.
 resource "aws_iam_policy" "boundary_amplify_prod" {
   name        = "neon1-boundary-amplify-prod"
   description = "Ceiling for Amplify prod function roles"
