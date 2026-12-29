@@ -52,6 +52,8 @@ provider "aws" {
 provider "azurerm" {
   subscription_id     = var.subscription_id
   storage_use_azuread = true
+  # Only the providers this stack uses; the README registers them
+  resource_provider_registrations = "none"
 
   features {}
 }

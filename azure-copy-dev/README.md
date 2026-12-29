@@ -12,6 +12,7 @@ Applied by hand, and not planned in CI, which has no Azure sign-in.
 az login
 (cd job && npm ci --omit=dev)
 export AWS_PROFILE=neon1
+for p in Storage ManagedIdentity Consumption; do az provider register --namespace Microsoft.$p --wait; done
 terraform init
 # The budget alert first
 terraform apply -target=azurerm_consumption_budget_resource_group.copy
