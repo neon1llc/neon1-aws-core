@@ -1,6 +1,6 @@
 # azure-copy-dev
 
-Copies dev's 1NEON data daily, and chosen dev logs every six days, to Azure Blob Storage. Everything is encrypted with
+Copies dev's 1NEON data and chosen dev logs to Azure Blob Storage every six days. Everything is encrypted with
 an [age](https://github.com/FiloSottile/age) public key before it leaves AWS. The job signs in to Azure with a
 short-lived AWS token, so no secret is stored. Dev holds made-up data only.
 

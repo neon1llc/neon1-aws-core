@@ -142,7 +142,8 @@ resource "aws_lambda_function" "job" {
 }
 
 
-# Data every day, logs every six days (each log run reads eight, and the alarm can look back seven at most)
+# Every six days: dev's full copy is about 3.4 GB, too much to send daily (production's is under 10 MB). Each log run
+# reads eight days, and an alarm can look back seven at most
 resource "aws_iam_role" "schedule" {
   name = "${local.name}-schedule"
 
@@ -163,7 +164,7 @@ resource "aws_iam_role_policy" "schedule" {
 }
 
 resource "aws_scheduler_schedule" "job" {
-  for_each            = { data = "rate(1 day)", logs = "rate(6 days)" }
+  for_each            = { data = "rate(6 days)", logs = "rate(6 days)" }
   name                = "${local.name}-${each.key}"
   schedule_expression = each.value
 
@@ -183,7 +184,7 @@ resource "aws_scheduler_schedule" "job" {
 }
 
 resource "aws_cloudwatch_metric_alarm" "missed" {
-  for_each            = { data = 2, logs = 7 }
+  for_each            = { data = 7, logs = 7 }
   alarm_name          = "${local.name}-${each.key}-missed"
   alarm_description   = "No successful ${each.key} copy to Azure in ${each.value} days (dev)."
   namespace           = "AzureCopy"
