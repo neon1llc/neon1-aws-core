@@ -1,0 +1,49 @@
+# .github/workflows/release.yml - Release main by hand: tag its newest changelog version, then start the run that applies it.
+
+name: release
+
+# Works from a phone or a cloud session, with no Mac. A push to main never starts it, and only main can be released
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The changelog's newest version on main, such as v0.17.1
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # contents makes the tag; actions starts terraform.yml on it, because a tag a workflow makes starts nothing by itself
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # A version already tagged is started again on its own commit, so a failed release can be retried
+      - name: Tag and apply
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          scripts/check-release.sh "$VERSION"
+          if git rev-parse -q --verify "refs/tags/$VERSION" >/dev/null; then
+            echo "$VERSION is already tagged"
+          else
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$VERSION" -f sha="$GITHUB_SHA" >/dev/null
+          fi
+          gh workflow run terraform.yml -R "$GITHUB_REPOSITORY" --ref "$VERSION"
+          echo "Started the apply of $VERSION" >> "$GITHUB_STEP_SUMMARY"
