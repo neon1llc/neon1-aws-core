@@ -20,7 +20,7 @@ variable "day_alerts_usd" {
 variable "month_alert_usd" {
   description = "Estimated dollars in a month that send a daily phone alert, by month, with a default."
   type        = map(number)
-  default     = { default = 5, "2026-12" = 60 }
+  default     = { default = 5, "2026-12" = 120 }
 }
 
 # Replays and deploys are parts of dev's $5 month; evals and free AI are parts of the $25 Bedrock month
@@ -35,8 +35,8 @@ variable "budgets" {
     urgent = optional(bool, false)
   }))
   default = {
-    replays = { name = "Test replays", stops = "Replays and bulk seeding on dev", limit = { default = 1.5 }, dev = true }
-    evals   = { name = "AI evals", stops = "Evaluation runs", limit = { default = 3 } }
+    replays = { name = "Test replays", stops = "Replays and bulk seeding on dev", limit = { default = 1.5, "2026-12" = 3 }, dev = true }
+    evals   = { name = "AI evals", stops = "Evaluation runs", limit = { default = 3, "2026-12" = 6 } }
     free-ai = { name = "Free AI use", stops = "AI on the free allowance; paid credit keeps working", limit = { default = 15 }, pool = true }
     deploys = { name = "Dev deploys", stops = "Dev deploys not marked urgent", limit = { default = 2.5, "2026-12" = 5 }, dev = true, urgent = true }
   }
