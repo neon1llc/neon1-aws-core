@@ -246,7 +246,7 @@ data "aws_iam_policy_document" "ship" {
     }
   }
 
-  # Dev only: which commit dev runs, and room in the month's dev deploy budget, which it can't add to
+  # Which commit dev runs
   dynamic "statement" {
     for_each = length(var.live_names) == 0 ? [] : [1]
     content {
@@ -255,8 +255,9 @@ data "aws_iam_policy_document" "ship" {
       resources = [for n in var.live_names : "arn:aws:ssm:${local.regional}:parameter/neon1/dev-live/${n}"]
     }
   }
+  # Room in the month's dev deploy budget, which it can't add to
   dynamic "statement" {
-    for_each = length(var.live_names) == 0 ? [] : [1]
+    for_each = var.meter ? [1] : []
     content {
       sid       = "AskMeter"
       actions   = ["lambda:InvokeFunction"]

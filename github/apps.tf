@@ -70,7 +70,7 @@ locals {
       parameters   = [for name in ["doc_token_secret", "api_domain", "origin_secret", "client_id", "livekit_url", "livekit_api_key", "livekit_api_secret"] : "/bright/${env}/${name}"]
       files        = "${local.site_files[env]}/bright"
       distribution = local.site_distributions[env]
-      live_names   = ["bright"]
+      live_names   = []
       reads = [
         { sid = "SignInClient", actions = ["cognito-idp:DescribeUserPoolClient", "cognito-idp:GetGroup"], resources = data.aws_cognito_user_pools.portal[env].arns },
         { sid = "Pools", actions = ["cognito-idp:ListUserPools"], resources = ["*"] },
@@ -149,6 +149,7 @@ module "app_deploy" {
   files            = each.value.files
   distribution_arn = each.value.distribution == "none" ? "" : each.value.distribution
   live_names       = each.value.env == "dev" ? each.value.live_names : []
+  meter            = each.value.env == "dev"
   reads            = each.value.reads
 }
 

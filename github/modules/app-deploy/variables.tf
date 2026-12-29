@@ -59,9 +59,15 @@ variable "parameters" {
 }
 
 variable "live_names" {
-  description = "Names the dev deploy scripts record the live commit under (/neon1/dev-live/<name>). Empty in production."
+  description = "Names the dev deploy scripts record the live commit under (/neon1/dev-live/<name>)."
   type        = list(string)
   default     = []
+}
+
+variable "meter" {
+  description = "Asks dev's spending meter for room before a deploy."
+  type        = bool
+  default     = false
 }
 
 variable "files" {
