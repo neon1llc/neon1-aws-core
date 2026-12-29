@@ -23,10 +23,22 @@ def statement_block(policy: str, sid: str) -> str:
     return match.group(0)
 
 
+def check_release(workflow: str) -> None:
+    """Fail when anything but a release started by hand on main can take the apply role or apply."""
+    release = "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release != ''"
+    if f"({release} && matrix.apply) && vars.AWS_TERRAFORM_ROLE_ARN" not in workflow:
+        raise AssertionError("only a release on main may take the apply role")
+    if f"if: {release} && matrix.apply && steps.plan" not in workflow:
+        raise AssertionError("only a release on main may apply")
+    if "tags:" in workflow:
+        raise AssertionError("a tag must not start this workflow")
+
+
 def check_trust(source: str) -> None:
     """Fail when a deploy or Terraform role stops trusting only its repository's exact main-branch subject."""
     required_roles = {
         "site_deploy": "aws_iam_role.site_deploy",
+        "terraform": "aws_iam_role.terraform",
         "portal_deploy": "aws_iam_role.portal_deploy",
         "portal_terraform": "aws_iam_role.portal_terraform",
         "chat_terraform": "aws_iam_role.chat_terraform",
@@ -35,15 +47,6 @@ def check_trust(source: str) -> None:
         expected = f'assume_role_policy = data.aws_iam_policy_document.trust["{key}"].json'
         if expected not in source:
             raise AssertionError(f"{role} must use its repository trust policy")
-
-    # This repository's own apply role answers only to version tags
-    if "assume_role_policy = data.aws_iam_policy_document.trust_release.json" not in source:
-        raise AssertionError("aws_iam_role.terraform must use the version-tag trust policy")
-    release = source.split('data "aws_iam_policy_document" "trust_release"', 1)[1].split("\n}\n", 1)[0]
-    if re.findall(r'"repo:[^"]*"', release) != ['"repo:${local.repos.terraform}:ref:refs/tags/v*"']:
-        raise AssertionError("the apply role must trust this repository's version tags and nothing else")
-    if not re.search(r'test\s*=\s*"StringEquals"\s*variable\s*=\s*"\$\{local\.oidc_host\}:aud"', release):
-        raise AssertionError("the apply role must constrain the token audience")
 
     trust = source.split('data "aws_iam_policy_document" "trust"', 1)[1].split("\n}\n", 1)[0]
     if not re.search(r'actions\s*=\s*\["sts:AssumeRoleWithWebIdentity"\]', trust):
@@ -159,6 +162,7 @@ def main() -> int:
     source = "\n".join(path.read_text() for path in (root / "github").glob("*.tf"))
     boundaries = (root / "github" / "boundaries.tf").read_text()
     check_trust(source)
+    check_release((root / ".github" / "workflows" / "terraform.yml").read_text())
     check_boundaries(boundaries)
     check_parameter_reads(source)
     check_plan_denies(source)
