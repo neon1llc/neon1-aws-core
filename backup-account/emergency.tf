@@ -12,10 +12,12 @@
 # --- Who may enter ---
 
 
+# Google's side of the sign-in, as downloaded from its admin console
 data "aws_ssm_parameter" "google" {
   name = "/neon1/backup-account/google-saml-metadata"
 }
 
+# Trusts Google's sign-in, and only with the metadata that was reviewed
 resource "aws_iam_saml_provider" "google" {
   provider               = aws.backup
   name                   = "google-workspace"
@@ -147,6 +149,7 @@ resource "aws_s3_bucket" "watch" {
   depends_on = [aws_iam_role.entry]
 }
 
+# The trail's files are never public
 resource "aws_s3_bucket_public_access_block" "watch" {
   provider                = aws.backup
   bucket                  = aws_s3_bucket.watch.id
@@ -166,12 +169,14 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "watch" {
   }
 }
 
+# A file that is overwritten or deleted keeps its earlier version for 30 days
 resource "aws_s3_bucket_versioning" "watch" {
   provider = aws.backup
   bucket   = aws_s3_bucket.watch.id
   versioning_configuration { status = "Enabled" }
 }
 
+# Files are kept just over a year
 resource "aws_s3_bucket_lifecycle_configuration" "watch" {
   provider = aws.backup
   bucket   = aws_s3_bucket.watch.id
@@ -189,6 +194,7 @@ resource "aws_s3_bucket_lifecycle_configuration" "watch" {
   depends_on = [aws_s3_bucket_versioning.watch]
 }
 
+# Only this account's trail writes here, and only over HTTPS
 resource "aws_s3_bucket_policy" "watch" {
   provider = aws.backup
   bucket   = aws_s3_bucket.watch.id
@@ -289,6 +295,7 @@ resource "aws_sns_topic_subscription" "entered" {
   endpoint  = each.value
 }
 
+# The email says what was done, when, from where, and by whom, then what to do if it wasn't expected
 resource "aws_cloudwatch_event_target" "entered" {
   provider = aws.backup
   rule     = aws_cloudwatch_event_rule.entered.name
