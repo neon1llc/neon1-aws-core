@@ -3,22 +3,26 @@
 
 # The dev bucket and distribution
 output "bucket" {
-  value = aws_s3_bucket.dev.id
+  description = "Name of the bucket"
+  value       = aws_s3_bucket.dev.id
 }
 
 
 output "distribution_id" {
-  value = aws_cloudfront_distribution.dev.id
+  description = "ID of the CloudFront distribution"
+  value       = aws_cloudfront_distribution.dev.id
 }
 
 
 # The store holding the gate key, the dev release, and branch previews
 output "store_arn" {
-  value = aws_cloudfront_key_value_store.dev.arn
+  description = "ARN of the store holding the gate key, the dev release, and branch previews"
+  value       = aws_cloudfront_key_value_store.dev.arn
 }
 
 
 # Where dev is served
 output "url" {
-  value = "https://${local.host}/"
+  description = "Address dev is served at"
+  value       = "https://${local.host}/"
 }

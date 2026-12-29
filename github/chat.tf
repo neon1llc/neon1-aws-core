@@ -172,5 +172,6 @@ resource "aws_iam_role_policy" "chat_terraform" {
 
 # Set as AWS_TERRAFORM_ROLE_ARN in neon1llc/neon1-chat
 output "chat_terraform_role_arn" {
-  value = aws_iam_role.chat_terraform.arn
+  description = "Role neon1-chat's Terraform runs assume"
+  value       = aws_iam_role.chat_terraform.arn
 }

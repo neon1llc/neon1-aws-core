@@ -217,11 +217,13 @@ resource "aws_iam_policy" "boundary_chat_dev" {
 
 # Set as the permissions_boundary on those roles in each repository
 output "portal_boundary_arn" {
-  value = aws_iam_policy.boundary_portal.arn
+  description = "Permission ceiling for 1NEON's roles"
+  value       = aws_iam_policy.boundary_portal.arn
 }
 
 output "chat_boundary_arn" {
-  value = aws_iam_policy.boundary_chat.arn
+  description = "Permission ceiling for the chat's roles"
+  value       = aws_iam_policy.boundary_chat.arn
 }
 
 
