@@ -1,0 +1,38 @@
+# compose.yaml - Elasticsearch, Logstash, and Kibana for one viewing session. Reachable only from this machine.
+name: neon1-logs
+
+services:
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.5.3
+    environment:
+      discovery.type: single-node
+      # Nothing is published beyond localhost, and the data is thrown away with the session
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: -Xms2g -Xmx2g
+    ports: ["127.0.0.1:9200:9200"]
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:9200/_cluster/health"]
+      interval: 5s
+      retries: 60
+
+  logstash:
+    image: docker.elastic.co/logstash/logstash:9.5.3
+    environment:
+      LS_JAVA_OPTS: -Xms512m -Xmx512m
+      XPACK_MONITORING_ENABLED: "false"
+    volumes:
+      - ./logstash.conf:/usr/share/logstash/pipeline/logstash.conf:ro
+      - ${LOG_DIR:-./logs}:/logs:ro
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:9.5.3
+    environment:
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+      TELEMETRY_OPTIN: "false"
+    ports: ["127.0.0.1:5601:5601"]
+    depends_on:
+      elasticsearch:
+        condition: service_healthy

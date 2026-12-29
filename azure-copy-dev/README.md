@@ -27,3 +27,9 @@ originals, and deletes the new table.
 |---|---|---|
 | `data` | Table export, documents, records, and a manifest with checksums, tags, and keys | 35 days, unlocked retention on dev |
 | `logs` | Selected log groups, with addresses, tokens, and emails removed | 90 days |
+
+## Looking at the logs
+
+`viewer/view.sh local <storage-account>` fetches the log copies, starts Elasticsearch, Logstash, and Kibana, and
+writes the dashboard. `viewer/view.sh azure <storage-account>` does the same on an Azure VM that deletes its own
+resource group after 3 hours. The private key never leaves the Mac.
