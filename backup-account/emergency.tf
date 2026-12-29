@@ -5,8 +5,8 @@
 #
 # Google's side is a custom SAML app: ACS URL https://signin.aws.amazon.com/saml, entity ID urn:amazon:webservices,
 # name ID the primary email, and AWS's Role and RoleSessionName attributes. Its metadata (a public certificate and
-# an address, no secret) is kept in Parameter Store, and its hash here: everyday roles can write a parameter, and
-# whoever chooses the metadata chooses who may enter. An apply with either missing fails and never removes this way in.
+# an address, no secret) is kept in Parameter Store and its hash here, so only the reviewed copy is ever used. An apply
+# with either missing fails and never removes this way in.
 
 
 # --- Who may enter ---
@@ -35,9 +35,7 @@ resource "aws_iam_saml_provider" "google" {
   depends_on = [aws_iam_role.entry]
 }
 
-# One person, by the address Google vouches for, so another Workspace user can't use it. A Workspace super admin could
-# reset that person or change what Google sends, so it is only as safe as the Workspace's admins. Whether they passed
-# a second step is Google's to enforce: AWS isn't told
+# One person, by the address Google vouches for, so another Workspace user can't use it
 resource "aws_iam_role" "emergency" {
   provider             = aws.backup
   name                 = "neon1-emergency"
