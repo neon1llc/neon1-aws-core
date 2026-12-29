@@ -2,6 +2,10 @@
 
 neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH` until the first complete release, v1.0.0 (see neon1's [versioning standard](https://neon1.tech/knowledge/standards/versioning/)). Each release is tagged on the commit that was applied, once every stack's run has passed.
 
+## Unreleased
+
+- `github/`: neon1-site's two deploy roles may read the site's own stylesheets, so a release can carry earlier ones for recorded visits. Not applied.
+
 ## v0.17.0 - 2026-12-29
 
 - CI applies `site` and `dns` only when a version is released: `release.yml`, started by hand on `main`, tags the changelog's newest version and starts the run that applies it. A push to `main` only plans, and a tag starts nothing. An old release can't be run again over a newer one. No Mac is needed, and the roles' trust doesn't change.

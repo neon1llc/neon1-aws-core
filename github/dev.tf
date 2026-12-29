@@ -91,6 +91,13 @@ data "aws_iam_policy_document" "site_dev_deploy" {
     resources = ["${local.dev_bucket_arn}/*"]
   }
 
+  # A release carries the public stylesheets earlier releases used, so recorded visits still draw (neon1-site's deploy.py)
+  statement {
+    sid       = "ReadDevStyles"
+    actions   = ["s3:GetObject"]
+    resources = ["${local.dev_bucket_arn}/kept-styles/b/*", "${local.dev_bucket_arn}/releases/*/b/*.css"]
+  }
+
   # The release keys; the deploy also reads "gate" only to know it exists, never to print it
   statement {
     sid = "SwitchDevRelease"
