@@ -1,0 +1,102 @@
+// restore.mjs - Brings one data copy back from Azure and compares it with the original dev data.
+// Usage: AWS_PROFILE=neon1 AGE_KEY_FILE=<file> node restore.mjs <storage-account> <staging-bucket>
+// Needs `az login`. Makes a new table <source>-azure-restore and deletes it again.
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
+import { isDeepStrictEqual } from 'node:util';
+import { Decrypter } from './job/node_modules/age-encryption/dist/index.js';
+import { DynamoDBClient, ImportTableCommand, DescribeImportCommand, DeleteTableCommand, paginateScan } from './job/node_modules/@aws-sdk/client-dynamodb/dist-cjs/index.js';
+import { S3Client, PutObjectCommand, GetObjectCommand } from './job/node_modules/@aws-sdk/client-s3/dist-cjs/index.js';
+import { sha256 } from './job/lib.mjs';
+
+const [account, staging] = process.argv.slice(2);
+if (!account || !staging || !process.env.AGE_KEY_FILE) throw new Error('usage: see the top of this file');
+const SOURCE = '1neon-dev';
+const TARGET = `${SOURCE}-azure-restore`;
+const ddb = new DynamoDBClient({ region: 'us-east-1' });
+const s3 = new S3Client({ region: 'us-east-1' });
+const work = mkdtempSync(join(tmpdir(), 'azure-restore-'));
+const az = (...args) => execFileSync('az', [...args, '--account-name', account, '--auth-mode', 'login', '-o', 'json'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+
+const identity = readFileSync(process.env.AGE_KEY_FILE, 'utf8').split('\n').find((line) => line.startsWith('AGE-SECRET-KEY-'));
+async function open(blob) {
+  const file = join(work, 'blob');
+  az('storage', 'blob', 'download', '--container-name', 'data', '--name', blob, '--file', file, '--overwrite');
+  const decrypter = new Decrypter();
+  decrypter.addIdentity(identity);
+  return Buffer.from(await decrypter.decrypt(readFileSync(file)));
+}
+
+async function rows(TableName) {
+  const found = new Map();
+  for await (const page of paginateScan({ client: ddb }, { TableName, ConsistentRead: true })) {
+    for (const item of page.Items ?? []) found.set(JSON.stringify([item.pk, item.sk]), item);
+  }
+  return found;
+}
+
+let created = false;
+try {
+  const started = Date.now();
+  const names = JSON.parse(az('storage', 'blob', 'list', '--container-name', 'data', '--num-results', '*')).map((b) => b.name);
+  const latest = names.filter((n) => n.endsWith('/manifest.json.age')).sort().at(-1);
+  if (!latest) throw new Error('no complete copy in Azure');
+  const manifest = JSON.parse(await open(latest));
+  console.log(`copy ${latest}: ${manifest.files.length} files, table at ${manifest.table.exportTime}`);
+
+  let filesSame = 0;
+  const bad = [];
+  const tableData = [];
+  for (const file of manifest.files) {
+    const bytes = await open(file.blob);
+    if (sha256(bytes) !== file.sha256) { bad.push(`checksum: ${file.blob}`); continue; }
+    if (file.bucket) {
+      const original = await s3.send(new GetObjectCommand({ Bucket: file.bucket, Key: file.key, VersionId: file.versionId }));
+      if (sha256(Buffer.from(await original.Body.transformToByteArray())) === file.sha256) filesSame += 1;
+      else bad.push(`differs from source: ${file.blob}`);
+    } else if (/\/data\/.+\.json\.gz$/.test(file.source)) {
+      tableData.push(bytes);
+    }
+  }
+
+  const prefix = `restore/${started}/`;
+  for (const [n, bytes] of tableData.entries()) {
+    gunzipSync(bytes);
+    await s3.send(new PutObjectCommand({ Bucket: staging, Key: `${prefix}${n}.json.gz`, Body: bytes }));
+  }
+  const { keySchema, attributes, indexes } = manifest.table;
+  const { ImportTableDescription } = await ddb.send(new ImportTableCommand({
+    S3BucketSource: { S3Bucket: staging, S3KeyPrefix: prefix },
+    InputFormat: 'DYNAMODB_JSON',
+    InputCompressionType: 'GZIP',
+    TableCreationParameters: {
+      TableName: TARGET, BillingMode: 'PAY_PER_REQUEST', KeySchema: keySchema, AttributeDefinitions: attributes,
+      ...(indexes.length && { GlobalSecondaryIndexes: indexes }),
+    },
+  }));
+  created = true;
+  for (;;) {
+    const { ImportTableDescription: now } = await ddb.send(new DescribeImportCommand({ ImportArn: ImportTableDescription.ImportArn }));
+    if (now.ImportStatus === 'COMPLETED') break;
+    if (now.ImportStatus !== 'IN_PROGRESS') throw new Error(`import ${now.ImportStatus}: ${now.FailureMessage}`);
+    await new Promise((done) => setTimeout(done, 15_000));
+  }
+
+  const [live, restored] = [await rows(SOURCE), await rows(TARGET)];
+  const missing = [...live.keys()].filter((k) => !restored.has(k)).length;
+  const changed = [...restored].filter(([k, item]) => live.has(k) && !isDeepStrictEqual(item, live.get(k))).length;
+  const extra = [...restored.keys()].filter((k) => !live.has(k)).length;
+  console.log(JSON.stringify({
+    seconds: Math.round((Date.now() - started) / 1000),
+    files: { same: filesSame, bad },
+    rows: { exported: manifest.table.items, restored: restored.size, live: live.size, missing, changed, extra },
+  }, null, 2));
+  // Rows written or expired since the export show as differences, so read them before calling it failed
+  if (bad.length || restored.size !== manifest.table.items) process.exitCode = 1;
+} finally {
+  rmSync(work, { recursive: true, force: true });
+  if (created) await ddb.send(new DeleteTableCommand({ TableName: TARGET })).catch((e) => console.error(`delete ${TARGET} by hand: ${e.name}`));
+}

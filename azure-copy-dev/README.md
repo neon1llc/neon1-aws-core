@@ -1,0 +1,27 @@
+# azure-copy-dev
+
+Copies dev's 1NEON data daily, and chosen dev logs every six days, to Azure Blob Storage. Everything is encrypted with
+an [age](https://github.com/FiloSottile/age) public key before it leaves AWS. The job signs in to Azure with a
+short-lived AWS token, so no secret is stored. Dev holds made-up data only.
+
+Applied by hand, and not planned in CI, which has no Azure sign-in.
+
+```bash
+az login
+(cd job && npm ci --omit=dev)
+export AWS_PROFILE=neon1
+terraform init
+# The budget alert first
+terraform apply -target=azurerm_consumption_budget_resource_group.copy
+terraform apply
+```
+
+The variables with no default go in an untracked `terraform.tfvars`.
+
+`restore.mjs` brings the latest copy back, loads the table into a new one, compares it and the files with the
+originals, and deletes the new table.
+
+| Container | Holds | Kept |
+|---|---|---|
+| `data` | Table export, documents, records, and a manifest with checksums, tags, and keys | 35 days, unlocked retention on dev |
+| `logs` | Selected log groups, with addresses, tokens, and emails removed | 90 days |
