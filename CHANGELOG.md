@@ -4,9 +4,13 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 ## Unreleased
 
+- `site/`, `edge-dev/`: /bright/live opens bright's walkthroughs. Apply it before the bright release that adds the page.
 - `site/`, `edge-dev/`, `github/`: each large `main.tf` is split into files named for their purpose, with every block unchanged. Plans are the same as before.
 - `credits-dev/`, `signup-guard-dev/`: they take the expected account like every other stack, so `make plan` works on them. It refused their missing variable before.
 - `make test` fails when the two sign-up guard stacks differ by more than their environment.
+
+## v0.16.0 - 2026-12-28
+
 - `edge-dev/`: signed-out dev pages load `/shared/pause-banner.mjs` and any module in `/shared/ui/`, so settings open before sign-in and a new module there needs no change here.
 - `dev-guard/`: the dev stop and the spend estimate cover every dev role, schedule, table, and function in the account, 18 roles more than before (Neo, the human check, Amplify's pipeline, admin's keys and lock). A listed role that no longer exists doesn't stop the rest from being stopped. Not applied.
 - `account/`: the monthly Bedrock limit's description says whom it stops and that the apps have their own caps. Not applied.
@@ -24,7 +28,6 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 - `access-logs/`: its own private bucket for log lines that show an attack, expiring after a year. The runbook copies them there, not to a bucket the dev role can read.
 - Amplify's paths receive the cookie that counts how many codes one browser asked for, and its dev functions may queue failed summary rebuilds.
 - `tally/`: an email when Tally has not reported for 12 hours.
-- `site/`, `edge-dev/`: /bright/live opens bright's walkthroughs. Apply it before the bright release that adds the page.
 - `site/`, `edge-dev/`: a bright address typed without its last slash goes to the page instead of the not-found page.
 - `site/`: neon1.tech/bright shows a maintenance page with its window, a 503 on every address under it, until bright opens. /bright/signin/ is a read-only login that isn't open yet and sends nothing, and /maintenance/ lists scheduled work, with no line under a card's heading in any theme. `scripts/maintenance.sh` moves the window at once.
 - `site/`: the maintenance page has text and a mark for the site, 1NEON, Neo, and admin. None of their paths are routed to it; dev shows each at /maintenance/<product>/.
