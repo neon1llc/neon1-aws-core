@@ -1,21 +1,21 @@
-# azure-copy-dev/azure.tf - The Azure side: a budget, a storage account that takes no keys, two containers, and the
+# azure-copy/azure.tf - The Azure side: a budget, a storage account that takes no keys, two containers, and the
 # identity the copy job signs in as.
 
 resource "azurerm_resource_group" "copy" {
-  name     = "neon1-copy-dev"
+  name     = "neon1-copy-${var.env}"
   location = var.location
 }
 
 
 # Alerts only; Azure budgets don't stop anything
 resource "azurerm_consumption_budget_resource_group" "copy" {
-  name              = "neon1-copy-dev"
+  name              = "neon1-copy-${var.env}"
   resource_group_id = azurerm_resource_group.copy.id
   amount            = 2
   time_grain        = "Monthly"
 
   time_period {
-    start_date = "2026-12-01T00:00:00Z"
+    start_date = var.budget_start
   }
 
   notification {
@@ -37,7 +37,7 @@ resource "random_id" "account" {
 }
 
 resource "azurerm_storage_account" "copy" {
-  name                            = "neon1copydev${random_id.account.hex}"
+  name                            = "neon1copy${var.env}${random_id.account.hex}"
   resource_group_name             = azurerm_resource_group.copy.name
   location                        = azurerm_resource_group.copy.location
   account_tier                    = "Standard"
@@ -53,19 +53,19 @@ resource "azurerm_storage_container" "copy" {
   storage_account_id = azurerm_storage_account.copy.id
 }
 
-# Unlocked on dev, so it can be torn down. Production locks it
+# Unlocked on dev, so it can be torn down. Locking cannot be undone
 resource "azurerm_storage_container_immutability_policy" "data" {
   storage_container_resource_manager_id = azurerm_storage_container.copy["data"].id
   immutability_period_in_days           = 35
-  locked                                = false
+  locked                                = var.locked
 }
 
-# 35 days for data, as the privacy policy says of backups; 90 for logs
+# 35 days for data, as the privacy policy says of backups
 resource "azurerm_storage_management_policy" "expire" {
   storage_account_id = azurerm_storage_account.copy.id
 
   dynamic "rule" {
-    for_each = { data = 35, logs = 90 }
+    for_each = { data = 35, logs = var.log_days }
     content {
       name    = rule.key
       enabled = true
@@ -87,7 +87,7 @@ resource "azurerm_storage_management_policy" "expire" {
 
 # The job's identity trusts one AWS role, through the account's own token issuer
 resource "azurerm_user_assigned_identity" "job" {
-  name                = "neon1-copy-dev-job"
+  name                = "neon1-copy-${var.env}-job"
   resource_group_name = azurerm_resource_group.copy.name
   location            = azurerm_resource_group.copy.location
 }
@@ -96,13 +96,13 @@ resource "azurerm_federated_identity_credential" "job" {
   name                      = "aws-lambda"
   user_assigned_identity_id = azurerm_user_assigned_identity.job.id
   audience                  = ["api://AzureADTokenExchange"]
-  issuer                    = aws_iam_outbound_web_identity_federation.this.issuer_identifier
+  issuer                    = var.issuer
   subject                   = aws_iam_role.job.arn
 }
 
 # Writes new blobs; reads and deletes nothing
 resource "azurerm_role_definition" "writer" {
-  name  = "neon1-copy-dev-writer"
+  name  = "neon1-copy-${var.env}-writer"
   scope = azurerm_storage_account.copy.id
 
   permissions {

@@ -1,5 +1,5 @@
-// restore.mjs - Brings one data copy back from Azure and compares it with the original dev data.
-// Usage: AWS_PROFILE=neon1 AGE_KEY_FILE=<file> node restore.mjs <storage-account> <staging-bucket>
+// restore.mjs - Brings one data copy back from Azure and compares it with the original data.
+// Usage: AWS_PROFILE=neon1 AGE_KEY_FILE=<file> [ENVIRONMENT=prod] node restore.mjs <storage-account> <staging-bucket>
 // Needs `az login`. Makes a new table <source>-azure-restore and deletes it again.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -14,7 +14,7 @@ import { sha256 } from './job/lib.mjs';
 
 const [account, staging] = process.argv.slice(2);
 if (!account || !staging || !process.env.AGE_KEY_FILE) throw new Error('usage: see the top of this file');
-const SOURCE = '1neon-dev';
+const SOURCE = `1neon-${process.env.ENVIRONMENT ?? 'dev'}`;
 const TARGET = `${SOURCE}-azure-restore`;
 const ddb = new DynamoDBClient({ region: 'us-east-1' });
 const s3 = new S3Client({ region: 'us-east-1' });

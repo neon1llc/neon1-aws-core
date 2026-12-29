@@ -6,12 +6,13 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-GROUP=neon1-view-dev
+ENVIRONMENT=${ENVIRONMENT:-dev}
+GROUP=neon1-view-$ENVIRONMENT
 HOURS=${HOURS:-3}
 
 # The private key stays on this Mac, in the Keychain
 fetch() {
-  AGE_KEY=$(security find-generic-password -s neon1-azure-copy-dev-age -w) node fetch.mjs "$1"
+  AGE_KEY=$(security find-generic-password -s "neon1-azure-copy-$ENVIRONMENT-age" -w) node fetch.mjs "$1"
 }
 
 load() {
