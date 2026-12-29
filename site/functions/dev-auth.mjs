@@ -126,7 +126,8 @@ const esc = (text) => String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
  * scripts/site-frame/element.js). The frame also applies the saved look, or Sentinel light, so the page waits for it before its first paint. Its links go to
  * the public site: dev doesn't serve those pages to strangers */
 function card(panel, setCookie) {
-  const body = '<!doctype html><html lang=en><head><meta charset=utf-8>' +
+  // darkreader-lock: this page has its own dark mode, so a browser that forces Dark Reader on every site leaves it alone
+  const body = '<!doctype html><html lang=en><head><meta charset=utf-8><meta name=darkreader-lock>' +
     '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="referrer" content="no-referrer">' +
     `<title>Sign in · neon1 dev</title><meta name=robots content=noindex>${TAB}` +
     '<link rel=preload href=/fonts/figtree-latin-wght-normal.woff2 as=font type="font/woff2" crossorigin>' +
