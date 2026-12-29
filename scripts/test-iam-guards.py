@@ -148,6 +148,13 @@ def check_attached_policies(source: str) -> None:
     for part in ('"Deny"', "sns:DeleteTopic", "sns:Unsubscribe", ":neon1-account-security"):
         if part not in topic:
             raise AssertionError(f"the operator role must deny {part} on the security alert topic")
+    regions = statement_block(source, "OnlyOurRegions")
+    for part in ('"Deny"', "not_actions", "aws:RequestedRegion", "StringNotEquals", "local.regions"):
+        if part not in regions:
+            raise AssertionError(f"the operator role's region limit must have {part}")
+    for wide in ('"*"]\n    resources', "iam:", "s3:", "lambda:", "ec2:Run", "logs:Delete", "logs:*"):
+        if wide in regions.split("resources")[0]:
+            raise AssertionError(f"the operator role's region limit must not except {wide}")
     if 'resources = [aws_iam_role.daily.arn]' not in source:
         raise AssertionError("the operator sign-in must step only into the daily role")
 

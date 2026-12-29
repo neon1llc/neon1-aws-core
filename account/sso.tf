@@ -14,6 +14,7 @@ locals {
   # Names this account's own stacks use
   own_roles    = [for p in ["neon1-*", "1neon-*", "bright-*"] : "${local.iam}:role/${p}"]
   own_policies = [for p in ["neon1-*", "1neon-*", "bright-*"] : "${local.iam}:policy/${p}"]
+  regions      = ["us-east-1", "us-east-2"]
   boundaries   = ["${local.iam}:policy/neon1-boundary-*", "${local.iam}:policy/neon1-tools-*-boundary"]
 }
 
@@ -160,6 +161,38 @@ data "aws_iam_policy_document" "operator" {
     effect    = "Deny"
     actions   = ["budgets:ModifyBudget", "budgets:ExecuteBudgetAction", "budgets:UpdateBudgetAction", "budgets:DeleteBudgetAction"]
     resources = ["arn:aws:budgets::${data.aws_caller_identity.current.account_id}:budget/neon1-bedrock-*"]
+  }
+  # neon1 runs in us-east-1, with a few rules in us-east-2. Anywhere else, daily work may only tend the log groups
+  # Lambda@Edge writes where CloudFront runs it (scripts/edge-log-retention.sh) and look at metrics. Global services
+  # (IAM, CloudFront, Route 53, billing) answer from us-east-1, so they need no exception
+  statement {
+    sid    = "OnlyOurRegions"
+    effect = "Deny"
+    not_actions = [
+      "ec2:DescribeRegions", "sts:GetCallerIdentity",
+      "logs:DescribeLogGroups", "logs:DescribeLogStreams", "logs:CreateLogGroup", "logs:PutRetentionPolicy",
+      "logs:TagResource", "logs:ListTagsForResource", "logs:FilterLogEvents", "logs:GetLogEvents", "logs:StartQuery",
+      "logs:GetQueryResults", "cloudwatch:GetMetricData", "cloudwatch:ListMetrics",
+      "bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream",
+    ]
+    resources = ["*"]
+    condition {
+      test     = "StringNotEquals"
+      variable = "aws:RequestedRegion"
+      values   = local.regions
+    }
+  }
+  # A us. inference profile may answer from any US region, and the request is judged there
+  statement {
+    sid       = "BedrockStaysInTheUS"
+    effect    = "Deny"
+    actions   = ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"]
+    resources = ["*"]
+    condition {
+      test     = "StringNotLike"
+      variable = "aws:RequestedRegion"
+      values   = ["us-*"]
+    }
   }
   # The account's security emails (security-alerts.tf) can't be switched off from daily work
   statement {
