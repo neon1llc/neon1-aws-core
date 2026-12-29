@@ -45,6 +45,12 @@ resource "aws_dynamodb_table" "credits" {
     }
   }
 
+  # Entries over seven years old expire here, set by 1NEON through @neon1llc/credits, which carries paid balances forward first
+  ttl {
+    attribute_name = "ttl"
+    enabled        = true
+  }
+
   # A money ledger: recoverable to any second in the last 35 days
   point_in_time_recovery {
     enabled = true
