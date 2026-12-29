@@ -4,6 +4,7 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 ## Unreleased
 
+- The daily check fails, so GitHub emails, when a stack in AWS differs from the code on main. Before, it only noted the difference in the run's summary.
 - `backup-account/`: a role opened by one Google Workspace account can restore a copy and read it, for an hour at a time, with no stored key. Each sign-in and restore is emailed. Applied December 29, 2026.
 - `account/`: both alert topics share one encryption key, and one alarm watches every function for refused calls. The uptime topic's old key stays until Pradeep agrees to delete it. Not applied.
 - `account/`: the daily operator role works only in us-east-1 and us-east-2. Elsewhere it may tend Lambda@Edge log groups, look without changing anything, and reach Bedrock's US inference regions. Not applied.

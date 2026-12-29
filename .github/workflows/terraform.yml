@@ -177,6 +177,16 @@ jobs:
         env:
           STACK: ${{ matrix.stack }}
 
+      # Drift: AWS differs from what main says, by a hand change or an apply that never happened. The daily run fails so
+      # GitHub emails; the summary above lists what differs. Every other run only reports it
+      - name: Fail the daily run when AWS differs from the code
+        if: github.event_name == 'schedule' && steps.plan.outputs.result == '2'
+        env:
+          STACK: ${{ matrix.stack }}
+        run: |
+          echo "::error::$STACK in AWS differs from main. Apply what is waiting, or bring the code in line; the plan is in this run's summary"
+          exit 1
+
   # The live site still sends its security headers: every day, and after a release's applies
   headers:
     if: ${{ !cancelled() && (github.event_name == 'schedule' || inputs.release != '') }}
