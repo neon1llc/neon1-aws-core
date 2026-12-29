@@ -8,14 +8,18 @@ data "aws_ssm_parameter" "chat" {
 }
 
 
-# The assistant needs no cookies or query strings; the viewer's address feeds its rate limit, and
-# sec-fetch-site lets it refuse a call that another site's page starts
+# The assistant needs no query strings, and only the two cookies that say this browser proved an email address,
+# so someone who did that for the human check isn't asked its puzzle again. The viewer's address feeds its rate
+# limit, and sec-fetch-site lets it refuse a call that another site's page starts
 resource "aws_cloudfront_origin_request_policy" "chat" {
   name    = "neon1-chat-api"
-  comment = "Content type, calling site, and viewer address for the neon1.tech assistant"
+  comment = "Content type, calling site, viewer address, and the proven-email cookies for the neon1.tech assistant"
 
   cookies_config {
-    cookie_behavior = "none"
+    cookie_behavior = "whitelist"
+    cookies {
+      items = ["__Host-neon1_clear", "__Host-neon1_pass"]
+    }
   }
 
   headers_config {
