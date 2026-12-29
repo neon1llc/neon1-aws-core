@@ -143,17 +143,17 @@ async function handler(event) {
   // Any path of plain segments ending in a slash is an app route and gets the shell.
   if (host === "dev.neon1.tech" && (uri === "/bright" || uri.indexOf("/bright/") === 0)) {
     if (uri === "/bright") return go("/bright/");
-    if (uri.indexOf("/bright/api/") === 0) return request;
-    // The pinned simulations are static files too; a sim's folder opens its page
-    if (/^\/bright\/(assets|fonts|sims\/[\w-]+)\/[\w.-]+$/.test(uri)) return request;
+    // The API, and the pinned simulations, static files like the rest; a sim's folder opens its page
+    if (/^\/bright\/(api\/.*|(assets|fonts|sims\/[\w-]+)\/[\w.-]+)$/.test(uri)) return request;
     // PhET sims pinned to their last CC BY 4.0 builds: /bright/sims/phet/<sim>/<version>/<sim>_en.html
     if (/^\/bright\/sims\/phet\/[\w-]+\/\d[\d.]*\/[\w-]+_en\.html$/.test(uri)) return request;
     if (/^\/bright\/sims\/[a-z0-9-]+\/$/.test(uri)) {
       request.uri = uri + "index.html";
       return request;
     }
-    if (/^\/bright\/([\w.-]+\/)*$/.test(uri)) {
-      request.uri = "/bright/index.html";
+    // The walkthroughs at /bright/live, and bright's addresses under it, are a page of their own beside the app
+    if (/^\/bright\/(live|([\w.-]+\/)*)$/.test(uri)) {
+      request.uri = "/bright/" + (uri.split("/")[2] === "live" ? "live" : "index") + ".html";
       return request;
     }
     // No last slash: added, as bright-router.js does
