@@ -1,6 +1,6 @@
 # github
 
-Lets GitHub Actions reach AWS without stored keys. It holds the account's GitHub OIDC provider, five roles, and the permission boundaries those roles must put on any function role they create. Each role is trusted only for pushes to `main` of one repository, matched by owner and repository ID as well as name.
+Lets GitHub Actions reach AWS without stored keys. It holds the account's GitHub OIDC provider, five roles, and the permission boundaries those roles must put on any function role they create. Each role is trusted only for pushes to `main` of one repository, except the one that applies this repository's `site` and `dns`, which trusts only its version tags, matched by owner and repository ID as well as name.
 
 | Role | Repository | What it can do |
 |---|---|---|
