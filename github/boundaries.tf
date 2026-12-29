@@ -99,6 +99,13 @@ data "aws_iam_policy_document" "boundary_portal" {
     resources = ["arn:aws:lambda:us-east-1:${local.account}:function:neon1-notify-prod"]
   }
 
+  # The human check on neon1.tech's forms, and the pass a sign-in gives a browser (neon1-verify)
+  statement {
+    sid       = "Verify"
+    actions   = ["lambda:InvokeFunction"]
+    resources = ["arn:aws:lambda:us-east-1:${local.account}:function:neon1-verify-prod"]
+  }
+
   # Mail from notify.neon1.tech only. SES also checks a recipient's identity when it's verified here,
   # so mail to @neon1.tech (the operators) needs neon1.tech and its address identities as well
   statement {
@@ -166,6 +173,13 @@ data "aws_iam_policy_document" "boundary_chat" {
     sid       = "Counters"
     actions   = ["dynamodb:UpdateItem"]
     resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/${local.chat_prefix}", "arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-chat-dev"]
+  }
+
+  # Neo's human check (neon1-verify), this one function only. Dev's ceiling replaces this statement with its own
+  statement {
+    sid       = "Verify"
+    actions   = ["lambda:InvokeFunction"]
+    resources = ["arn:aws:lambda:us-east-1:${local.account}:function:neon1-verify-prod"]
   }
 }
 

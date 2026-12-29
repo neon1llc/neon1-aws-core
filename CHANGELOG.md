@@ -4,6 +4,7 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 ## Unreleased
 
+- `github/`: production 1NEON's and Neo's ceilings let them call neon1-verify's production function, for the human check. Dev Neo's ceiling still names dev's only. Apply before 1NEON and Neo turn it on.
 - `github/`: Amplify's production ceiling lets its functions call neon1-verify's production function, for **connect this browser**. Apply after neon1-verify's production stack and before Amplify's.
 
 ## v0.18.0 - 2026-12-29
