@@ -25,7 +25,7 @@ permissions:
 
 # A newer push to a pull request replaces its older checks. Pushes to main and manual runs are never cancelled
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-${{ inputs.release }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -107,7 +107,17 @@ jobs:
       # Actions are pinned to commit SHAs; the checkout keeps no token
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
+
+      # Asked again here, because rerunning a failed job skips the check job: main may have a newer version by then
+      - name: Check that this is still the newest release
+        if: inputs.release != ''
+        env:
+          VERSION: ${{ inputs.release }}
+        run: |
+          git fetch -q origin '+refs/heads/main:refs/remotes/origin/main' '+refs/tags/*:refs/tags/*'
+          scripts/check-release.sh "$VERSION"
 
       # The same Terraform version people use locally; no wrapper, so output stays plain
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
