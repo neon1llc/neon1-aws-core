@@ -38,7 +38,7 @@ variable "budgets" {
     replays = { name = "Test replays", stops = "Replays and bulk seeding on dev", limit = { default = 1.5 }, dev = true }
     evals   = { name = "AI evals", stops = "Evaluation runs", limit = { default = 3 } }
     free-ai = { name = "Free AI use", stops = "AI on the free allowance; paid credit keeps working", limit = { default = 15 }, pool = true }
-    deploys = { name = "Dev deploys", stops = "Dev deploys not marked urgent", limit = { default = 2.5 }, dev = true, urgent = true }
+    deploys = { name = "Dev deploys", stops = "Dev deploys not marked urgent", limit = { default = 2.5, "2026-12" = 10 }, dev = true, urgent = true }
   }
 }
 

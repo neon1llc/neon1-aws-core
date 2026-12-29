@@ -4,6 +4,7 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 ## Unreleased
 
+- `dev-guard/`: dev deploys may spend $10 in December 2026. January goes back to $2.50, and December's $60 total stays.
 - `github/`: 1NEON's functions may read their own table's change stream, on dev and in production, and its Terraform role may connect that stream to 1NEON's own functions. Apply before the 1NEON release that copies its audit trail to a locked bucket. Not applied.
 - `credits-dev/`: AI credit entries over seven years old expire, once 1NEON has carried paid balances forward. Not applied.
 - `github/`: neon1-site's two deploy roles may read the site's own stylesheets, so a release can carry earlier ones for recorded visits. Not applied.
