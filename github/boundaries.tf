@@ -297,9 +297,21 @@ data "aws_iam_policy_document" "boundary_amplify_dev" {
     actions   = ["lambda:InvokeFunction"]
     resources = ["arn:aws:lambda:us-east-1:${local.account}:function:neon1-admin-dev-gate"]
   }
+
+  # The connect code, from the one address every neon1 code comes from
+  statement {
+    sid       = "ConnectCodeMail"
+    actions   = ["ses:SendEmail"]
+    resources = ["arn:aws:ses:us-east-1:${local.account}:identity/*", "arn:aws:ses:us-east-1:${local.account}:configuration-set/1neon-dev"]
+    condition {
+      test     = "StringEquals"
+      variable = "ses:FromAddress"
+      values   = ["security@notify.neon1.tech"]
+    }
+  }
 }
 
-# No mail, SMS, or model actions: Amplify drafts outreach but cannot deliver it.
+# No SMS or model actions, and no mail but the connect code: Amplify drafts outreach but cannot deliver it.
 resource "aws_iam_policy" "boundary_amplify_dev" {
   name        = "neon1-boundary-amplify-dev"
   description = "Ceiling for Amplify dev function roles"
