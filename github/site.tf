@@ -30,6 +30,13 @@ data "aws_iam_policy_document" "site_deploy" {
     resources = ["${local.site_bucket_arn}/*"]
   }
 
+  # A release carries the public stylesheets earlier releases used, so recorded visits still draw (neon1-site's deploy.py)
+  statement {
+    sid       = "ReadStyles"
+    actions   = ["s3:GetObject"]
+    resources = ["${local.site_bucket_arn}/kept-styles/b/*", "${local.site_bucket_arn}/releases/*/b/*.css"]
+  }
+
   statement {
     sid       = "Invalidate"
     actions   = ["cloudfront:CreateInvalidation", "cloudfront:GetInvalidation"]
