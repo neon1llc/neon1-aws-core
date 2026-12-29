@@ -2,8 +2,9 @@
 
 name: terraform
 
-# Every run plans. Only a pushed version tag applies site and DNS: main, pull requests, and manual runs plan with the
-# read-only role, and the role that can change production trusts nothing but a version tag (github/main.tf).
+# Every run plans. Only a run on a version tag applies site and DNS, whether the tag was pushed or release.yml made it.
+# Main, pull requests, and manual runs elsewhere plan with the read-only role, and the role that can change
+# production trusts nothing but a version tag (github/main.tf).
 on:
   push:
     branches: [main]
@@ -90,9 +91,10 @@ jobs:
           - stack: tally
             apply: false
 
-    # One run per stack at a time, and never cancel an apply halfway
+    # One apply per stack at a time, never cancelled halfway. Plans take no lock and wait in their own line, so a release
+    # or a shutoff never waits for one
     concurrency:
-      group: terraform-${{ matrix.stack }}
+      group: terraform-${{ matrix.stack }}-${{ github.ref_type }}
       cancel-in-progress: false
 
     steps:
@@ -111,7 +113,7 @@ jobs:
       # can change them; every other job plans with the read-only role
       - uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
         with:
-          role-to-assume: ${{ (github.event_name == 'push' && github.ref_type == 'tag' && matrix.apply) && vars.AWS_TERRAFORM_ROLE_ARN || vars.AWS_TERRAFORM_PLAN_ROLE_ARN }}
+          role-to-assume: ${{ (github.ref_type == 'tag' && matrix.apply) && vars.AWS_TERRAFORM_ROLE_ARN || vars.AWS_TERRAFORM_PLAN_ROLE_ARN }}
           aws-region: us-east-1
 
       # Keep raw plans in the runner temp directory and publish only resource addresses and actions
@@ -120,6 +122,7 @@ jobs:
         shell: bash
         env:
           STACK: ${{ matrix.stack }}
+          LOCK: ${{ github.ref_type == 'tag' }}
           EXPECTED_ACCOUNT: ${{ vars.AWS_TERRAFORM_ROLE_ARN }}
         run: |
           set -euo pipefail
@@ -129,7 +132,7 @@ jobs:
           test "$actual" = "$account" || { echo 'Credentials resolved to a different account'; exit 1; }
           terraform -chdir="$STACK" init -input=false -no-color >/dev/null
           set +e
-          terraform -chdir="$STACK" plan -input=false -no-color -detailed-exitcode \
+          terraform -chdir="$STACK" plan -input=false -no-color -detailed-exitcode -lock="$LOCK" -lock-timeout=2m \
             -var "expected_account_id=$account" -out="$RUNNER_TEMP/$STACK.tfplan" \
             >"$RUNNER_TEMP/$STACK-plan.log" 2>&1
           result=$?
@@ -153,14 +156,14 @@ jobs:
           echo "result=$result" >> "$GITHUB_OUTPUT"
 
       # Apply exactly the plan above, and only when it has changes
-      - if: github.event_name == 'push' && github.ref_type == 'tag' && matrix.apply && steps.plan.outputs.result == '2'
+      - if: github.ref_type == 'tag' && matrix.apply && steps.plan.outputs.result == '2'
         run: terraform -chdir="$STACK" apply -input=false -no-color "$RUNNER_TEMP/$STACK.tfplan"
         env:
           STACK: ${{ matrix.stack }}
 
   # The live site still sends its security headers: every day, and after a release's applies
   headers:
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'push' && github.ref_type == 'tag')) }}
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || github.ref_type == 'tag') }}
     needs: stack
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -172,7 +175,7 @@ jobs:
 
   # Once every stack has passed, the version gets its notes. Notes without a failed run beside them mean it was applied
   notes:
-    if: github.event_name == 'push' && github.ref_type == 'tag'
+    if: github.ref_type == 'tag'
     needs: stack
     runs-on: ubuntu-latest
     timeout-minutes: 20

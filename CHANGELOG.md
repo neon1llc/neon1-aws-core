@@ -4,7 +4,7 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 ## Unreleased
 
-- CI applies `site` and `dns` only from a pushed version tag that is on `main` and matches the changelog. A push to `main` only plans. `github/`: the role that applies them trusts version tags and no longer trusts `main`. Apply `github/` before the first tag, or its run is refused.
+- CI applies `site` and `dns` only from a version tag that is on `main` and matches the changelog. A push to `main` only plans. `release.yml`, started by hand, makes the tag and starts the apply, so a release or a shutoff needs no Mac. `github/`: the role that applies them trusts version tags and no longer trusts `main`. Apply `github/` before the first tag, or its run is refused.
 - `site/`, `edge-dev/`: /bright/live opens bright's walkthroughs. Apply it before the bright release that adds the page.
 - `site/`, `edge-dev/`, `github/`: each large `main.tf` is split into files named for their purpose, with every block unchanged. Plans are the same as before.
 - `credits-dev/`, `signup-guard-dev/`: they take the expected account like every other stack, so `make plan` works on them. It refused their missing variable before.

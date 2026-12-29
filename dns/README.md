@@ -39,4 +39,4 @@ The logo is `src/app/public/bimi/neon1.svg` in neon1-site: SVG Tiny PS, square, 
 
 ## Changing a record
 
-Every value is a variable. Edit the default (or the record) and push to main. CI plans and applies this stack with the Terraform role, which may change only these names and the SOA, CAA, MX, and TXT types. A name outside that list needs a matching change to the `DnsRecords` statement in `github/terraform.tf`, applied by hand first.
+Every value is a variable. Edit the default (or the record) and release it with a version tag. CI plans and applies this stack with the Terraform role, which may change only these names and the SOA, CAA, MX, and TXT types. A name outside that list needs a matching change to the `DnsRecords` statement in `github/terraform.tf`, applied by hand first.
