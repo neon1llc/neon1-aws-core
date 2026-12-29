@@ -17,6 +17,8 @@ make apply STACK=account
 
 `backups.tf` backs 1NEON production, and bright production's records, up daily into the `neon1-backup` vault and keeps each backup 35 days. The vault is locked in governance mode: early deletion is refused. A full administrator can remove the lock (`aws backup delete-backup-vault-lock-configuration --backup-vault-name neon1-backup`); the daily operator role can't. Each one is copied to the `neon1-backup` account (`backup-account/`).
 
+To restore from a copy: assume `OrganizationAccountAccessRole` in the backup account as `break-glass-admin`, then copy the recovery point back to this account with the `neon1-restore` role, kept at least 35 days or the vault's lock refuses it, and restore it here. Copying back hasn't been tried on production's vaults yet.
+
 Changing the copy vault's lock or policy means detaching the `neon1-backup-account` service control policy first, then reattaching it.
 
 `sso.tf` holds the two sign-ins through IAM Identity Center. The operator sign-in does one thing: it steps into the `daily-operator` role, which carries the daily limits. AWS owns the role a sign-in lands on and nothing can attach a policy to it, so the spend stops are attached to `daily-operator`. On the Mac, the `neon1-operator` profile names that role and takes its credentials from the sign-in:

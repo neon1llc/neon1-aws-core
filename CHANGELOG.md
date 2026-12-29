@@ -4,7 +4,8 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 ## v0.17.0 - 2026-12-29
 
-- CI applies `site` and `dns` only from a version tag that is on `main` and matches the changelog. A push to `main` only plans. `release.yml`, started by hand, makes the tag and starts the apply, so a release or a shutoff needs no Mac. `github/`: the role that applies them trusts version tags and no longer trusts `main`. Apply `github/` before the first tag, or its run is refused.
+- CI applies `site` and `dns` only when a version is released: `release.yml`, started by hand on `main`, tags the changelog's newest version and starts the run that applies it. A push to `main` only plans, and a tag starts nothing. An old release can't be run again over a newer one. No Mac is needed, and the roles' trust doesn't change.
+- `account/`: an alarm that goes off, clears, and goes off again within ten minutes sends every notice. The second one was dropped as a repeat.
 - `account/`: bright production's table joins the daily backups, and the backup vault takes copies sent back from the backup account. Not applied.
 - `backup-account/`: its restore role may send a copy back to the main account's vault. Not applied.
 - `docs/runbooks/recovery-targets.md`: how long a restore from an AWS Backup took.
