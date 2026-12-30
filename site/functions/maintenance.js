@@ -86,11 +86,14 @@ function shell(title, about, product, base, stripe, main) {
 
 
 // lowercase links between backslashes, as in the site's footer: a line under neon1's own, an arrow on the rest
-function links(list) {
-  return "<p class=links data-landing-quiet>" + list.map(function (l) {
+function anchors(list, between) {
+  return list.map(function (l) {
     return '<a href="' + text(l[1]) + '"' + (/^https/.test(l[1]) ? " class=out target=_blank rel=noopener" : /^mailto/.test(l[1]) ? " class=out" : "") + ">" + text(l[0]) + "</a>";
-  }).join("<span aria-hidden=true>\\</span>") + "</p>";
+  }).join(between);
 }
+
+
+function links(list) { return "<p class=links data-landing-quiet>" + anchors(list, "<span aria-hidden=true>\\</span>") + "</p>"; }
 
 
 // The window's words, and the ones that take their place when it ends. A window that can't be read counts as over, so no
@@ -109,14 +112,17 @@ function why(p) { return p.reason ? "<p class=why>" + text(p.reason) + "</p>" : 
 // No read-only sign-in exists yet, so the form sends and keeps nothing (its field has no name), and says it isn't open
 function page(name, p, base, now, login) {
   const w = when(p, now), title = p.name || name;
-  function mark(size) { return '<h1 class="mark' + (p.wordmark ? "" : " icon") + size + '" data-landing-quiet>' + p.mark + (p.wordmark ? "" : "<span>" + title + "</span>") + "</h1>"; }
+  function mark() { return '<h1 class="mark' + (p.wordmark ? "" : " icon") + '" data-landing-quiet>' + p.mark + (p.wordmark ? "" : "<span>" + title + "</span>") + "</h1>"; }
   function down(what, main) {
     return reply(503, "Service Unavailable", "text/html", shell(title + " · " + what, p.about, name, base, "<p class=tape><strong>" + title + " maintenance.</strong> " + w.html + "</p>", main), { "retry-after": String(w.left || 3600) });
   }
+  // The read-only login is the box every neon1 login uses; the frame brings its styles (neon1-site docs/DESIGN.md "The login box")
   if (login && p.login) return down("read-only login",
-    mark(" small") + "<form class=card data-landing-center><h2>Read-only login</h2><p>For existing users during maintenance.</p><label for=email>Email address</label><input id=email type=email required autocomplete=username><button>Continue</button><p class=said role=status></p></form>" + links([INFO, CALL]));
+    '<section class=n1-login data-landing-center><h1 class=n1-logo aria-label="' + title + '" data-landing-quiet>' + p.mark + "</h1><h2 class=n1-name>Read-only login</h2><p class=n1-lead>For existing users during maintenance.</p>" +
+    '<form><div class=n1-field><label for=email>Email address</label><input id=email type=email required autocomplete=username></div><button class=n1-go>Continue</button><p class="n1-hint said" role=status></p></form></section>' +
+    '<nav class=n1-links aria-label="Public pages" data-landing-quiet>' + anchors([INFO, CALL], "") + "</nav>");
   return down("scheduled maintenance",
-    mark("") + "<div class=under data-landing-center data-landing-quiet><p>" + text(p.about).replace(/-/g, "-&#8288;") + "</p>" + why(p) + links([INFO, p.login ? ["read-only login", base + "signin/"] : CALL]) + "</div>");
+    mark() + "<div class=under data-landing-center data-landing-quiet><p>" + text(p.about).replace(/-/g, "-&#8288;") + "</p>" + why(p) + links([INFO, p.login ? ["read-only login", base + "signin/"] : CALL]) + "</div>");
 }
 
 
