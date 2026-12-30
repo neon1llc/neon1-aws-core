@@ -126,6 +126,8 @@ async function handler(event) {
   // final slash, goes to the new one. A trailing file name (neon1-contact.pdf) is kept, since the short names did not change
   const moved = /^\/knowledge\/(company\/(capabilities|contact|pricing|process|publishing-client-work)|services\/services|policies\/service-agreement)(\/.*)?$/.exec(uri);
   if (moved) return redirect("/knowledge/engagement/" + moved[1].split("/").pop() + (moved[3] || "/") + query(request));
+  // DeployOps left the knowledge center when its repository was archived: its old address opens the repository
+  if (/^\/knowledge\/products\/deploy-ops(\/|$)/.test(uri)) return redirect("https://github.com/neon1llc/deploy-ops");
   // The screen's own files belong to the standby host: here they are not found
   if (uri === "/" || (uri.lastIndexOf(".") > uri.lastIndexOf("/") && uri.indexOf("/standby/") !== 0)) return inRelease(request, key);
   // neon1.tech/faqs, like neon1.tech/1NEON/faqs: the full questions live in the knowledge center
