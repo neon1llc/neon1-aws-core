@@ -17,9 +17,29 @@ data "aws_ssm_parameter" "chat" {
 }
 
 
-# The live site's request policy for the assistant: content type and viewer address only
-data "aws_cloudfront_origin_request_policy" "chat" {
-  name = "neon1-chat-api"
+# The assistant's request policy on dev: the live site's (site/origins.tf), kept here so a change is tried on dev
+# before it is applied to the live one
+resource "aws_cloudfront_origin_request_policy" "chat_dev" {
+  name    = "neon1-chat-api-dev"
+  comment = "The assistant on dev: content type, calling site, viewer address, and the proven-email cookies"
+
+  cookies_config {
+    cookie_behavior = "whitelist"
+    cookies {
+      items = ["__Host-neon1_clear", "__Host-neon1_pass"]
+    }
+  }
+
+  headers_config {
+    header_behavior = "whitelist"
+    headers {
+      items = ["content-type", "sec-fetch-site", "CloudFront-Viewer-Address"]
+    }
+  }
+
+  query_strings_config {
+    query_string_behavior = "none"
+  }
 }
 
 

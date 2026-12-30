@@ -121,7 +121,7 @@ resource "aws_cloudfront_distribution" "dev" {
     cached_methods             = ["GET", "HEAD"]
     compress                   = true
     cache_policy_id            = local.caching_disabled_policy
-    origin_request_policy_id   = data.aws_cloudfront_origin_request_policy.chat.id
+    origin_request_policy_id   = aws_cloudfront_origin_request_policy.chat_dev.id
     response_headers_policy_id = aws_cloudfront_response_headers_policy.dev["site"].id
 
     function_association {
