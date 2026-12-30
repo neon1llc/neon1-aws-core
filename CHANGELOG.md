@@ -12,6 +12,7 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 - `account/`: both alert topics share one encryption key, and one alarm watches every function for refused calls. The uptime topic's old key stays until Pradeep agrees to delete it. Not applied.
 - `account/`: the daily operator role works only in us-east-1 and us-east-2. Elsewhere it may tend Lambda@Edge log groups, look without changing anything, and reach Bedrock's US inference regions. Not applied.
 - `account/`: root in use, new users, keys, and sign-in sources, lost second factors, lifted boundaries, organization changes, and changes to the audit trail, its bucket, the state bucket, backups, keys, and the stop policies email the owner directly from topic `neon1-account-security`. The daily operator role can't switch the rules or the topic off. Each address confirms once by email. Not applied.
+- `site/`, `edge-dev/`: admin's own address may load the site's fonts, so its replay of a recorded visit draws in the page's font. No other origin is named. Apply `edge-dev/` for dev; `site/` goes with a production deploy.
 
 ## v0.18.0 - 2026-12-29
 

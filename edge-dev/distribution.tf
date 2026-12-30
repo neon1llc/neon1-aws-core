@@ -95,6 +95,29 @@ resource "aws_cloudfront_distribution" "dev" {
     }
   }
 
+  # Fonts: the site's rules, plus admin may load them (headers.tf)
+  ordered_cache_behavior {
+    path_pattern               = "/fonts/*"
+    target_origin_id           = "s3-dev"
+    viewer_protocol_policy     = "redirect-to-https"
+    allowed_methods            = ["GET", "HEAD"]
+    cached_methods             = ["GET", "HEAD"]
+    compress                   = true
+    cache_policy_id            = local.caching_optimized_policy
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.fonts.id
+
+    function_association {
+      event_type   = "viewer-request"
+      function_arn = aws_cloudfront_function.dev_router.arn
+    }
+
+    lambda_function_association {
+      event_type   = "origin-response"
+      lambda_arn   = aws_lambda_function.dev_not_found.qualified_arn
+      include_body = false
+    }
+  }
+
   # The live assistant, behind the same secret header the live site sends
   origin {
     origin_id   = "neon1-chat-api"
