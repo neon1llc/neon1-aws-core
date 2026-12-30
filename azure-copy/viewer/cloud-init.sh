@@ -17,7 +17,21 @@ done
 exit 1
 DELETE
 chmod +x /usr/local/bin/delete-me
-systemd-run --on-active=@HOURS@h --unit=delete-me /usr/local/bin/delete-me
+# A timer written to disk, at a fixed time, so a restart doesn't lose it
+cat > /etc/systemd/system/delete-me.service <<'UNIT'
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/delete-me
+UNIT
+cat > /etc/systemd/system/delete-me.timer <<UNIT
+[Timer]
+OnCalendar=$(date -u -d '+@HOURS@ hours' '+%Y-%m-%d %H:%M:%S') UTC
+Persistent=true
+[Install]
+WantedBy=timers.target
+UNIT
+systemctl daemon-reload
+systemctl enable --now delete-me.timer
 
 sysctl -w vm.max_map_count=262144
 apt-get update

@@ -31,6 +31,8 @@ case "${1:-}" in
     rm -rf logs
     ;;
   azure)
+    # Whatever happens, no readable logs stay on this Mac
+    trap 'rm -rf logs' EXIT
     fetch "$2"
     me=$(curl -sf https://checkip.amazonaws.com)
     az group create -n "$GROUP" -l eastus -o none
@@ -40,8 +42,8 @@ case "${1:-}" in
       --admin-username neon1 --generate-ssh-keys --nsg-rule NONE --custom-data <(sed "s/@HOURS@/$HOURS/; s/@GROUP@/$GROUP/" cloud-init.sh) -o none
     az network nsg rule create -g "$GROUP" --nsg-name viewNSG -n ssh --priority 100 --source-address-prefixes "$me/32" \
       --destination-port-ranges 22 --access Allow --protocol Tcp -o none
-    # Backstop if the VM's own timer fails: stop billing for compute every night
-    az vm auto-shutdown -g "$GROUP" -n view --time 0700 -o none
+    # Backstop an hour after the VM's own timer: stop billing for compute if the delete fails
+    az vm auto-shutdown -g "$GROUP" -n view --time "$(python3 -I -c 'import sys,datetime as d; print((d.datetime.now(d.timezone.utc)+d.timedelta(hours=int(sys.argv[1])+1)).strftime("%H%M"))' "$HOURS")" -o none
     host=neon1@$(az vm show -d -g "$GROUP" -n view --query publicIps -o tsv)
     ssh=(ssh -o StrictHostKeyChecking=accept-new)
     "${ssh[@]}" "$host" 'cloud-init status --wait >/dev/null'

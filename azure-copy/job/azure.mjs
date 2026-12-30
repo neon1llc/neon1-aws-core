@@ -19,16 +19,28 @@ export async function signIn({ tenant, clientId }) {
   return (await res.json()).access_token;
 }
 
+// A dropped connection or a busy service gets two more tries, so one blip doesn't lose the night's copy
 export async function put({ token, account, container, name, body }) {
-  const res = await fetch(`https://${account}.blob.core.windows.net/${container}/${name}`, {
-    method: 'PUT',
-    headers: {
-      authorization: `Bearer ${token}`,
-      'x-ms-version': '2023-11-03',
-      'x-ms-blob-type': 'BlockBlob',
-      'x-ms-access-tier': 'Cold',
-    },
-    body,
-  });
-  if (!res.ok) throw new Error(`Blob write failed: ${res.status} ${res.headers.get('x-ms-error-code') ?? ''}`);
+  for (let tries = 1; ; tries += 1) {
+    let res;
+    try {
+      res = await fetch(`https://${account}.blob.core.windows.net/${container}/${name}`, {
+        method: 'PUT',
+        headers: {
+          authorization: `Bearer ${token}`,
+          'x-ms-version': '2023-11-03',
+          'x-ms-blob-type': 'BlockBlob',
+          'x-ms-access-tier': 'Cold',
+        },
+        body,
+      });
+    } catch (error) {
+      if (tries === 3) throw error;
+    }
+    if (res?.ok) return;
+    if (res && (tries === 3 || (res.status < 500 && res.status !== 429))) {
+      throw new Error(`Blob write failed: ${res.status} ${res.headers.get('x-ms-error-code') ?? ''}`);
+    }
+    await new Promise((done) => setTimeout(done, tries * 2000));
+  }
 }

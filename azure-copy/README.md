@@ -23,16 +23,22 @@ terraform apply
 
 The variables with no default go in an untracked `terraform.tfvars`.
 
-`restore.mjs` brings the latest copy back, loads the table into a new one, compares it and the files with the
-originals, and deletes the new table.
+`restore.mjs` has two uses, both explained at the top of the file. A check loads the table into a new one,
+compares it and the files with the originals, and deletes it. A restore writes the table and files and keeps them,
+without needing the originals. After a restore, adopt the new table into the 1NEON stack (`terraform import`, then
+apply) to get back its expiry, point-in-time recovery, and deletion protection, and rebuild sign-ins with 1NEON's
+`scripts/rebuild-sign-ins.mjs`. Cognito users are not in the copy.
+
+Files the app won't let anyone download (infected, or not yet scanned) are left out and listed in the manifest.
 
 | Container | Holds | Kept |
 |---|---|---|
-| `data` | Table export, documents, records, and a manifest with checksums, tags, and keys | 35 days, unlocked retention on dev |
-| `logs` | Selected log groups, with addresses, tokens, and emails removed | 90 days |
+| `data` | Table export, documents, records, and a manifest with checksums, tags, and keys | 35 days; unlocked on dev, locked on prod after the first proven restore |
+| `logs` | Selected log groups, with addresses, tokens, and emails removed | 75 days on prod, 90 on dev |
 
 ## Looking at the logs
 
 `viewer/view.sh local <storage-account>` fetches the log copies, starts Elasticsearch, Logstash, and Kibana, and
 writes the dashboard. `viewer/view.sh azure <storage-account>` does the same on an Azure VM that deletes its own
-resource group after 3 hours. The private key never leaves the Mac.
+resource group after 3 hours. The private key never leaves the Mac. The VM holds readable server logs while it lasts, as the privacy
+policy says.

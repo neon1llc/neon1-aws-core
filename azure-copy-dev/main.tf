@@ -2,7 +2,12 @@
 
 
 # Lets AWS roles prove who they are to another cloud. One setting for the whole account, which production reads
-resource "aws_iam_outbound_web_identity_federation" "this" {}
+resource "aws_iam_outbound_web_identity_federation" "this" {
+  # Production's sign-in to Azure depends on it
+  lifecycle {
+    prevent_destroy = true
+  }
+}
 
 
 module "copy" {

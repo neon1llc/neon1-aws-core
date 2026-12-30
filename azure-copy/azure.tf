@@ -53,7 +53,7 @@ resource "azurerm_storage_container" "copy" {
   storage_account_id = azurerm_storage_account.copy.id
 }
 
-# Unlocked on dev, so it can be torn down. Locking cannot be undone
+# Unlocked on dev, and on prod until a copy has been restored. Locking cannot be undone
 resource "azurerm_storage_container_immutability_policy" "data" {
   storage_container_resource_manager_id = azurerm_storage_container.copy["data"].id
   immutability_period_in_days           = 35
@@ -100,7 +100,7 @@ resource "azurerm_federated_identity_credential" "job" {
   subject                   = aws_iam_role.job.arn
 }
 
-# Writes new blobs; reads and deletes nothing
+# Adds new blobs; reads, replaces, and deletes nothing
 resource "azurerm_role_definition" "writer" {
   name  = "neon1-copy-${var.env}-writer"
   scope = azurerm_storage_account.copy.id
@@ -108,7 +108,6 @@ resource "azurerm_role_definition" "writer" {
   permissions {
     data_actions = [
       "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/add/action",
-      "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/write",
     ]
   }
 

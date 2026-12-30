@@ -35,17 +35,13 @@ variable "location" {
   default = "eastus"
 }
 
-variable "log_groups" {
-  description = "Log groups copied weekly. Never sign-in, lock, gate, Bedrock, CloudTrail, or bright logs."
-  type        = list(string)
-
-  validation {
-    condition     = alltrue([for name in var.log_groups : !can(regex("(?i)signin|sign-in|lock|gate-|keys|bedrock|cloudtrail|bright", name))])
-    error_message = "That log group stays in AWS."
-  }
-}
-
 variable "budget_start" {
   description = "First day of the month of the first apply, as 2027-01-01T00:00:00Z."
   type        = string
+}
+
+variable "locked" {
+  description = "Lock the 35-day retention on data. Cannot be undone, so it is turned on after the first proven restore."
+  type        = bool
+  default     = false
 }

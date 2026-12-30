@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Decrypter, generateIdentity, identityToRecipient } from 'age-encryption';
-import { scrub, seal, blobName, bundler } from './lib.mjs';
+import { scrub, seal, blobName, bundler, skipReason } from './lib.mjs';
 
 test('scrub removes addresses, tokens, and query secrets', () => {
   const line = 'user a.b+x@example.com from 203.0.113.9 and 2001:db8::1 sent Bearer abcdefgh12345 eyJhbGciOi.eyJzdWIi.sig ?code=123456&x=1 +15555550123';
@@ -12,6 +12,29 @@ test('scrub removes addresses, tokens, and query secrets', () => {
 
 test('scrub leaves clock times and versions alone', () => {
   assert.equal(scrub('2026-12-29T12:30:45.123Z v1.2.3 took 45ms'), '2026-12-29T12:30:45.123Z v1.2.3 took 45ms');
+});
+
+test('scrub handles the edges', () => {
+  const cases = {
+    'blocked 203.0.113.9.': '203.0.113',
+    'ip:2001:db8:85a3::8a2e:370:7334': '8a2e',
+    'josé@exämple.com wrote': 'exämple',
+    'to jane%2540x.com': 'x.com',
+    "mary.o'brien@example.com": 'mary',
+    '{"password":"hunter2","token":"abc123"}': 'hunter2',
+    'GET /bug/r1/k9Xq2/image': 'k9Xq2',
+    'call +442071838750': '2071838750',
+  };
+  for (const [line, secret] of Object.entries(cases)) assert.ok(!scrub(line).includes(secret), line);
+});
+
+test('only files the app blocks, or that are gone, are left out', () => {
+  const denied = { name: 'AccessDenied' };
+  assert.equal(skipReason({ name: 'NoSuchKey' }, 't/a', []), 'deleted during the run');
+  assert.match(skipReason(denied, 't/a', [{ Key: 'GuardDutyMalwareScanStatus', Value: 'THREATS_FOUND' }]), /THREATS_FOUND/);
+  assert.equal(skipReason(denied, 't/a', [{ Key: 'GuardDutyMalwareScanStatus', Value: 'NO_THREATS_FOUND' }]), null);
+  assert.equal(skipReason(denied, 'other/a', []), null);
+  assert.equal(skipReason({ name: 'SlowDown' }, 't/a', []), null);
 });
 
 test('sealed bytes open only with the private key', async () => {

@@ -23,6 +23,22 @@ resource "aws_s3_bucket_public_access_block" "staging" {
   restrict_public_buckets = true
 }
 
+resource "aws_s3_bucket_policy" "staging" {
+  bucket = aws_s3_bucket.staging.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid       = "TlsOnly"
+      Effect    = "Deny"
+      Principal = "*"
+      Action    = "s3:*"
+      Resource  = [aws_s3_bucket.staging.arn, "${aws_s3_bucket.staging.arn}/*"]
+      Condition = { Bool = { "aws:SecureTransport" = "false" } }
+    }]
+  })
+}
+
 resource "aws_s3_bucket_lifecycle_configuration" "staging" {
   bucket = aws_s3_bucket.staging.id
 
@@ -74,7 +90,7 @@ resource "aws_iam_role_policy" "job" {
       {
         Sid      = "Staging"
         Effect   = "Allow"
-        Action   = ["s3:PutObject", "s3:GetObject", "s3:AbortMultipartUpload", "s3:ListBucket"]
+        Action   = ["s3:PutObject", "s3:GetObject", "s3:DeleteObject", "s3:AbortMultipartUpload", "s3:ListBucket"]
         Resource = [aws_s3_bucket.staging.arn, "${aws_s3_bucket.staging.arn}/*"]
       },
       {
@@ -123,6 +139,7 @@ resource "aws_lambda_function" "job" {
 
   environment {
     variables = {
+      ENVIRONMENT     = var.env
       TABLE_ARN       = local.table
       STAGING_BUCKET  = aws_s3_bucket.staging.id
       FILE_BUCKETS    = join(",", local.buckets)
@@ -138,7 +155,14 @@ resource "aws_lambda_function" "job" {
 }
 
 
-# Logs run every six days: each run reads eight, and an alarm can look back seven at most
+# A failed run is not repeated: a repeat would leave a second locked part-copy. The alarm reports a missed copy
+resource "aws_lambda_function_event_invoke_config" "job" {
+  function_name          = aws_lambda_function.job.function_name
+  maximum_retry_attempts = 0
+}
+
+
+# Logs run every six days: each run reads fourteen, and an alarm can look back seven at most
 resource "aws_iam_role" "schedule" {
   name = "${local.name}-schedule"
 
@@ -182,14 +206,27 @@ resource "aws_cloudwatch_metric_alarm" "missed" {
   for_each            = { data = var.data_alarm_days, logs = 7 }
   alarm_name          = "${local.name}-${each.key}-missed"
   alarm_description   = "No successful ${each.key} copy to Azure in ${each.value} days (${var.env})."
-  namespace           = "AzureCopy"
-  metric_name         = "Succeeded"
-  dimensions          = { Kind = each.key }
-  statistic           = "Sum"
-  period              = 86400
   evaluation_periods  = each.value
   comparison_operator = "LessThanThreshold"
   threshold           = 1
   treat_missing_data  = "breaching"
   alarm_actions       = [local.alerts]
+
+  # A day with no success counts as zero, so an older success can't stand in for it
+  metric_query {
+    id          = "filled"
+    expression  = "FILL(copies, 0)"
+    return_data = true
+  }
+
+  metric_query {
+    id = "copies"
+    metric {
+      namespace   = "AzureCopy"
+      metric_name = "Succeeded"
+      dimensions  = { Kind = each.key, Env = var.env }
+      stat        = "Sum"
+      period      = 86400
+    }
+  }
 }

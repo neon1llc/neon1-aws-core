@@ -2,10 +2,10 @@
 // The event is { "kind": "data" } or { "kind": "logs" }.
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { DynamoDBClient, DescribeTableCommand, ExportTableToPointInTimeCommand, DescribeExportCommand } from '@aws-sdk/client-dynamodb';
-import { S3Client, ListObjectsV2Command, GetObjectCommand, GetObjectTaggingCommand } from '@aws-sdk/client-s3';
+import { S3Client, ListObjectsV2Command, GetObjectCommand, GetObjectTaggingCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
 import { CloudWatchLogsClient, paginateFilterLogEvents } from '@aws-sdk/client-cloudwatch-logs';
 import { CloudWatchClient, PutMetricDataCommand } from '@aws-sdk/client-cloudwatch';
-import { seal, scrub, sha256, blobName, bundler } from './lib.mjs';
+import { seal, scrub, sha256, blobName, bundler, skipReason } from './lib.mjs';
 import { signIn, put } from './azure.mjs';
 
 const env = process.env;
@@ -16,20 +16,22 @@ const logs = new CloudWatchLogsClient({});
 const LIMIT = 200 * 1024 * 1024;
 // Files are packed into blobs of about this size: thousands of small writes would be slow, and Azure bills each one
 const BUNDLE = 64 * 1024 * 1024;
-// Files read from S3 at once
+// Files read from S3 at once, and the most bytes held for them
 const AT_ONCE = 16;
+const IN_FLIGHT = 256 * 1024 * 1024;
 
 async function read(Bucket, Key) {
   const object = await s3.send(new GetObjectCommand({ Bucket, Key }));
   if (object.ContentLength > LIMIT) throw new Error(`Object over ${LIMIT} bytes in ${Bucket}`);
-  return { object, bytes: Buffer.from(await object.Body.transformToByteArray()) };
+  const body = await object.Body.transformToByteArray();
+  return { object, bytes: Buffer.from(body.buffer, body.byteOffset, body.byteLength) };
 }
 
 async function* keys(Bucket, Prefix) {
   let ContinuationToken;
   do {
     const page = await s3.send(new ListObjectsV2Command({ Bucket, Prefix, ContinuationToken }));
-    for (const item of page.Contents ?? []) yield item.Key;
+    yield* page.Contents ?? [];
     ContinuationToken = page.NextContinuationToken;
   } while (ContinuationToken);
 }
@@ -60,21 +62,32 @@ async function copyData(context, send, day) {
   };
 
   const prefix = `AWSDynamoDB/${exported.arn.split('/').pop()}/`;
-  for await (const key of keys(env.STAGING_BUCKET, prefix)) {
-    await add(`table/${key.slice(prefix.length)}`, (await read(env.STAGING_BUCKET, key)).bytes);
+  for await (const { Key } of keys(env.STAGING_BUCKET, prefix)) {
+    await add(`table/${Key.slice(prefix.length)}`, (await read(env.STAGING_BUCKET, Key)).bytes);
+    // The plain export isn't needed once it is sealed and sent
+    await s3.send(new DeleteObjectCommand({ Bucket: env.STAGING_BUCKET, Key }));
   }
 
-  // Listed after the export's point in time, so no row points at a file the copy lacks
+  // Listed after the export's point in time; a file deleted since is recorded as skipped
   const bundle = bundler(`data/${day}`, send, BUNDLE);
+  // Files the app never lets anyone download (infected, unscanned) or that were deleted during the run
+  const skipped = [];
+  const fetchFile = async (bucket, key) => {
+    let TagSet = [];
+    try {
+      ({ TagSet } = await s3.send(new GetObjectTaggingCommand({ Bucket: bucket, Key: key })));
+      return { key, TagSet, ...(await read(bucket, key)) };
+    } catch (error) {
+      const reason = skipReason(error, key, TagSet);
+      if (!reason) throw error;
+      skipped.push({ bucket, key, reason });
+      return null;
+    }
+  };
   const pack = async (bucket, group) => {
-    const found = await Promise.all(group.map(async (key) => {
-      const [{ object, bytes }, { TagSet }] = await Promise.all([
-        read(bucket, key),
-        s3.send(new GetObjectTaggingCommand({ Bucket: bucket, Key: key })),
-      ]);
-      return { key, object, bytes, TagSet };
-    }));
-    for (const { key, object, bytes, TagSet } of found) {
+    for (const found of await Promise.all(group.map((key) => fetchFile(bucket, key)))) {
+      if (!found) continue;
+      const { key, object, bytes, TagSet } = found;
       files.push({
         source: `s3/${bucket}/${key}`, ...(await bundle.add(bytes)), size: bytes.length, sha256: sha256(bytes),
         bucket, key, contentType: object.ContentType, versionId: object.VersionId, tags: TagSet,
@@ -83,12 +96,15 @@ async function copyData(context, send, day) {
   };
   for (const bucket of env.FILE_BUCKETS.split(',')) {
     let group = [];
-    for await (const key of keys(bucket)) {
-      group.push(key);
-      if (group.length === AT_ONCE) {
+    let size = 0;
+    for await (const { Key, Size } of keys(bucket)) {
+      if (group.length === AT_ONCE || (group.length && size + Size > IN_FLIGHT)) {
         await pack(bucket, group);
         group = [];
+        size = 0;
       }
+      group.push(Key);
+      size += Size;
     }
     await pack(bucket, group);
   }
@@ -103,13 +119,14 @@ async function copyData(context, send, day) {
       indexes: (Table.GlobalSecondaryIndexes ?? []).map(({ IndexName, KeySchema, Projection }) => ({ IndexName, KeySchema, Projection })),
     },
     files,
+    skipped,
   };
 }
 
 async function copyLogs(send, day) {
   const files = [];
-  // Eight days for a weekly run, so nothing falls between two copies
-  const startTime = Date.now() - 8 * 24 * 3600 * 1000;
+  // Fourteen days for a run every six, so one failed run loses nothing
+  const startTime = Date.now() - 14 * 24 * 3600 * 1000;
   for (const logGroupName of env.LOG_GROUPS.split(',')) {
     const lines = [];
     for await (const page of paginateFilterLogEvents({ client: logs }, { logGroupName, startTime })) {
@@ -141,7 +158,9 @@ export async function handler({ kind }, context) {
   await write(`${kind}/${day}/manifest.json.age`, Buffer.from(JSON.stringify({ kind, started, ...result })));
 
   await new CloudWatchClient({}).send(new PutMetricDataCommand({
-    Namespace: 'AzureCopy', MetricData: [{ MetricName: 'Succeeded', Dimensions: [{ Name: 'Kind', Value: kind }], Value: 1 }],
+    Namespace: 'AzureCopy', MetricData: [{ MetricName: 'Succeeded', Dimensions: [{ Name: 'Kind', Value: kind }, { Name: 'Env', Value: env.ENVIRONMENT }], Value: 1 }],
   }));
-  return { kind, files: result.files.length, bytes: result.files.reduce((sum, file) => sum + file.size, 0) };
+  const done = { kind, files: result.files.length, bytes: result.files.reduce((sum, file) => sum + file.size, 0), skipped: result.skipped?.length ?? 0 };
+  console.log(JSON.stringify(done));
+  return done;
 }
