@@ -1,4 +1,4 @@
-# account/records-keeper.tf - The role for the few jobs daily work leaves alone: lifting a lock on a stored record
+# account/records_keeper.tf - The role for the few jobs daily work leaves alone: lifting a lock on a stored record
 # and changing what the backups cover. The operator sign-in steps into it by name, for an hour, and each
 # time it is taken the owner is emailed (the keeper rule below, through security-alerts.tf's topic).
 

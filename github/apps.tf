@@ -42,6 +42,21 @@ locals {
     for env in local.app_envs : env => one(data.aws_resourcegroupstaggingapi_resources.admin_distribution[env].resource_tag_mapping_list[*].resource_arn)
   }
 
+  # Dev's deploys are counted against its spending limit and say which version went live; production's aren't
+  meters_deploys = { dev = true, prod = false }
+
+  # Only dev's admin has made-up people who may look but not change
+  admin_test_parameters = { dev = ["viewer_subjects"], prod = [] }
+
+  # Only production's neon1-verify has a daily budget and a log filter of its own
+  verify_reads = {
+    dev = []
+    prod = [
+      { sid = "Budget", actions = ["budgets:ViewBudget", "budgets:ListTagsForResource"], resources = ["arn:aws:budgets::${local.account}:budget/neon1-verify-daily"] },
+      { sid = "LogFilters", actions = ["logs:DescribeMetricFilters"], resources = ["arn:aws:logs:us-east-1:${local.account}:log-group:/aws/lambda/neon1-verify-prod:*", "arn:aws:logs:us-east-1:${local.account}:log-group:/aws/lambda/neon1-verify-prod"] },
+    ]
+  }
+
   zone_arn = "arn:aws:route53:::hostedzone/${var.zone_id}"
 
   # What a plan of admin's sign-in, web front, and the records it reuses compares
@@ -123,7 +138,7 @@ locals {
       prefix       = "neon1-admin-${env}"
       api_name     = "neon1-admin-${env}"
       boundary_arn = ""
-      parameters   = [for name in concat(["origin_secret", "owner_subjects"], env == "dev" ? ["viewer_subjects"] : []) : "/neon1-admin/${env}/${name}"]
+      parameters   = [for name in concat(["origin_secret", "owner_subjects"], local.admin_test_parameters[env]) : "/neon1-admin/${env}/${name}"]
       files        = "arn:aws:s3:::neon1-admin-${env}-${local.account}"
       distribution = coalesce(local.admin_distributions[env], "none")
       live_names   = ["admin-api", "admin-web"]
@@ -142,10 +157,7 @@ locals {
       files        = ""
       distribution = ""
       live_names   = ["verify"]
-      reads = env == "dev" ? [] : [
-        { sid = "Budget", actions = ["budgets:ViewBudget", "budgets:ListTagsForResource"], resources = ["arn:aws:budgets::${local.account}:budget/neon1-verify-daily"] },
-        { sid = "LogFilters", actions = ["logs:DescribeMetricFilters"], resources = ["arn:aws:logs:us-east-1:${local.account}:log-group:/aws/lambda/neon1-verify-prod:*", "arn:aws:logs:us-east-1:${local.account}:log-group:/aws/lambda/neon1-verify-prod"] },
-      ]
+      reads        = local.verify_reads[env]
     }
   }]...)
 
@@ -168,6 +180,7 @@ locals {
 }
 
 
+# One deploy role for each app and environment
 module "app_deploy" {
   source   = "./modules/app-deploy"
   for_each = merge(local.apps, local.dev_apps)
@@ -184,14 +197,15 @@ module "app_deploy" {
   parameters       = each.value.parameters
   files            = each.value.files
   distribution_arn = each.value.distribution == "none" ? "" : each.value.distribution
-  live_names       = each.value.env == "dev" ? each.value.live_names : []
+  live_names       = local.meters_deploys[each.value.env] ? each.value.live_names : []
   live_check       = contains(["neon1-admin", "neon1-notify", "neon1-verify"], trimsuffix(each.key, "-${each.value.env}")) ? each.key : ""
-  meter            = each.value.env == "dev"
+  meter            = local.meters_deploys[each.value.env]
   reads            = each.value.reads
 }
 
 
 # Set as AWS_DEV_DEPLOY_ROLE_ARN and AWS_PROD_DEPLOY_ROLE_ARN in each repository
 output "app_deploy_role_arns" {
-  value = { for name, app in module.app_deploy : name => app.role_arn }
+  description = "The deploy role of each app and environment, by name."
+  value       = { for name, app in module.app_deploy : name => app.role_arn }
 }

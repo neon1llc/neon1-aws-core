@@ -1,4 +1,4 @@
-# github/app-boundaries.tf - Permission ceilings for bright's, notify's, and neon1-verify's functions, on dev and in production.
+# github/app_boundaries.tf - Permission ceilings for bright's, notify's, and neon1-verify's functions, on dev and in production.
 #
 # Whatever a function role's own policy says, it can do no more than this. The deploy roles (apps.tf) may write a function
 # role only while its ceiling is attached. Each list is what the functions use today; a function that needs more needs it

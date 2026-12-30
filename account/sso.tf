@@ -233,7 +233,7 @@ data "aws_iam_policy_document" "operator" {
     actions   = ["s3:Delete*", "s3:Put*", "s3:BypassGovernanceRetention"]
     resources = ["arn:aws:s3:::neon1-audit-trail", "arn:aws:s3:::neon1-audit-trail/*"]
   }
-  # Locked records anywhere stay locked: lifting a lock is the records-keeper role's job (records-keeper.tf)
+  # Locked records anywhere stay locked: lifting a lock is the records-keeper role's job (records_keeper.tf)
   statement {
     sid       = "RecordLocksStay"
     effect    = "Deny"
