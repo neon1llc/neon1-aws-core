@@ -27,3 +27,6 @@ jobs:
       - uses: neon1llc/.github/conventions@835bcced3489c593c154c6e153047d396f83dea0 # v0.4.0
         with:
           strict: "true"
+      # A rename or removal can't leave a script naming something that's gone (neon1llc/.github, refs/)
+      - if: ${{ !cancelled() }}
+        uses: neon1llc/.github/refs@f841e19629d77f48f4bd0cf41926564a12315c6b
