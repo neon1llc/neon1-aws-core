@@ -73,7 +73,7 @@ async function copyData(context, send, day) {
   // Files the app never lets anyone download (infected, unscanned) or that were deleted during the run
   const skipped = [];
   const fetchFile = async (bucket, key) => {
-    let TagSet = [];
+    let TagSet; // stays unset if reading the tags fails, which stops the run
     try {
       ({ TagSet } = await s3.send(new GetObjectTaggingCommand({ Bucket: bucket, Key: key })));
       return { key, TagSet, ...(await read(bucket, key)) };

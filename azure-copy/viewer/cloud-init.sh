@@ -7,9 +7,9 @@ cat > /usr/local/bin/delete-me <<'DELETE'
 # Deletes this VM's resource group with the VM's own identity; retries until Azure accepts
 set -euo pipefail
 meta() { curl -sf -H Metadata:true "http://169.254.169.254/metadata/$1"; }
-sub=$(meta 'instance/compute/subscriptionId?api-version=2021-02-01&format=text')
 for _ in $(seq 60); do
-  token=$(meta 'identity/oauth2/token?api-version=2018-02-01&resource=https://management.azure.com/' | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])') &&
+  sub=$(meta 'instance/compute/subscriptionId?api-version=2021-02-01&format=text') &&
+    token=$(meta 'identity/oauth2/token?api-version=2018-02-01&resource=https://management.azure.com/' | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])') &&
     curl -sf -X DELETE -H "Authorization: Bearer $token" -H 'Content-Length: 0' \
       "https://management.azure.com/subscriptions/$sub/resourcegroups/@GROUP@?api-version=2021-04-01" && exit 0
   sleep 60
@@ -19,6 +19,9 @@ DELETE
 chmod +x /usr/local/bin/delete-me
 # A timer written to disk, at a fixed time, so a restart doesn't lose it
 cat > /etc/systemd/system/delete-me.service <<'UNIT'
+[Unit]
+Wants=network-online.target
+After=network-online.target
 [Service]
 Type=oneshot
 ExecStart=/usr/local/bin/delete-me

@@ -3,7 +3,7 @@
 Copies 1NEON data and chosen logs to Azure Blob Storage. Everything is encrypted with
 an [age](https://github.com/FiloSottile/age) public key before it leaves AWS. The job signs in to Azure with a
 short-lived AWS token, so no secret is stored. `azure-copy/` is the module; `azure-copy-dev/` and `azure-copy-prod/` are the stacks. Dev holds made-up data only and
-copies every six days. Production copies data daily, locks it for 35 days, and waits for a "deploy".
+copies every six days. Production copies data daily, keeps it 35 days (locked once a restore is proven), and waits for a "deploy".
 
 Files are packed into blobs of about 64 MB, and the manifest says where each one starts.
 
@@ -22,6 +22,8 @@ terraform apply
 ```
 
 The variables with no default go in an untracked `terraform.tfvars`.
+
+Production's recovery key is made with `./recovery-key.sh`, which keeps it in Bitwarden and on paper only.
 
 `restore.mjs` has two uses, both explained at the top of the file. A check loads the table into a new one,
 compares it and the files with the originals, and deletes it. A restore writes the table and files and keeps them,

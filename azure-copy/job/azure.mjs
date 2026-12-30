@@ -38,6 +38,8 @@ export async function put({ token, account, container, name, body }) {
       if (tries === 3) throw error;
     }
     if (res?.ok) return;
+    // A retry refused because the blob is there means an earlier try landed: names are new each run
+    if (tries > 1 && res && (res.status === 403 || res.status === 409)) return;
     if (res && (tries === 3 || (res.status < 500 && res.status !== 429))) {
       throw new Error(`Blob write failed: ${res.status} ${res.headers.get('x-ms-error-code') ?? ''}`);
     }

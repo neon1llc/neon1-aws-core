@@ -24,6 +24,10 @@ test('scrub handles the edges', () => {
     '{"password":"hunter2","token":"abc123"}': 'hunter2',
     'GET /bug/r1/k9Xq2/image': 'k9Xq2',
     'call +442071838750': '2071838750',
+    'source:2001:db8::1': '2001:db8',
+    'remote:2001:db8:1:2:3:4:5:6': '2001:db8',
+    'q=2001%3Adb8%3A%3A1': 'db8',
+    'p=%2B15555550123': '5555550123',
   };
   for (const [line, secret] of Object.entries(cases)) assert.ok(!scrub(line).includes(secret), line);
 });
@@ -34,6 +38,7 @@ test('only files the app blocks, or that are gone, are left out', () => {
   assert.match(skipReason(denied, 't/a', [{ Key: 'GuardDutyMalwareScanStatus', Value: 'THREATS_FOUND' }]), /THREATS_FOUND/);
   assert.equal(skipReason(denied, 't/a', [{ Key: 'GuardDutyMalwareScanStatus', Value: 'NO_THREATS_FOUND' }]), null);
   assert.equal(skipReason(denied, 'other/a', []), null);
+  assert.equal(skipReason(denied, 't/a', undefined), null);
   assert.equal(skipReason({ name: 'SlowDown' }, 't/a', []), null);
 });
 

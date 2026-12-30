@@ -10,9 +10,14 @@ ENVIRONMENT=${ENVIRONMENT:-dev}
 GROUP=neon1-view-$ENVIRONMENT
 HOURS=${HOURS:-3}
 
-# The private key stays on this Mac, in the Keychain
+# Dev's private key is in this Mac's Keychain; production's is only in Bitwarden and on paper, so it is asked for
 fetch() {
-  AGE_KEY=$(security find-generic-password -s "neon1-azure-copy-$ENVIRONMENT-age" -w) node fetch.mjs "$1"
+  local key
+  if ! key=$(security find-generic-password -s "neon1-azure-copy-$ENVIRONMENT-age" -w 2>/dev/null); then
+    read -rsp "Recovery key (from Bitwarden): " key
+    echo
+  fi
+  AGE_KEY=$key node fetch.mjs "$1"
 }
 
 load() {
