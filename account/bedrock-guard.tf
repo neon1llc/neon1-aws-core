@@ -105,6 +105,7 @@ data "aws_iam_policy_document" "budgets_assume" {
   }
 }
 
+# The one policy it may attach or detach, on the three identities that call models
 data "aws_iam_policy_document" "budgets_attach" {
   statement {
     actions   = ["iam:AttachUserPolicy", "iam:DetachUserPolicy"]
@@ -127,6 +128,7 @@ data "aws_iam_policy_document" "budgets_attach" {
   }
 }
 
+# The role the budget action runs as
 resource "aws_iam_role" "budget_action" {
   name               = "neon1-budget-action"
   assume_role_policy = data.aws_iam_policy_document.budgets_assume.json
@@ -180,6 +182,7 @@ data "aws_iam_policy_document" "eval_assume" {
   }
 }
 
+# Model calls only, to the two models the evaluation uses
 data "aws_iam_policy_document" "eval" {
   statement {
     actions = ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"]
@@ -225,6 +228,7 @@ data "aws_iam_policy_document" "bedrock_logs_assume" {
   }
 }
 
+# Writes to its own log group and nothing else
 data "aws_iam_policy_document" "bedrock_logs" {
   statement {
     actions   = ["logs:CreateLogStream", "logs:PutLogEvents"]

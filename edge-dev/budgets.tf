@@ -19,6 +19,7 @@ locals {
 }
 
 
+# The month, against the amounts planned above
 resource "aws_budgets_budget" "dev" {
   name        = "neon1-dev"
   budget_type = "COST"

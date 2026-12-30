@@ -7,7 +7,7 @@
 // centered, so a card here has none.
 // On the site's tokens. The first screen is the bar, the stripe, and the section; the footer
 // starts right below it. The stripe is 1NEON's old read-only bar (its styles.css, .readonly-bar, until December 9, 2026)
-var CSS = `:root:not([data-effects=matrix]){--mono:var(--sans)}*{box-sizing:border-box}
+const CSS = `:root:not([data-effects=matrix]){--mono:var(--sans)}*{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:var(--fs-base)/1.6 var(--sans);-webkit-text-size-adjust:100%}
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:.375rem}[hidden]{display:none!important}
 .tape{--a:#ffe1a8;--b:#ffd98f;position:relative;z-index:2;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 var(--sp-2);min-height:3rem;margin:0;padding:var(--sp-2) var(--sp-4);text-align:center;font:var(--fs-ui)/1.4 var(--mono);color:#3b2600;background:repeating-linear-gradient(-45deg,var(--a) 0 12px,var(--b) 12px 24px);border-bottom:1px solid #e0b25a}
@@ -35,7 +35,7 @@ main .links{margin-top:var(--sp-4);color:var(--muted)}.links a{display:inline-fl
 // neon1-site) as a sign with a bad connection. Every time is random within its step's range, in milliseconds. No second ever
 // holds more than three flashes (WCAG 2.3.1), and the logo is still and fully lit for anyone who asked for less motion.
 // The script also ends the window's words on a page left open past it
-var JS = `const root = document.documentElement, $ = (s) => document.querySelector(s), rand = ([a, b]) => a + Math.random() * (b - a);
+const JS = `const root = document.documentElement, $ = (s) => document.querySelector(s), rand = ([a, b]) => a + Math.random() * (b - a);
 const FADE = [140, 300], BLINKS = [1, 4], OFF = [40, 110], ON = [70, 260], HOLD = [600, 1300], REST = [150, 500];
 const less = matchMedia("(prefers-reduced-motion: reduce)"), still = () => less.matches || root.dataset.motion === "off";
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), tracks = [".t0", ".t1", ".t2", ".t3"].map($).filter(Boolean), star = $(".star");
@@ -77,7 +77,7 @@ setInterval(over, 3e4); document.addEventListener("visibilitychange", over);`;
 
 
 function handler(event) {
-  var css = /\.css$/.test(event.request.uri), found = css || /\.js$/.test(event.request.uri);
+  const css = /\.css$/.test(event.request.uri), found = css || /\.js$/.test(event.request.uri);
   return { statusCode: found ? 200 : 404, statusDescription: found ? "OK" : "Not Found", headers: {
     "content-type": { value: (css ? "text/css" : found ? "text/javascript" : "text/plain") + "; charset=utf-8" }, "cache-control": { value: "no-store" },
   }, body: { encoding: "text", data: css ? CSS : found ? JS : "Not found" } };

@@ -7,20 +7,20 @@
 // the logo's flicker come from maintenance-files.js, which has its own 10 KB. Terraform leaves comment lines out of both
 
 import cf from 'cloudfront';
-var kvs = cf.kvs();
+const kvs = cf.kvs();
 
 
-var CALL = ["book a call", "https://calendly.com/book-neon1/initial"], INFO = ["neon1 maintenance", "/maintenance/"];
+const CALL = ["book a call", "https://calendly.com/book-neon1/initial"], INFO = ["neon1 maintenance", "/maintenance/"];
 
 // neon1's own mark, four nested tracks per letter (neon1-site brand/brand.json, neon1)
-var NEON1 = '<svg viewBox="4.2 4.2 55.6 57.6" stroke-width=3.6 aria-hidden=true><path class=t3 d="M6 6a24 24 0 0 1 24 24v30M34 6a24 24 0 0 1 24 24v30"/><path class=t2 d="M6 12a18 18 0 0 1 18 18v30M34 12a18 18 0 0 1 18 18v30"/>' +
+const NEON1 = '<svg viewBox="4.2 4.2 55.6 57.6" stroke-width=3.6 aria-hidden=true><path class=t3 d="M6 6a24 24 0 0 1 24 24v30M34 6a24 24 0 0 1 24 24v30"/><path class=t2 d="M6 12a18 18 0 0 1 18 18v30M34 12a18 18 0 0 1 18 18v30"/>' +
   '<path class=t1 d="M6 18a12 12 0 0 1 12 12v30M34 18a12 12 0 0 1 12 12v30"/><path class=t0 d="M6 24a6 6 0 0 1 6 6v30M34 24a6 6 0 0 1 6 6v30"/></svg>';
 
 // Times are Eastern, written with their offset. A product with no window here gets one from scripts/maintenance.sh.
 // A reason is optional, and shows under the detail line.
 // login gives its page the read-only login, for a product people sign in to; unlisted keeps it off /maintenance/.
 // The marks are from neon1-site brand/brand.json
-var PRODUCTS = {
+const PRODUCTS = {
   neon1: { about: "Independent engineering and technology consulting.", mark: NEON1 },
   "1NEON": {
     about: "neon1's client portal, for projects, agreements, invoices, and messages.", login: true,
@@ -48,7 +48,7 @@ var PRODUCTS = {
 
 // "2026-12-29T04:00-05:00" as milliseconds, or NaN
 function at(iso) {
-  var m = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)-0([45]):00$/.exec(iso);
+  const m = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)-0([45]):00$/.exec(iso);
   return m ? Date.UTC(+m[1], m[2] - 1, +m[3], +m[4] + +m[6], +m[5]) : NaN;
 }
 
@@ -56,10 +56,10 @@ function at(iso) {
 // The window as a person reads it: Dec 28, 4 PM to Dec 29, 2026, 4 AM ET
 function range(from, until) {
   function part(iso) {
-    var m = /^(\d+)-(\d+)-(\d+)T(\d+):(\d+)/.exec(iso), h = +m[4];
+    const m = /^(\d+)-(\d+)-(\d+)T(\d+):(\d+)/.exec(iso), h = +m[4];
     return { day: "JanFebMarAprMayJunJulAugSepOctNovDec".substr(m[2] * 3 - 3, 3) + " " + +m[3], year: m[1], time: (h % 12 || 12) + (m[5] === "00" ? "" : ":" + m[5]) + (h < 12 ? " AM" : " PM") };
   }
-  var a = part(from), b = part(until), sameYear = a.year === b.year;
+  const a = part(from), b = part(until), sameYear = a.year === b.year;
   if (sameYear && a.day === b.day) return a.day + ", " + a.year + ", " + a.time + " to " + b.time + " ET";
   return a.day + (sameYear ? "" : ", " + a.year) + ", " + a.time + " to " + b.day + ", " + b.year + ", " + b.time + " ET";
 }
@@ -69,8 +69,8 @@ function text(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
 
 
 function reply(status, words, type, body, more) {
-  var headers = { "content-type": { value: type + "; charset=utf-8" }, "cache-control": { value: "no-store" }, "x-robots-tag": { value: "noindex" } };
-  for (var k in more) headers[k] = { value: more[k] };
+  const headers = { "content-type": { value: type + "; charset=utf-8" }, "cache-control": { value: "no-store" }, "x-robots-tag": { value: "noindex" } };
+  for (const k in more) headers[k] = { value: more[k] };
   return { statusCode: status, statusDescription: words, headers: headers, body: { encoding: "text", data: body } };
 }
 
@@ -96,7 +96,7 @@ function links(list) {
 // The window's words, and the ones that take their place when it ends. A window that can't be read counts as over, so no
 // wrong time is ever shown
 function when(p, now) {
-  var left = Math.ceil((at(p.until) - now) / 1000), open = left > 0 && at(p.from) > 0;
+  const left = Math.ceil((at(p.until) - now) / 1000), open = left > 0 && at(p.from) > 0;
   return { left: open ? left : 0, html: (open ? "<span class=when data-left=" + left + ">" + range(p.from, p.until) + "</span>" : "") +
     "<span class=late role=status" + (open ? " hidden" : "") + ">This work is taking longer than planned.</span>" };
 }
@@ -108,7 +108,7 @@ function why(p) { return p.reason ? "<p class=why>" + text(p.reason) + "</p>" : 
 // Every address of a product shows this, except the sign-in of a product that has one: that shows its read-only login.
 // No read-only sign-in exists yet, so the form sends and keeps nothing (its field has no name), and says it isn't open
 function page(name, p, base, now, login) {
-  var w = when(p, now), title = p.name || name;
+  const w = when(p, now), title = p.name || name;
   function mark(size) { return '<h1 class="mark' + (p.wordmark ? "" : " icon") + size + '" data-landing-quiet>' + p.mark + (p.wordmark ? "" : "<span>" + title + "</span>") + "</h1>"; }
   function down(what, main) {
     return reply(503, "Service Unavailable", "text/html", shell(title + " · " + what, p.about, name, base, "<p class=tape><strong>" + title + " maintenance.</strong> " + w.html + "</p>", main), { "retry-after": String(w.left || 3600) });
@@ -137,35 +137,36 @@ function go(location) {
 // CloudFront refuses an await inside a call's arguments, so each one gets a variable first.
 // A key's value in the store, or "" when it has none or the store can't answer
 async function read(key) {
-  try { var value = await kvs.get(key); return String(value); } catch (e) { return ""; }
+  try { const value = await kvs.get(key); return String(value); } catch (e) { return ""; }
 }
 
 
 // A product's text and window, with what the store changes laid over it
 async function product(name) {
-  var kept = await read("maintenance:" + name), set = {};
+  const kept = await read("maintenance:" + name);
+  let set = {};
   try { set = JSON.parse(kept) || {}; } catch (e) { /* no key, or not JSON: the text above */ }
   return Object.assign({}, PRODUCTS[name], set);
 }
 
 
 async function handler(event) {
-  var request = event.request, host = request.headers.host ? request.headers.host.value : "";
+  const request = event.request, host = request.headers.host ? request.headers.host.value : "";
   // One host, as everywhere on the site, and the standby switch (site-router.js) outranks this page
   if (host === "www.neon1.tech") return go("https://neon1.tech" + request.uri);
-  var standby = await read("standby");
+  const standby = await read("standby");
   if (host === "neon1.tech" && standby === "on") return go("https://standby.neon1.tech/0.02114327026183836867574769946219965694743118463914");
   // dev shows every product's page under /maintenance/, since its own paths hold the real thing. Only a signed-in device
   // sees it there; the cookie's presence is enough, since the page is public in production
   if (host === "dev.neon1.tech" && !(request.cookies && request.cookies.n1dev)) return reply(404, "Not Found", "text/plain", "Not found");
   if (/^\/maintenance\/?$/.test(request.uri)) {
-    var list = [];
-    for (var n in PRODUCTS) { var each = await product(n); if (each.until && !each.done && !each.unlisted) list.push({ name: n, p: each }); }
+    const list = [];
+    for (const n in PRODUCTS) { const each = await product(n); if (each.until && !each.done && !each.unlisted) list.push({ name: n, p: each }); }
     return overview(list, Date.now());
   }
-  var m = /^((?:\/maintenance)?\/([A-Za-z0-9]+))(\/.*)?$/.exec(request.uri), name = m && m[2];
+  const m = /^((?:\/maintenance)?\/([A-Za-z0-9]+))(\/.*)?$/.exec(request.uri), name = m && m[2];
   if (!name || !Object.prototype.hasOwnProperty.call(PRODUCTS, name)) return reply(404, "Not Found", "text/plain", "Not found");
-  var p = await product(name);
+  const p = await product(name);
   // dev shows a product with no window in bright's, to look at
   if (!p.until && host === "dev.neon1.tech") { p.from = PRODUCTS.bright.from; p.until = PRODUCTS.bright.until; }
   return page(name, p, m[1] + "/", Date.now(), /^\/signin\/?$/.test(m[3]));

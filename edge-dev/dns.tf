@@ -1,6 +1,7 @@
 # edge-dev/dns.tf - dev.neon1.tech and standby-dev.neon1.tech (A and AAAA).
 
 
+# The dev site
 resource "aws_route53_record" "dev" {
   for_each = toset(["A", "AAAA"])
 
@@ -16,6 +17,7 @@ resource "aws_route53_record" "dev" {
 }
 
 
+# The same distribution under a second name, to look at the standby page
 resource "aws_route53_record" "standby_dev" {
   for_each = toset(["A", "AAAA"])
 

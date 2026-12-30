@@ -246,6 +246,7 @@ data "aws_iam_policy_document" "operator" {
   }
 }
 
+# Signing in grants one thing: stepping into the daily role
 data "aws_iam_policy_document" "operator_step" {
   statement {
     actions   = ["sts:AssumeRole"]

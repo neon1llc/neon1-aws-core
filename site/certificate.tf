@@ -1,6 +1,7 @@
 # site/certificate.tf - TLS for the apex and a wildcard, so any subdomain (www, portal, dev) is covered.
 
 
+# The new certificate is made before the old one goes, so the site never lacks one
 resource "aws_acm_certificate" "site" {
   domain_name               = var.domain
   subject_alternative_names = ["*.${var.domain}"]
@@ -18,6 +19,7 @@ locals {
 }
 
 
+# Proves the domain to ACM, which renews by itself while these records stay
 resource "aws_route53_record" "cert_validation" {
   for_each = local.cert_validation_domains
 

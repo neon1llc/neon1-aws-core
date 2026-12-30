@@ -2,6 +2,7 @@
 # Bedrock spend from the rest is active. Both were set by hand on 2026-11-28 and 2026-11-30, and these resources
 # write the same values. Import blocks would be cleaner but break the mocked tests in tests/guards.tftest.hcl.
 
+# State is read and written over HTTPS only
 resource "aws_s3_bucket_policy" "tfstate" {
   bucket = "neon1-tfstate"
   policy = jsonencode({

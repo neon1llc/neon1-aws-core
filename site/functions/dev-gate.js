@@ -12,18 +12,18 @@ import crypto from 'crypto';
 
 
 // Cookie names and lifetime
-var GATE = "n1dev";
-var PREVIEW = "n1preview";
+const GATE = "n1dev";
+const PREVIEW = "n1preview";
 // The files the not-found page and the sign-in (dev-auth.mjs, with the site's frame) load, all public on neon1.tech
-var PAGE_FILES = /^\/(shared\/(neon1\.css|pairs\.css|not-found\.css|(not-found|rain|sea|site-frame|ui\/[a-z-]+)\.js|pause-banner\.mjs)|fonts\/[a-z0-9-]+\.woff2|favicon[a-z0-9.-]*|apple-touch-icon(-precomposed)?\.png)$/;
+const PAGE_FILES = /^\/(shared\/(neon1\.css|pairs\.css|not-found\.css|(not-found|rain|sea|site-frame|ui\/[a-z-]+)\.js|pause-banner\.mjs)|fonts\/[a-z0-9-]+\.woff2|favicon[a-z0-9.-]*|apple-touch-icon(-precomposed)?\.png)$/;
 // What a bright sim's page loads: open-source teaching files, nothing about anyone
-var SIM_FILES = /^\/bright\/sims\/[\w-]+\/[\w.-]+\.(js|css)$/;
+const SIM_FILES = /^\/bright\/sims\/[\w-]+\/[\w.-]+\.(js|css)$/;
 // Branch preview names, as the dev deploy writes them (lowercase, digits, and dashes)
-var BRANCH = /^[a-z0-9][a-z0-9-]{0,39}$/;
+const BRANCH = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
 
 // The two exact paths Stripe may POST to without a cookie
-var WEBHOOKS = /^\/(1NEON\/api\/billing\/stripe|bright\/api\/credits\/webhook)$/;
+const WEBHOOKS = /^\/(1NEON\/api\/billing\/stripe|bright\/api\/credits\/webhook)$/;
 
 
 // The cookie-signing key from the store, or "" (which keeps everything closed)
@@ -40,8 +40,8 @@ function sign(key, exp) {
 
 // True when the request carries an unexpired cookie signed with the current key
 function signedIn(request, key, now) {
-  var c = request.cookies && request.cookies[GATE] ? request.cookies[GATE].value : "";
-  var exp = parseInt(c.split(".")[0], 10);
+  const c = request.cookies && request.cookies[GATE] ? request.cookies[GATE].value : "";
+  const exp = parseInt(c.split(".")[0], 10);
   return exp > now && c === sign(key, exp);
 }
 
@@ -69,7 +69,7 @@ function closed() {
 
 // A redirect home that sets (or, with an empty value, clears) one cookie
 function home(name, value, attributes) {
-  var cookies = {};
+  const cookies = {};
   cookies[name] = { value: value, attributes: (value ? attributes : "Max-Age=0; ") + "Path=/; Secure; SameSite=Lax" };
   return {
     statusCode: 302,
@@ -83,7 +83,7 @@ function home(name, value, attributes) {
 // The store key for this request's release: a branch preview when the preview cookie names one
 // that exists, otherwise the dev branch's "release"
 async function rKey(request) {
-  var b = request.cookies && request.cookies[PREVIEW] ? request.cookies[PREVIEW].value : "";
+  const b = request.cookies && request.cookies[PREVIEW] ? request.cookies[PREVIEW].value : "";
   if (!BRANCH.test(b)) return "release";
   try { await kvs.get("branch:" + b); return "branch:" + b; } catch (e) { return "release"; }
 }
@@ -92,12 +92,12 @@ async function rKey(request) {
 // A sign-in on dev.neon1.tech carries to standby-dev.neon1.tech, whose cookie is its own: standby-dev sends a visitor
 // without one to dev's /__standby, which (signed in) sends them back to /__in with a pass good for a minute,
 // naming the same expiry as their dev cookie; /__in checks it and sets the cookie. Signed out, dev answers not found
-var SB_DEV = "standby-dev.neon1.tech";
+const SB_DEV = "standby-dev.neon1.tech";
 function pass(key, until, exp) {
   return until + "." + exp + "." + crypto.createHmac("sha256", key).update("n1pass|" + until + "|" + exp).digest("hex");
 }
 function go(location, cookies) {
-  var r = { statusCode: 302, statusDescription: "Found", headers: { location: { value: location }, "cache-control": { value: "no-store" }, "x-robots-tag": { value: "noindex, nofollow" } } };
+  const r = { statusCode: 302, statusDescription: "Found", headers: { location: { value: location }, "cache-control": { value: "no-store" }, "x-robots-tag": { value: "noindex, nofollow" } } };
   if (cookies) r.cookies = cookies;
   return r;
 }
@@ -106,11 +106,11 @@ function go(location, cookies) {
 // Gate first (sign-in itself never reaches here: /__signin and /__auth run dev-auth.mjs), then the APIs pass straight through, /1NEON gets the portal's routing, and everything
 // else the site's, from the chosen release
 async function handler(event) {
-  var request = event.request;
-  var uri = request.uri;
-  var key = await sKey();
-  var now = Math.floor(Date.now() / 1000);
-  var host = request.headers.host ? request.headers.host.value : "";
+  const request = event.request;
+  const uri = request.uri;
+  const key = await sKey();
+  const now = Math.floor(Date.now() / 1000);
+  const host = request.headers.host ? request.headers.host.value : "";
   // Stripe's test-mode webhook has no cookie; 1NEON checks its signature, so only this exact POST skips the gate
   // Bright's AI-credit webhook is the same: its handler refuses a bad signature before doing anything
   if (WEBHOOKS.test(uri) && request.method === "POST") return request;
@@ -120,22 +120,22 @@ async function handler(event) {
     if (SIM_FILES.test(uri)) return request;
     if (host !== SB_DEV || key.length < 32) return closed();
     if (uri !== "/__in") return go("https://dev.neon1.tech/__standby");
-    var t = param(request, "t").split(".");
-    var until = parseInt(t[0], 10), exp = parseInt(t[1], 10);
+    const t = param(request, "t").split(".");
+    const until = parseInt(t[0], 10), exp = parseInt(t[1], 10);
     if (!(until > now && exp > now) || t.join(".") !== pass(key, until, exp)) return closed();
-    var c = {};
+    const c = {};
     c[GATE] = { value: sign(key, exp), attributes: "Max-Age=" + (exp - now) + "; Path=/; HttpOnly; Secure; SameSite=Lax" };
     return go("/", c);
   }
   if (uri === "/__standby" && host !== SB_DEV) {
-    var mine = parseInt(request.cookies[GATE].value.split(".")[0], 10);
+    const mine = parseInt(request.cookies[GATE].value.split(".")[0], 10);
     return go("https://" + SB_DEV + "/__in?t=" + pass(key, now + 60, mine));
   }
 
   // Sign out, and pick or drop a branch preview (a session cookie; /__preview alone goes back to dev)
   if (uri === "/__signout") return home(GATE, "", "");
   if (uri === "/__preview") {
-    var b = param(request, "b");
+    const b = param(request, "b");
     return home(PREVIEW, BRANCH.test(b) ? b : "", "");
   }
 
@@ -167,6 +167,6 @@ async function handler(event) {
   }
   if (uri.indexOf("/1NEON/api/") === 0 || uri.indexOf("/chat/api/") === 0) return request;
   if (uri.indexOf("/1NEON") === 0) return portalHandler(event);
-  RELEASE_KEY = await rKey(request);
+  event.key = await rKey(request);
   return siteHandler(event);
 }
