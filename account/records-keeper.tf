@@ -56,17 +56,37 @@ resource "aws_iam_role_policy" "records_keeper" {
 }
 
 
+# How a role's trust can name someone other than one of this account's own services: another AWS identity, an outside
+# sign-in provider, or everyone. A backslash before the star makes it a plain one
+locals {
+  open_trusts = ["*\"AWS\"*", "*\"Federated\"*", "*\"\\*\"*"]
+}
+
+# The production sign-in pool 1NEON and bright share, and the changes to it that neither app ever makes by itself. Admin's
+# own pool is watched by its production stack (neon1-admin, infra/modules/security-events)
+data "aws_cognito_user_pools" "portal_prod" {
+  name = "1neon-prod"
+}
+
+locals {
+  signin_changes = [
+    "UpdateUserPool", "DeleteUserPool", "SetUserPoolMfaConfig", "CreateUserPoolClient", "UpdateUserPoolClient", "DeleteUserPoolClient",
+    "CreateIdentityProvider", "UpdateIdentityProvider", "AdminSetUserPassword", "AdminUpdateUserAttributes",
+  ]
+}
+
 # Taking the role, and the few daily-work events that change who can get in or what is kept, are emailed like
 # the account's other security events
 resource "aws_cloudwatch_event_rule" "keeper" {
   name        = "${local.security_alerts}-keeper"
-  description = "The records-keeper role taken, and changes to roles other accounts may use, backups, and how functions are reached"
+  description = "The records-keeper role taken, new roles others may use, and changes to backups, production sign-in, and how functions are reached"
 
   event_pattern = jsonencode({
     "detail-type" = ["AWS API Call via CloudTrail"]
     "$or" = [
       { source = ["aws.sts"], detail = { eventName = ["AssumeRole"], requestParameters = { roleArn = [aws_iam_role.records_keeper.arn] } } },
-      { source = ["aws.iam"], detail = { eventName = ["CreateRole"], requestParameters = { assumeRolePolicyDocument = [{ wildcard = "*\"AWS\"*" }] } } },
+      { source = ["aws.iam"], detail = { eventName = ["CreateRole"], requestParameters = { assumeRolePolicyDocument = [for trust in local.open_trusts : { wildcard = trust }] } } },
+      { source = ["aws.cognito-idp"], detail = { eventName = local.signin_changes, requestParameters = { userPoolId = data.aws_cognito_user_pools.portal_prod.ids } } },
       { source = ["aws.backup"], detail = { eventName = ["UpdateBackupPlan", "DeleteBackupSelection", "StopBackupJob"] } },
       { source = ["aws.dynamodb"], detail = { eventName = ["UpdateContinuousBackups"] } },
       { source = ["aws.lambda"], detail = { eventName = [{ prefix = "CreateFunctionUrlConfig" }, { prefix = "UpdateFunctionUrlConfig" }] } },

@@ -68,3 +68,22 @@ resource "aws_lambda_permission" "backup_failed" {
   principal     = "events.amazonaws.com"
   source_arn    = aws_cloudwatch_event_rule.backup_failed.arn
 }
+
+
+# A plan or selection that is gone starts no job, so nothing fails and the rule above stays quiet. The daily run finishes by
+# 7 AM Eastern, so 30 hours with none finished means a day was missed
+resource "aws_cloudwatch_metric_alarm" "backup_missing" {
+  alarm_name          = "neon1-backup-missing"
+  alarm_description   = "No backup has finished in the vault neon1-backup for 30 hours. Check that its plan and selection are still there."
+  namespace           = "AWS/Backup"
+  metric_name         = "NumberOfBackupJobsCompleted"
+  dimensions          = { BackupVaultName = "neon1-backup" }
+  statistic           = "Sum"
+  period              = 3600
+  evaluation_periods  = 30
+  comparison_operator = "LessThanThreshold"
+  threshold           = 1
+  treat_missing_data  = "breaching"
+  alarm_actions       = [aws_sns_topic.uptime.arn]
+  ok_actions          = [aws_sns_topic.uptime.arn]
+}

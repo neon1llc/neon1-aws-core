@@ -243,3 +243,39 @@ run "security_emails_arrive_and_stay_on" {
     error_message = "Each security rule needs an alarm on undelivered events, named so the topic accepts it."
   }
 }
+
+# A new role that anyone outside this account's own services may use is emailed, however its trust names them, and so is a
+# night with no backup at all, which no failed job would ever report.
+run "new_ways_in_and_missing_backups_are_emailed" {
+  command = plan
+
+  variables {
+    expected_account_id = "000000000000"
+  }
+
+  assert {
+    condition     = toset(local.open_trusts) == toset(["*\"AWS\"*", "*\"Federated\"*", "*\"\\*\"*"])
+    error_message = "A role trusted by another AWS identity, by an outside sign-in provider, or by everyone must be emailed."
+  }
+
+  assert {
+    condition = alltrue([
+      aws_cloudwatch_metric_alarm.backup_missing.namespace == "AWS/Backup",
+      aws_cloudwatch_metric_alarm.backup_missing.metric_name == "NumberOfBackupJobsCompleted",
+      aws_cloudwatch_metric_alarm.backup_missing.dimensions == tomap({ BackupVaultName = "neon1-backup" }),
+      aws_cloudwatch_metric_alarm.backup_missing.treat_missing_data == "breaching",
+      aws_cloudwatch_metric_alarm.backup_missing.period * aws_cloudwatch_metric_alarm.backup_missing.evaluation_periods > 86400,
+    ])
+    error_message = "A day with no finished backup must set off an alarm, whether the count is zero or never arrives."
+  }
+
+  # The app itself makes, reads, and signs out people, so only what it never does is listed
+  assert {
+    condition = alltrue([
+      alltrue([for e in ["UpdateUserPool", "UpdateUserPoolClient", "SetUserPoolMfaConfig", "AdminSetUserPassword", "AdminUpdateUserAttributes"] : contains(local.signin_changes, e)]),
+      length(setintersection(local.signin_changes, ["AdminCreateUser", "AdminDeleteUser", "AdminSetUserMFAPreference", "AdminUserGlobalSignOut", "AdminAddUserToGroup"])) == 0,
+      data.aws_cognito_user_pools.portal_prod.name == "1neon-prod",
+    ])
+    error_message = "A change to how people sign in to the production portals must be emailed, and the app's own daily calls must not."
+  }
+}
