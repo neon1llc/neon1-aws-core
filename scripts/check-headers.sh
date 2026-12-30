@@ -25,14 +25,16 @@ for path in / /knowledge/ /blog/ /1NEON/ /1NEON/api/health /bright/ /bright/live
   headers=$(curl -sS --max-time 20 --retry 2 -o /dev/null -D - "$origin$path" | tr -d '\r' | tr '[:upper:]' '[:lower:]')
   bad=0
   while read -r name value; do
-    if ! grep "^$name:" <<<"$headers" | grep -qF -- "$value"; then
+    line=$(grep "^$name:" <<<"$headers" || true)
+    if ! grep -qF -- "$value" <<<"$line"; then
       echo "$path: $name does not say $value"
       bad=1
     fi
   done <<<"$want"
   policy=$(grep '^content-security-policy:' <<<"$headers" || true)
   # Inline scripts and styles, and eval, stay refused everywhere
-  if grep -oE '(default|script|style)-src[^;]*' <<<"$policy" | grep -qE 'unsafe-(inline|eval)'; then
+  code=$(grep -oE '(default|script|style)-src[^;]*' <<<"$policy" || true)
+  if grep -qE 'unsafe-(inline|eval)' <<<"$code"; then
     echo "$path: the policy allows inline code or eval"
     bad=1
   fi
@@ -43,8 +45,9 @@ for path in / /knowledge/ /blog/ /1NEON/ /1NEON/api/health /bright/ /bright/live
   fi
   # Camera and microphone are off except on bright, whose live rooms use them itself
   case $path in /bright*) use="(self)" ;; *) use="()" ;; esac
+  allowed=$(grep '^permissions-policy:' <<<"$headers" || true)
   for feature in camera microphone; do
-    if ! grep '^permissions-policy:' <<<"$headers" | grep -qF -- "$feature=$use"; then
+    if ! grep -qF -- "$feature=$use" <<<"$allowed"; then
       echo "$path: permissions-policy does not say $feature=$use"
       bad=1
     fi
