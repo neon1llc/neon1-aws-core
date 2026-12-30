@@ -7,9 +7,10 @@ locals {
   cost_topic_arn = "arn:aws:sns:us-east-1:${local.account}:neon1-cost-alerts"
 }
 
-# Its own key: Budgets can't publish through the AWS managed SNS key
+# One key for every alert topic: this one, uptime's (uptime.tf), and security's (security-alerts.tf). AWS services can't
+# publish through the AWS managed SNS key, and each key costs $1 a month
 resource "aws_kms_key" "cost_alerts" {
-  description             = "neon1 cost alert topic"
+  description             = "neon1 alert topics"
   enable_key_rotation     = true
   deletion_window_in_days = 30
 
@@ -27,6 +28,23 @@ resource "aws_kms_key" "cost_alerts" {
         Sid       = "BudgetsPublish"
         Effect    = "Allow"
         Principal = { Service = "budgets.amazonaws.com" }
+        Action    = ["kms:Decrypt", "kms:GenerateDataKey*"]
+        Resource  = "*"
+        Condition = { StringEquals = { "aws:SourceAccount" = local.account } }
+      },
+      {
+        Sid       = "AlarmsPublish"
+        Effect    = "Allow"
+        Principal = { Service = "cloudwatch.amazonaws.com" }
+        Action    = ["kms:Decrypt", "kms:GenerateDataKey*"]
+        Resource  = "*"
+        Condition = { StringEquals = { "aws:SourceAccount" = local.account } }
+      },
+      # The security alert topic (security-alerts.tf) shares this key
+      {
+        Sid       = "EventsPublish"
+        Effect    = "Allow"
+        Principal = { Service = "events.amazonaws.com" }
         Action    = ["kms:Decrypt", "kms:GenerateDataKey*"]
         Resource  = "*"
         Condition = { StringEquals = { "aws:SourceAccount" = local.account } }

@@ -1,7 +1,7 @@
-# github/plan.tf - The read-only role this repository plans its stacks with, from main or a pull request.
+# github/plan.tf - The read-only role this repository plans its stacks with from main or a pull request.
 
 
-# Pull requests, scheduled and manual runs on main, and the stacks main doesn't apply plan with this role; only main's site and DNS applies use the one above.
+# Everything but a release's site and DNS jobs plans with this role; those use the one in terraform.tf.
 # Fork pull requests get no OIDC token, so only people who can push here can assume it
 data "aws_iam_policy_document" "plan_trust" {
   statement {
@@ -21,7 +21,7 @@ data "aws_iam_policy_document" "plan_trust" {
     # terraform.yml runs on main (push, schedule, manual) and on pull requests into main; the pull request
     # subject names no base branch
     condition {
-      test     = "StringEquals"
+      test     = "StringLike"
       variable = "${local.oidc_host}:sub"
       values = [
         "repo:${local.repos.terraform}:ref:refs/heads/main",

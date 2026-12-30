@@ -5,16 +5,16 @@
 import cf from 'cloudfront';
 
 
-var kvs = cf.kvs();
+const kvs = cf.kvs();
 
 
 // The collector's public routes; owner routes stay reachable only on the API's own domain
-var ROUTES = { "/amplify/v1/consent": true, "/amplify/v1/events": true, "/amplify/v1/visit": true, "/amplify/v1/replay": true, "/amplify/v1/choice": true, "/amplify/v1/device": true, "/amplify/v1/device/code": true };
+const ROUTES = { "/amplify/v1/consent": true, "/amplify/v1/events": true, "/amplify/v1/visit": true, "/amplify/v1/replay": true, "/amplify/v1/choice": true, "/amplify/v1/device": true, "/amplify/v1/device/code": true };
 
 
 // 503 in standby, 404 off those routes, otherwise the request with /amplify removed
 function handler(event) {
-  var request = event.request;
+  const request = event.request;
   if (!ROUTES[request.uri]) return answer(404, "not_found");
   return kvs.get("standby").then(
     function (v) { return v === "on" ? answer(503, "standby") : route(request); },

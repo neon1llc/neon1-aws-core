@@ -2,10 +2,12 @@
 
 
 output "dmarc" {
-  value = local.dmarc_value
+  description = "DMARC record as published"
+  value       = local.dmarc_value
 }
 
 
 output "bimi" {
-  value = one(aws_route53_record.bimi[*].records)
+  description = "BIMI record as published; null when there is none"
+  value       = one(aws_route53_record.bimi[*].records)
 }

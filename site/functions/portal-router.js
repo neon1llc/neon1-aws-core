@@ -7,7 +7,7 @@ import cf from 'cloudfront';
 
 
 // The site's not-found page (the same as site-router.js's; a test checks)
-var NOT_FOUND = '<!doctype html><html lang=en><head><meta charset=utf-8>' +
+const NOT_FOUND = '<!doctype html><html lang=en><head><meta charset=utf-8>' +
   '<meta name=viewport content="width=device-width,initial-scale=1">' +
   '<title>neon1 · not found</title><meta name=robots content=noindex>' +
   '<link rel=stylesheet href=/shared/neon1.css><link rel=stylesheet href=/shared/not-found.css>' +
@@ -19,10 +19,10 @@ var NOT_FOUND = '<!doctype html><html lang=en><head><meta charset=utf-8>' +
 
 // The request's query string, rebuilt; every redirect keeps it so sign-in links and invites survive
 function query(request) {
-  var qs = request.querystring, parts = [];
-  for (var k in qs) {
-    var vals = qs[k].multiValue ? qs[k].multiValue : [qs[k]];
-    for (var i = 0; i < vals.length; i++) parts.push(vals[i].value === "" ? k : k + "=" + vals[i].value);
+  const qs = request.querystring, parts = [];
+  for (const k in qs) {
+    const vals = qs[k].multiValue ? qs[k].multiValue : [qs[k]];
+    for (let i = 0; i < vals.length; i++) parts.push(vals[i].value === "" ? k : k + "=" + vals[i].value);
   }
   return parts.length ? "?" + parts.join("&") : "";
 }
@@ -34,7 +34,7 @@ function redirect(location) {
 }
 
 
-var kvs = cf.kvs();
+const kvs = cf.kvs();
 
 
 // The standby switch: the "standby" key in the release store names the one screen every address goes to.
@@ -49,7 +49,7 @@ function standbyPage(v) {
 
 // The screen to show now, or "" when standby is off or the store can't answer
 async function standbyNow() {
-  try { var v = await kvs.get("standby"); return standbyPage(v); } catch (e) { return ""; }
+  try { const v = await kvs.get("standby"); return standbyPage(v); } catch (e) { return ""; }
 }
 
 
@@ -67,11 +67,11 @@ function toStandby(host, page) {
 
 // Files pass through; anything else under /1NEON/ is a client-side route the app handles
 async function handler(event) {
-  var request = event.request;
-  var uri = request.uri;
-  var host = request.headers.host ? request.headers.host.value : "";
+  const request = event.request;
+  const uri = request.uri;
+  const host = request.headers.host ? request.headers.host.value : "";
   // Standby on: the portal is a screen too
-  var page = await standbyNow();
+  const page = await standbyNow();
   if (page) return toStandby(host, page);
   // A sign-in on www would set cookies the apex can't use, so www (and the mail-only mta-sts host)
   // goes to the same path on the apex

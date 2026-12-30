@@ -7,7 +7,7 @@ import cf from 'cloudfront';
 
 
 // The not-found page: its design and rain come from the site's shared files
-var NOT_FOUND = '<!doctype html><html lang=en><head><meta charset=utf-8>' +
+const NOT_FOUND = '<!doctype html><html lang=en><head><meta charset=utf-8>' +
   '<meta name=viewport content="width=device-width,initial-scale=1">' +
   '<title>neon1 · not found</title><meta name=robots content=noindex>' +
   '<link rel=stylesheet href=/shared/neon1.css><link rel=stylesheet href=/shared/not-found.css>' +
@@ -19,20 +19,17 @@ var NOT_FOUND = '<!doctype html><html lang=en><head><meta charset=utf-8>' +
 
 // The request's query string, as it arrived, with its leading "?" (or nothing)
 function query(request) {
-  var qs = request.querystring, parts = [];
-  for (var k in qs) {
-    var vals = qs[k].multiValue ? qs[k].multiValue : [qs[k]];
-    for (var i = 0; i < vals.length; i++) parts.push(vals[i].value === "" ? k : k + "=" + vals[i].value);
+  const qs = request.querystring, parts = [];
+  for (const k in qs) {
+    const vals = qs[k].multiValue ? qs[k].multiValue : [qs[k]];
+    for (let i = 0; i < vals.length; i++) parts.push(vals[i].value === "" ? k : k + "=" + vals[i].value);
   }
   return parts.length ? "?" + parts.join("&") : "";
 }
 
 // The live release: the store's "release" key names a folder under releases/ in the bucket
-var kvs = cf.kvs();
-var RELEASE = /^[0-9a-f]{12}$/;
-// The key naming that folder. Always "release" here; dev.neon1.tech's router (dev-gate.js) points it
-// at a branch preview's key for one request
-var RELEASE_KEY = "release";
+const kvs = cf.kvs();
+const RELEASE = /^[0-9a-f]{12}$/;
 
 // Shared at the bucket's top, not per release: fonts and media never change at a path (neon1-site's
 // manifest check), and .well-known is read by mail servers and scanners
@@ -42,10 +39,10 @@ function shared(uri) {
 
 // The release folder's copy of a page or file. Without a valid release (none set yet, or the store
 // can't answer) the bucket's top level serves it, as it did before releases
-async function inRelease(request) {
+async function inRelease(request, key) {
   if (shared(request.uri)) return request;
-  var id = "";
-  try { id = await kvs.get(RELEASE_KEY); } catch (e) { id = ""; }
+  let id = "";
+  try { id = await kvs.get(key); } catch (e) { id = ""; }
   if (!RELEASE.test(id)) return request;
   request.uri = "/releases/" + id + (request.uri === "/" ? "/index.html" : request.uri);
   return request;
@@ -73,7 +70,7 @@ function standbyPage(v) {
 
 // The screen to show now, or "" when standby is off or the store can't answer
 async function standbyNow() {
-  try { var v = await kvs.get("standby"); return standbyPage(v); } catch (e) { return ""; }
+  try { const v = await kvs.get("standby"); return standbyPage(v); } catch (e) { return ""; }
 }
 
 
@@ -90,12 +87,12 @@ function toStandby(host, page) {
 
 
 // What the screens load, and what answers on any host while standby is on: .well-known is read by mail servers and scanners
-var STANDBY_FILES = /^\/(standby\/[a-z0-9._-]+|favicon[a-z0-9.-]*)$/;
+const STANDBY_FILES = /^\/(standby\/[a-z0-9._-]+|favicon[a-z0-9.-]*)$/;
 
 
 // The screen's file in the release for an address (with or without a final slash), or ""
 function standbyFile(uri) {
-  var p = uri.length > 1 && uri.charAt(uri.length - 1) === "/" ? uri.slice(0, -1) : uri;
+  const p = uri.length > 1 && uri.charAt(uri.length - 1) === "/" ? uri.slice(0, -1) : uri;
   if (p === "/0.02114327026183836867574769946219965694743118463914") return "/standby/index.html";
   return "";
 }
@@ -103,32 +100,36 @@ function standbyFile(uri) {
 
 // standby switch first; www (and mta-sts, beyond its policy) goes to the apex; "/" and anything with a file extension go to S3; /faqs redirects; knowledge and blog folders and the report-a-bug page serve their pages; every other path is not found
 async function handler(event) {
-  var request = event.request;
-  var uri = request.uri;
-  var host = request.headers.host ? request.headers.host.value : "";
+  // The key naming the release to serve. Only dev.neon1.tech's router (dev-gate.js) sets another, a branch preview's
+  const key = event.key || "release";
+  const request = event.request;
+  const uri = request.uri;
+  const host = request.headers.host ? request.headers.host.value : "";
   // The screen lives on standby.neon1.tech while the switch is on (and always on standby-dev.neon1.tech, behind the dev sign-in): it and its files serve; anything else there goes to it
   if (host === standbyHost(host)) {
     // standby.neon1.tech has nothing while the switch is off; standby-dev always has the default screen
-    var now = "/0.02114327026183836867574769946219965694743118463914";
+    let now = "/0.02114327026183836867574769946219965694743118463914";
     if (host === "standby.neon1.tech") now = await standbyNow();
-    var screen = now && standbyFile(uri);
+    const screen = now && standbyFile(uri);
     if (screen) request.uri = screen;
     // Switched off, its not-found page still loads its own styles, font, and rain, as on every other name
-    if (screen || (now ? STANDBY_FILES : /^\/(shared|fonts)\//).test(uri)) return inRelease(request);
+    if (screen || (now ? STANDBY_FILES : /^\/(shared|fonts)\//).test(uri)) return inRelease(request, key);
     return now ? toStandby(host, now) : notFound();
   }
   // Standby on: every other host and path goes to the screen, except what mail servers and scanners read; dev has no switch
-  var page = host === "dev.neon1.tech" ? "" : await standbyNow();
+  const page = host === "dev.neon1.tech" ? "" : await standbyNow();
   if (page && !(uri.indexOf("/.well-known/") === 0 && host !== "www.neon1.tech")) return toStandby(host, page);
   if (host === "www.neon1.tech") return toApex(request);
   // mta-sts.neon1.tech exists only for mail servers fetching the MTA-STS policy (RFC 8461)
   if (host === "mta-sts.neon1.tech") return uri === "/.well-known/mta-sts.txt" ? request : toApex(request);
   // Seven knowledge center documents moved to the Engagement shelf (site v0.79): an old page or PDF address, with or without its
   // final slash, goes to the new one. A trailing file name (neon1-contact.pdf) is kept, since the short names did not change
-  var moved = /^\/knowledge\/(company\/(capabilities|contact|pricing|process|publishing-client-work)|services\/services|policies\/service-agreement)(\/.*)?$/.exec(uri);
+  const moved = /^\/knowledge\/(company\/(capabilities|contact|pricing|process|publishing-client-work)|services\/services|policies\/service-agreement)(\/.*)?$/.exec(uri);
   if (moved) return redirect("/knowledge/engagement/" + moved[1].split("/").pop() + (moved[3] || "/") + query(request));
+  // DeployOps left the knowledge center when its repository was archived: its old address opens the repository
+  if (/^\/knowledge\/products\/deploy-ops(\/|$)/.test(uri)) return redirect("https://github.com/neon1llc/deploy-ops");
   // The screen's own files belong to the standby host: here they are not found
-  if (uri === "/" || (uri.lastIndexOf(".") > uri.lastIndexOf("/") && uri.indexOf("/standby/") !== 0)) return inRelease(request);
+  if (uri === "/" || (uri.lastIndexOf(".") > uri.lastIndexOf("/") && uri.indexOf("/standby/") !== 0)) return inRelease(request, key);
   // neon1.tech/faqs, like neon1.tech/1NEON/faqs: the full questions live in the knowledge center
   if (uri === "/faqs" || uri === "/faqs/") return redirect("/knowledge/faq/working-with-neon1/");
   // neon1.tech/contact: the contact form is on the home page
@@ -138,7 +139,7 @@ async function handler(event) {
   if (uri === "/report-bug" || uri === "/report-bug/" || uri === "/feedback" || uri === "/feedback/") {
     if (uri.charAt(uri.length - 1) !== "/") return redirect(uri + "/" + query(request));
     request.uri = uri + "index.html";
-    return inRelease(request);
+    return inRelease(request, key);
   }
   // The knowledge center and the blog (written by neon1-site's scripts/knowledge.mjs and scripts/blog.mjs) are
   // folders of index.html pages: a folder path serves its index.html, and the same path without its final slash gets one
@@ -148,10 +149,10 @@ async function handler(event) {
     // on the knowledge center's front page is the same list, so go there rather than to a bare 404
     // The releases page moved to /knowledge/company/releases/ (site v0.73.1): an old link goes to the page, not the shelf
     if (uri === "/knowledge/releases/") return redirect("/knowledge/company/releases/");
-    var shelf = /^\/knowledge\/([a-z0-9-]+)\/$/.exec(uri);
+    const shelf = /^\/knowledge\/([a-z0-9-]+)\/$/.exec(uri);
     if (shelf) return redirect("/knowledge/#" + (shelf[1] === "services" ? "engagement" : shelf[1]));
     request.uri = uri + "index.html";
-    return inRelease(request);
+    return inRelease(request, key);
   }
   return notFound();
 }

@@ -8,7 +8,7 @@ neon1-aws-core holds the AWS foundations: the account, DNS, GitHub access, the s
 
 Each folder with a `versions.tf` is a stack. State for each is in `s3://neon1-tfstate/<stack>/terraform.tfstate`.
 
-Production's website and DNS, applied by CI on every push to `main`:
+Production's website and DNS, applied by CI when a version is released:
 
 - `site/` hosts neon1.tech: private S3 origin, CloudFront, the certificate, and the apex and `www` records. See [site/README.md](site/README.md).
 - `dns/` holds the zone-wide records no app stack owns: a dated SOA serial, CAA (Amazon only), and the apex mail records for Google Workspace (MX, SPF, DKIM, DMARC, TLS reporting, and BIMI). See [dns/README.md](dns/README.md).
@@ -44,7 +44,7 @@ make apply STACK=site      # applies exactly that plan
 
 `make check` uses tflint, trivy, and gitleaks when installed, and their pinned Docker images when not. Without tflint or Docker, lint is skipped locally. Accepted trivy findings and their reasons are in `.trivyignore`.
 
-Pushing to `main` runs the checks, then plans and applies `site` and `dns` with the role from the repository variable `AWS_TERRAFORM_ROLE_ARN`. CI only plans the others, with a read-only role, and doesn't plan `backup-account`, which needs the full administrator. Apply `github` by hand, as [github/README.md](github/README.md) describes. A new stack needs a line in the workflow matrix and its state path in `plan_stacks` (`github/plan.tf`).
+The `release` workflow, started by hand (`gh workflow run release.yml -f version=vX.Y.Z`), tags `main` and starts the run that checks, plans, and applies `site` and `dns` with the role from the repository variable `AWS_TERRAFORM_ROLE_ARN`. The version must be the changelog's newest, tagged on `main`'s newest commit. A push to `main` only plans. Pushing a tag does nothing, because anyone who can push a branch can push a tag, and only `main` is protected. CI only plans the other stacks, with a read-only role, and doesn't plan `backup-account`, which needs the full administrator. Apply `github` by hand, as [github/README.md](github/README.md) describes. A new stack needs a line in the workflow matrix and its state path in `plan_stacks` (`github/plan.tf`).
 
 Changes move through neon1's four [release levels](https://github.com/neon1llc/neon1-corpus/blob/main/corpus/standards/versioning.md#release-levels): Implemented, Verified, Released, and Qualified. Every stack's plan or apply passing and the tag mark Released. I read any plan that replaces or destroys a resource before applying it. Qualified needs a tested recovery, such as restoring neon1.tech from this repository.
 
@@ -52,7 +52,7 @@ Changes move through neon1's four [release levels](https://github.com/neon1llc/n
 
 | Repository | Owns | Reads from others | Deploys |
 |---|---|---|---|
-| neon1-aws-core | The neon1.tech distribution, certificate, and apex and `www` records (`site/`); the SOA, CAA, and apex mail records (`dns/`); every GitHub role and boundary (`github/`); the account's guardrails and backups | The address and origin secret that 1NEON, the assistant, bright, and Amplify publish in SSM | `site` and `dns` on push to main; the rest by hand |
+| neon1-aws-core | The neon1.tech distribution, certificate, and apex and `www` records (`site/`); the SOA, CAA, and apex mail records (`dns/`); every GitHub role and boundary (`github/`); the account's guardrails and backups | The address and origin secret that 1NEON, the assistant, bright, and Amplify publish in SSM | `site` and `dns` when a version is released; the rest by hand |
 | neon1-app-core | Shared app code: `@neon1llc/tokens`, `@neon1llc/ui`, `@neon1llc/portal`, `@neon1llc/credits`, `@neon1llc/signup-guard` | Nothing | Packages to GitHub Packages |
 | neon1-site | The website, Knowledge Center, and blog | neon1-corpus | A whole new release on push to main, or on a corpus release |
 | neon1-1NEON | The portal's buckets, table, functions, user pool, HTTP API, and alarms | neon1-corpus, and neon1-notify for alerts | Terraform and app deploys on push to main |
@@ -71,7 +71,7 @@ Manual steps:
 
 Everything here is production-specific: one account, `us-east-1`, and the names above. A staging account would need its own state bucket, `EXPECTED_ACCOUNT`, and variable values.
 
-To roll back, revert the commit on main and let CI apply it, or apply `github` by hand. State is versioned in `neon1-tfstate`, so a bad state write can be restored from an earlier object version.
+To roll back, revert the commit on main under a new patch version and release it, or apply `github` by hand. The standby screen needs none of this: `scripts/standby.sh on` takes seconds. State is versioned in `neon1-tfstate`, so a bad state write can be restored from an earlier object version.
 
 ## Branch rules
 
@@ -90,6 +90,6 @@ neon1-aws-core is source-available. You can read, run and change it, and every r
 |---|---|---|
 | Code: templates, scripts, Makefile | Functional Source License 1.1, ALv2 Future License. Use it for anything except a competing product or service. Each release becomes Apache-2.0 after two years. | `LICENSE-CODE` |
 | Written text: README and docs | CC BY-ND 4.0. Share word for word with credit, no altered versions. | `LICENSE` |
-| The neon1, 1NEON, N1 Supply and Ready, Secure, Go names, logos and brand marks | Not licensed for reuse | `TRADEMARK.md` |
+| neon1's names, logos, and brand marks | Not licensed for reuse | [TRADEMARK.md](https://github.com/neon1llc/.github/blob/main/TRADEMARK.md) |
 
 Required credit on every copy: "© neon1 LLC (neon1.tech)". Keep the `NOTICE` file with every copy.

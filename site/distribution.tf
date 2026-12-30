@@ -53,6 +53,29 @@ resource "aws_cloudfront_distribution" "site" {
     }
   }
 
+  # Fonts: the site's rules, plus admin may load them (headers.tf)
+  ordered_cache_behavior {
+    path_pattern               = "/fonts/*"
+    target_origin_id           = "s3-website-origin"
+    viewer_protocol_policy     = "redirect-to-https"
+    allowed_methods            = ["GET", "HEAD"]
+    cached_methods             = ["GET", "HEAD"]
+    compress                   = true
+    cache_policy_id            = local.caching_optimized_policy
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.fonts.id
+
+    function_association {
+      event_type   = "viewer-request"
+      function_arn = aws_cloudfront_function.site_router.arn
+    }
+
+    lambda_function_association {
+      event_type   = "origin-response"
+      lambda_arn   = aws_lambda_function.not_found.qualified_arn
+      include_body = false
+    }
+  }
+
   # --- 1NEON portal at /1NEON (resources owned by the neon1llc/neon1-1NEON repo) ---
 
   # The portal's HTTP API, over HTTPS only

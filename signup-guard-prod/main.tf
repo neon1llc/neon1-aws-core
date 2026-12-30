@@ -31,5 +31,6 @@ resource "aws_dynamodb_table" "guard" {
 }
 
 output "table_name" {
-  value = aws_dynamodb_table.guard.name
+  description = "Name of the table"
+  value       = aws_dynamodb_table.guard.name
 }

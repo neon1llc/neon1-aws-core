@@ -1,3 +1,6 @@
 # CloudFront distribution IDs in dev-guard's usage list, not a key
 d76fad1ff79df7ef53f127517c72e5fba98dfd23:dev-guard/main.tf:generic-api-key:38
 d7587b48445f252cf690402a1a427dec4b4e143c:dev-guard/main.tf:generic-api-key:61
+# The name of a cost tag in the account's cost category, not a key
+a18dae68047bbc1044723aeb9aa7c8e7e56aa187:account/main.tf:generic-api-key:370
+ca0af3d74cfbbb5c750c7d4cbf1fa22eab5440b1:account/main.tf:generic-api-key:370

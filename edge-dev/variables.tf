@@ -47,12 +47,14 @@ variable "expected_account_id" {
 
 # Where the dev budget alert goes
 variable "alert_email" {
-  type    = string
-  default = "neon1llc@gmail.com"
+  description = "Address alarms and budget notices go to"
+  type        = string
+  default     = "neon1llc@gmail.com"
 }
 
 # Route /bright/api/* to Bright's dev API (apply neon1-bright infra/envs/dev first)
 variable "bright" {
-  type    = bool
-  default = true
+  description = "Whether /bright/api/* goes to bright's dev API"
+  type        = bool
+  default     = true
 }

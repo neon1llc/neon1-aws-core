@@ -3,21 +3,25 @@
 
 # The origin bucket, the distribution, and the certificate the 1NEON stack reuses
 output "bucket" {
-  value = aws_s3_bucket.site.id
+  description = "Name of the bucket"
+  value       = aws_s3_bucket.site.id
 }
 
 
 output "distribution_id" {
-  value = aws_cloudfront_distribution.site.id
+  description = "ID of the CloudFront distribution"
+  value       = aws_cloudfront_distribution.site.id
 }
 
 
 output "certificate_arn" {
-  value = aws_acm_certificate.site.arn
+  description = "ARN of the site's certificate"
+  value       = aws_acm_certificate.site.arn
 }
 
 
 # The release switch neon1-site's deploy writes to (it finds the store by name)
 output "release_store_arn" {
-  value = aws_cloudfront_key_value_store.site_release.arn
+  description = "ARN of the store that says which release is live"
+  value       = aws_cloudfront_key_value_store.site_release.arn
 }

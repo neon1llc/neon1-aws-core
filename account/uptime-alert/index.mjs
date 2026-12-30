@@ -50,10 +50,10 @@ function otherAlarm(change, at) {
   const { AlarmName: name, AlarmDescription: about } = change;
   const link = { url: `${ALARMS}${encodeURIComponent(name)}`, link: "The alarm" };
   if (change.NewStateValue === "ALARM") {
-    return { severity: "important", key: `alarm-${name}`, subject: `Alarm: ${name}`, line: `${about ? `${about.replace(/[.\s]+$/, "")}. ` : ""}It went off at ${clock(at)}.`, ...link };
+    return { severity: "important", key: `alarm-${name}-${at.getTime()}`, subject: `Alarm: ${name}`, line: `${about ? `${about.replace(/[.\s]+$/, "")}. ` : ""}It went off at ${clock(at)}.`, ...link };
   }
   if (change.NewStateValue !== "OK" || change.OldStateValue !== "ALARM") return undefined;
-  return { severity: "info", key: `alarm-${name}-ok`, subject: `Alarm over: ${name}`, line: `It cleared at ${clock(at)}.`, ...link };
+  return { severity: "info", key: `alarm-${name}-ok-${at.getTime()}`, subject: `Alarm over: ${name}`, line: `It cleared at ${clock(at)}.`, ...link };
 }
 
 
@@ -64,11 +64,11 @@ export function message(change, since) {
   if (!watched) return otherAlarm(change, at);
   const { key, name, what } = watched;
   if (change.NewStateValue === "ALARM") {
-    return { severity: "important", key: `${key}-down`, subject: `${name} is down`, line: `${what} stopped passing its outside check at ${clock(at)}.` };
+    return { severity: "important", key: `${key}-down-${at.getTime()}`, subject: `${name} is down`, line: `${what} stopped passing its outside check at ${clock(at)}.` };
   }
   if (change.NewStateValue !== "OK" || change.OldStateValue !== "ALARM") return undefined;
   const minutes = since ? Math.max(1, Math.round((at - since) / 60000)) : undefined;
-  return { severity: "info", key: `${key}-up`, subject: `${name} is back up${minutes ? ` (down ${minutes} min)` : ""}`, line: `${what} passed its check again at ${clock(at)}.` };
+  return { severity: "info", key: `${key}-up-${at.getTime()}`, subject: `${name} is back up${minutes ? ` (down ${minutes} min)` : ""}`, line: `${what} passed its check again at ${clock(at)}.` };
 }
 
 

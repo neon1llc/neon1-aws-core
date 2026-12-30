@@ -14,6 +14,7 @@ locals {
   # Names this account's own stacks use
   own_roles    = [for p in ["neon1-*", "1neon-*", "bright-*"] : "${local.iam}:role/${p}"]
   own_policies = [for p in ["neon1-*", "1neon-*", "bright-*"] : "${local.iam}:policy/${p}"]
+  regions      = ["us-east-1", "us-east-2"]
   boundaries   = ["${local.iam}:policy/neon1-boundary-*", "${local.iam}:policy/neon1-tools-*-boundary"]
 }
 
@@ -161,6 +162,54 @@ data "aws_iam_policy_document" "operator" {
     actions   = ["budgets:ModifyBudget", "budgets:ExecuteBudgetAction", "budgets:UpdateBudgetAction", "budgets:DeleteBudgetAction"]
     resources = ["arn:aws:budgets::${data.aws_caller_identity.current.account_id}:budget/neon1-bedrock-*"]
   }
+  # neon1 runs in us-east-1, with a few rules in us-east-2. Anywhere else, daily work may only tend the log groups
+  # Lambda@Edge writes where CloudFront runs it (scripts/edge-log-retention.sh) and look, without changing anything. Global services
+  # (IAM, CloudFront, Route 53, billing) answer from us-east-1, so they need no exception
+  statement {
+    sid    = "OnlyOurRegions"
+    effect = "Deny"
+    not_actions = [
+      "ec2:DescribeRegions", "sts:GetCallerIdentity",
+      "logs:DescribeLogGroups", "logs:DescribeLogStreams", "logs:CreateLogGroup", "logs:PutRetentionPolicy",
+      "logs:TagResource", "logs:ListTagsForResource", "logs:FilterLogEvents", "logs:GetLogEvents", "logs:StartQuery",
+      "logs:GetQueryResults", "cloudwatch:GetMetricData", "cloudwatch:ListMetrics",
+      "bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream",
+      # Looking for things that shouldn't be there
+      "ec2:Describe*", "lambda:List*", "s3:List*", "dynamodb:List*", "kms:List*", "kms:Describe*", "backup:List*",
+      "backup:Describe*", "cloudtrail:LookupEvents", "cloudtrail:Describe*", "tag:GetResources",
+    ]
+    resources = ["*"]
+    condition {
+      test     = "StringNotEquals"
+      variable = "aws:RequestedRegion"
+      values   = local.regions
+    }
+  }
+  # A us. inference profile may answer from any US region, and the request is judged there
+  statement {
+    sid       = "BedrockStaysInTheUS"
+    effect    = "Deny"
+    actions   = ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"]
+    resources = ["*"]
+    condition {
+      test     = "StringNotLike"
+      variable = "aws:RequestedRegion"
+      values   = ["us-*"]
+    }
+  }
+  # The account's security emails (security-alerts.tf) can't be switched off from daily work
+  statement {
+    sid       = "SecurityAlertsStay"
+    effect    = "Deny"
+    actions   = ["events:DeleteRule", "events:DisableRule", "events:PutRule", "events:RemoveTargets", "events:PutTargets"]
+    resources = ["arn:aws:events:*:${data.aws_caller_identity.current.account_id}:rule/neon1-account-security-*"]
+  }
+  statement {
+    sid       = "SecurityTopicStays"
+    effect    = "Deny"
+    actions   = ["sns:DeleteTopic", "sns:SetTopicAttributes", "sns:Unsubscribe", "sns:RemovePermission", "sns:AddPermission"]
+    resources = ["arn:aws:sns:*:${data.aws_caller_identity.current.account_id}:neon1-account-security"]
+  }
   # The audit trail's own bucket can be read and never changed
   statement {
     sid       = "AuditLogsStay"
@@ -197,6 +246,7 @@ data "aws_iam_policy_document" "operator" {
   }
 }
 
+# Signing in grants one thing: stepping into the daily role
 data "aws_iam_policy_document" "operator_step" {
   statement {
     actions   = ["sts:AssumeRole"]

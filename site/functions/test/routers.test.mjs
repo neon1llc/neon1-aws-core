@@ -63,6 +63,14 @@ test("the site router keeps its home page, files, www redirect, and not-found pa
   assert.equal((await site(event("/nope"))).statusCode, 404);
 });
 
+test("DeployOps's old knowledge center address opens its archived repository", async () => {
+  for (const uri of ["/knowledge/products/deploy-ops", "/knowledge/products/deploy-ops/"]) {
+    const res = await site(event(uri));
+    assert.equal(res.statusCode, 301, uri);
+    assert.equal(res.headers.location.value, "https://github.com/neon1llc/deploy-ops", uri);
+  }
+});
+
 test("/faqs, with or without its slash, redirects to the questions in the knowledge center", async () => {
   for (const uri of ["/faqs", "/faqs/"]) {
     const r = (await site(event(uri)));

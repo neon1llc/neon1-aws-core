@@ -131,6 +131,23 @@ data "aws_iam_policy_document" "portal_terraform" {
     resources = ["arn:aws:lambda:us-east-1:${local.account}:function:${local.portal_prefix}-*"]
   }
 
+  # What feeds the table's stream to 1NEON's own function. A mapping's ARN is a random ID, so the function it feeds is the limit
+  statement {
+    sid       = "StreamMappings"
+    actions   = ["lambda:CreateEventSourceMapping", "lambda:GetEventSourceMapping", "lambda:UpdateEventSourceMapping", "lambda:DeleteEventSourceMapping"]
+    resources = ["*"]
+    condition {
+      test     = "ArnLike"
+      variable = "lambda:FunctionArn"
+      values   = ["arn:aws:lambda:us-east-1:${local.account}:function:${local.portal_prefix}-*"]
+    }
+  }
+  statement {
+    sid       = "StreamMappingTags"
+    actions   = ["lambda:ListTags", "lambda:TagResource", "lambda:UntagResource"]
+    resources = ["arn:aws:lambda:us-east-1:${local.account}:event-source-mapping:*"]
+  }
+
   # Roles for 1NEON's own functions and the malware scanner; no other IAM. Reading, tagging,
   # removing a policy, and deleting can't widen what a bounded role can do
   statement {
@@ -333,10 +350,12 @@ resource "aws_iam_role_policy" "portal_terraform" {
 
 # Set as AWS_DEPLOY_ROLE_ARN and AWS_TERRAFORM_ROLE_ARN in neon1llc/neon1-1NEON
 output "portal_deploy_role_arn" {
-  value = aws_iam_role.portal_deploy.arn
+  description = "Role 1NEON's deploys assume"
+  value       = aws_iam_role.portal_deploy.arn
 }
 
 
 output "portal_terraform_role_arn" {
-  value = aws_iam_role.portal_terraform.arn
+  description = "Role 1NEON's Terraform runs assume"
+  value       = aws_iam_role.portal_terraform.arn
 }

@@ -1,14 +1,21 @@
-# .github/workflows/terraform.yml - Check every stack, then plan and apply main.
+# .github/workflows/terraform.yml - Check and plan every stack, and apply a release.
 
 name: terraform
 
-# Plans every stack on PRs and manual runs; main applies only site and DNS.
+# Every run plans. Only a release applies site and DNS: a run that release.yml starts on main, naming the version it
+# tagged. A push, a tag, a pull request, and any other manual run plan with the read-only role. The role that can change
+# production trusts nothing but main (github/main.tf), so a tag or a branch can't reach it.
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      release:
+        description: Leave empty to plan. release.yml fills in the version to apply; start that instead
+        type: string
+        default: ''
   schedule:
     - cron: '23 11 * * *'
 
@@ -18,7 +25,7 @@ permissions:
 
 # A newer push to a pull request replaces its older checks. Pushes to main and manual runs are never cancelled
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-${{ inputs.release }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -42,14 +49,15 @@ jobs:
       # The same checks people run locally
       - run: make check
 
-      # The changelog names the release this commit belongs to
+      # The changelog names the release this commit belongs to; a release has to be the newest one, tagged on this commit
       - name: Check the release number
+        env:
+          VERSION: ${{ inputs.release }}
         run: |
-          top=$(sed -n 's/^## v\([0-9][0-9.]*[0-9a-z.-]*\).*/\1/p' CHANGELOG.md | head -1)
-          [ -n "$top" ] || { echo "::error::CHANGELOG.md names no version"; exit 1; }
-          echo "release v$top"
+          scripts/check-release.sh "$VERSION"
+          if [ -n "$VERSION" ]; then git rev-parse -q --verify "refs/tags/$VERSION" >/dev/null || { echo "::error::$VERSION isn't tagged; start release.yml"; exit 1; }; fi
 
-  # Plan each stack from the event commit; only the existing main push path applies site and DNS
+  # Plan each stack from the event commit; only a release applies site and DNS
   stack:
     needs: check
     runs-on: ubuntu-latest
@@ -89,16 +97,27 @@ jobs:
           - stack: tally
             apply: false
 
-    # One run per stack at a time, and never cancel an apply halfway
+    # One apply per stack at a time, never cancelled halfway. Plans take no lock and wait in their own line, so a release
+    # or a shutoff never waits for one
     concurrency:
-      group: terraform-${{ matrix.stack }}
+      group: terraform-${{ matrix.stack }}-${{ inputs.release != '' && 'release' || 'plan' }}
       cancel-in-progress: false
 
     steps:
       # Actions are pinned to commit SHAs; the checkout keeps no token
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
+
+      # Asked again here, because rerunning a failed job skips the check job: main may have a newer version by then
+      - name: Check that this is still the newest release
+        if: inputs.release != ''
+        env:
+          VERSION: ${{ inputs.release }}
+        run: |
+          git fetch -q origin '+refs/heads/main:refs/remotes/origin/main' '+refs/tags/*:refs/tags/*'
+          scripts/check-release.sh "$VERSION"
 
       # The same Terraform version people use locally; no wrapper, so output stays plain
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
@@ -106,11 +125,11 @@ jobs:
           terraform_version: 1.16.0
           terraform_wrapper: false
 
-      # Short-lived credentials through GitHub OIDC. Only main's site and DNS applies take the role that
+      # Short-lived credentials through GitHub OIDC. Only a release's site and DNS jobs take the role that
       # can change them; every other job plans with the read-only role
       - uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
         with:
-          role-to-assume: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.apply) && vars.AWS_TERRAFORM_ROLE_ARN || vars.AWS_TERRAFORM_PLAN_ROLE_ARN }}
+          role-to-assume: ${{ (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release != '' && matrix.apply) && vars.AWS_TERRAFORM_ROLE_ARN || vars.AWS_TERRAFORM_PLAN_ROLE_ARN }}
           aws-region: us-east-1
 
       # Keep raw plans in the runner temp directory and publish only resource addresses and actions
@@ -119,6 +138,7 @@ jobs:
         shell: bash
         env:
           STACK: ${{ matrix.stack }}
+          LOCK: ${{ inputs.release != '' }}
           EXPECTED_ACCOUNT: ${{ vars.AWS_TERRAFORM_ROLE_ARN }}
         run: |
           set -euo pipefail
@@ -128,7 +148,7 @@ jobs:
           test "$actual" = "$account" || { echo 'Credentials resolved to a different account'; exit 1; }
           terraform -chdir="$STACK" init -input=false -no-color >/dev/null
           set +e
-          terraform -chdir="$STACK" plan -input=false -no-color -detailed-exitcode \
+          terraform -chdir="$STACK" plan -input=false -no-color -detailed-exitcode -lock="$LOCK" -lock-timeout=2m \
             -var "expected_account_id=$account" -out="$RUNNER_TEMP/$STACK.tfplan" \
             >"$RUNNER_TEMP/$STACK-plan.log" 2>&1
           result=$?
@@ -152,14 +172,14 @@ jobs:
           echo "result=$result" >> "$GITHUB_OUTPUT"
 
       # Apply exactly the plan above, and only when it has changes
-      - if: github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.apply && steps.plan.outputs.result == '2'
+      - if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release != '' && matrix.apply && steps.plan.outputs.result == '2'
         run: terraform -chdir="$STACK" apply -input=false -no-color "$RUNNER_TEMP/$STACK.tfplan"
         env:
           STACK: ${{ matrix.stack }}
 
-  # The live site still sends its security headers: every day, and after main's applies
+  # The live site still sends its security headers: every day, and after a release's applies
   headers:
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || inputs.release != '') }}
     needs: stack
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -169,10 +189,9 @@ jobs:
           persist-credentials: false
       - run: scripts/check-headers.sh
 
-  # Every released version gets an annotated tag on the commit that was applied, once every stack
-  # has passed. The version is the changelog's top entry; a push that doesn't add one ships under the last tag
-  tag:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+  # Once every stack has passed, the version gets its notes. Notes without a failed run beside them mean it was applied
+  notes:
+    if: github.ref == 'refs/heads/main' && inputs.release != ''
     needs: stack
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -182,21 +201,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - name: Tag the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          version=$(sed -n 's/^## v\([0-9][0-9.]*[0-9a-z.-]*\).*/\1/p' CHANGELOG.md | head -1)
-          if git ls-remote --exit-code --tags "https://github.com/${GITHUB_REPOSITORY}.git" "refs/tags/v$version" >/dev/null; then
-            echo "v$version is already tagged"
-          else
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git tag -a "v$version" -m "v$version" "$GITHUB_SHA"
-            git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "v$version"
-            echo "tagged v$version" >> "$GITHUB_STEP_SUMMARY"
-          fi
 
       # The release's notes on GitHub are its changelog entry, so the Releases page reads newest first.
       # A failure here only warns: the release is already live and tagged

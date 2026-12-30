@@ -1,22 +1,3 @@
-neon1-aws-core content license
-
-The written content of this repository (the README, docs and other written text) is
-Copyright (c) 2026 neon1 LLC and licensed under the Creative Commons
-Attribution-NoDerivatives 4.0 International License, printed in full below.
-You may copy and share it word for word, including commercially. You may not
-share altered versions.
-
-Required credit on every copy: "© neon1 LLC (neon1.tech)"
-Keep the NOTICE file with every copy.
-
-The code (the infrastructure code, templates, scripts and Makefile) is under the Functional Source License, Version 1.1,
-ALv2 Future License, in LICENSE-CODE. Each release becomes available under
-the Apache License 2.0 two years after it's published.
-The neon1 name, 1NEON, N1 Supply, Ready, Secure, Go, and the neon1 logo and
-brand marks are not covered by either license. See TRADEMARK.md.
-
----
-
 Creative Commons Attribution-NoDerivatives 4.0 International
 
  Creative Commons Corporation (“Creative Commons”) is not a law firm and does not provide legal services or legal advice. Distribution of Creative Commons public licenses does not create a lawyer-client or other relationship. Creative Commons makes its licenses and related information available on an “as-is” basis. Creative Commons gives no warranties regarding its licenses, any material licensed under their terms and conditions, or any related information. Creative Commons disclaims all liability for damages resulting from their use to the fullest extent possible.

@@ -75,6 +75,24 @@ run "account_spend_guards_remain_bounded" {
   }
 }
 
+# Development's spending has one definition, and a model call by hand is part of it
+run "development_is_counted_once" {
+  command = plan
+
+  variables {
+    expected_account_id = "000000000000"
+  }
+
+  assert {
+    condition = alltrue([
+      aws_ce_cost_category.run_rate.default_value == "ongoing",
+      length([for r in aws_ce_cost_category.run_rate.rule : r if r.value == "development"]) == 6,
+      contains(one([for f in aws_budgets_budget.account.cost_filter : f.values if f.name == "CostCategory"]), "neon1-run-rate$ongoing"),
+    ])
+    error_message = "The $15 budget must count only what the cost category calls ongoing, with development sorted out of it."
+  }
+}
+
 # Mocked policy documents, so every run plans without AWS credentials
 mock_provider "aws" {
   mock_data "aws_iam_policy_document" {

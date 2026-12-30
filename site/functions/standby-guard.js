@@ -5,7 +5,7 @@
 import cf from 'cloudfront';
 
 
-var kvs = cf.kvs();
+const kvs = cf.kvs();
 
 
 // Whether a switch value is a standby screen (the same values as site-router.js)

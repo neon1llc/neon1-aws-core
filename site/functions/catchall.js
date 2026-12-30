@@ -7,7 +7,7 @@ import cf from 'cloudfront';
 
 
 // The not-found page (the same as site-router.js's; a test checks)
-var NOT_FOUND = '<!doctype html><html lang=en><head><meta charset=utf-8>' +
+const NOT_FOUND = '<!doctype html><html lang=en><head><meta charset=utf-8>' +
   '<meta name=viewport content="width=device-width,initial-scale=1">' +
   '<title>neon1 · not found</title><meta name=robots content=noindex>' +
   '<link rel=stylesheet href=/shared/neon1.css><link rel=stylesheet href=/shared/not-found.css>' +
@@ -18,10 +18,10 @@ var NOT_FOUND = '<!doctype html><html lang=en><head><meta charset=utf-8>' +
 
 
 // The files the page loads
-var PAGE_FILES = /^\/(shared\/(neon1\.css|not-found\.css|not-found\.js|rain\.js)|fonts\/[a-z0-9-]+\.woff2|favicon[a-z0-9.-]*)$/;
+const PAGE_FILES = /^\/(shared\/(neon1\.css|not-found\.css|not-found\.js|rain\.js)|fonts\/[a-z0-9-]+\.woff2|favicon[a-z0-9.-]*)$/;
 
 
-var kvs = cf.kvs();
+const kvs = cf.kvs();
 
 
 // The standby switch: the "standby" key in the release store names the one screen every address goes to.
@@ -36,7 +36,7 @@ function standbyPage(v) {
 
 // The screen to show now, or "" when standby is off or the store can't answer
 async function standbyNow() {
-  try { var v = await kvs.get("standby"); return standbyPage(v); } catch (e) { return ""; }
+  try { const v = await kvs.get("standby"); return standbyPage(v); } catch (e) { return ""; }
 }
 
 
@@ -53,8 +53,8 @@ function toStandby(host, page) {
 
 
 async function handler(event) {
-  var request = event.request;
-  var page = await standbyNow();
+  const request = event.request;
+  const page = await standbyNow();
   if (page) return toStandby("", page);
   if (PAGE_FILES.test(request.uri)) return request;
   return {

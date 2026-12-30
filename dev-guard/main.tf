@@ -136,6 +136,7 @@ resource "aws_cloudwatch_log_group" "guard" {
   retention_in_days = 14
 }
 
+# The guard function and the role it runs as
 data "aws_iam_policy_document" "lambda_assume" {
   statement {
     actions = ["sts:AssumeRole"]

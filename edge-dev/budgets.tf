@@ -1,5 +1,5 @@
-# edge-dev/budgets.tf - One alert for everything tagged Environment=dev (this stack and every app's dev backend). It counts only once
-# "Environment" is an active cost allocation tag (Billing > Cost allocation tags).
+# edge-dev/budgets.tf - What development costs, by the month and by the day. Both count the "development" value of the
+# neon1-run-rate cost category (account/main.tf), so the $15 budget and these never count the same dollar, or miss one.
 
 
 # The account's cost-alert topic, which also receives this budget's alerts
@@ -19,6 +19,7 @@ locals {
 }
 
 
+# The month, against the amounts planned above
 resource "aws_budgets_budget" "dev" {
   name        = "neon1-dev"
   budget_type = "COST"
@@ -34,8 +35,8 @@ resource "aws_budgets_budget" "dev" {
   }
 
   cost_filter {
-    name   = "TagKeyValue"
-    values = ["user:Environment$dev"]
+    name   = "CostCategory"
+    values = ["neon1-run-rate$development"]
   }
 
   notification {
@@ -68,8 +69,8 @@ resource "aws_budgets_budget" "dev_daily" {
   time_unit    = "DAILY"
 
   cost_filter {
-    name   = "TagKeyValue"
-    values = ["user:Environment$dev"]
+    name   = "CostCategory"
+    values = ["neon1-run-rate$development"]
   }
 
   notification {
