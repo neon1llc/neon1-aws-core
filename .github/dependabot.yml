@@ -30,6 +30,7 @@ updates:
       - /signup-guard-dev
       - /signup-guard-prod
       - /site
+      - /tally
       - /tools
     schedule: { interval: monthly }
     cooldown: { default-days: 7 }

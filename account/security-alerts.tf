@@ -61,7 +61,7 @@ locals {
         {
           "detail-type" = ["AWS API Call via CloudTrail"]
           source        = ["aws.kms"]
-          detail        = { eventName = ["DisableKey", "ScheduleKeyDeletion"] }
+          detail        = { eventName = ["DisableKey", "ScheduleKeyDeletion", "PutKeyPolicy"] }
         },
         {
           "detail-type" = ["AWS API Call via CloudTrail"]
@@ -92,7 +92,7 @@ locals {
         {
           "detail-type" = ["AWS API Call via CloudTrail"]
           source        = ["aws.sns"]
-          detail        = { eventName = ["Unsubscribe"], requestParameters = { subscriptionArn = [{ wildcard = "*:${local.security_alerts}:*" }] } }
+          detail        = { eventName = ["Unsubscribe", "SetSubscriptionAttributes"], requestParameters = { subscriptionArn = [{ wildcard = "*:${local.security_alerts}:*" }] } }
         },
       ]
     }
@@ -105,20 +105,31 @@ resource "aws_sns_topic" "security" {
   kms_master_key_id = aws_kms_key.cost_alerts.arn
 }
 
-# Only these rules may publish
+# Only these rules may publish, the alarms on the two functions that send the other alerts, and neon1-notify's in production
 resource "aws_sns_topic_policy" "security" {
   arn = aws_sns_topic.security.arn
 
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [{
-      Sid       = "RulesPublish"
-      Effect    = "Allow"
-      Principal = { Service = "events.amazonaws.com" }
-      Action    = "sns:Publish"
-      Resource  = aws_sns_topic.security.arn
-      Condition = { ArnLike = { "aws:SourceArn" = "arn:aws:events:us-east-1:${local.account}:rule/${local.security_alerts}-*" } }
-    }]
+    Statement = [
+      {
+        Sid       = "RulesPublish"
+        Effect    = "Allow"
+        Principal = { Service = "events.amazonaws.com" }
+        Action    = "sns:Publish"
+        Resource  = aws_sns_topic.security.arn
+        Condition = { ArnLike = { "aws:SourceArn" = "arn:aws:events:us-east-1:${local.account}:rule/${local.security_alerts}-*" } }
+      },
+      {
+        Sid       = "SenderAlarmsPublish"
+        Effect    = "Allow"
+        Principal = { Service = "cloudwatch.amazonaws.com" }
+        Action    = "sns:Publish"
+        Resource  = aws_sns_topic.security.arn
+        # neon1-notify delivers every other alert, so its production alarms come here too. Development's never do
+        Condition = { ArnLike = { "aws:SourceArn" = [for name in ["neon1-*-alert-failing", "neon1-notify-prod-*"] : "arn:aws:cloudwatch:us-east-1:${local.account}:alarm:${name}"] } }
+      },
+    ]
   })
 }
 
@@ -159,4 +170,45 @@ resource "aws_cloudwatch_event_target" "security" {
     }
     input_template = "\"neon1 AWS account: <what> (<source>) at <when> in <region>. By <kind> <who> from <from>. Error, if it was refused: <failed>. If this wasn't you, follow the incident response plan: disable the key or session first, delete nothing.\""
   }
+}
+
+# The uptime and cost alerts each pass through a function. If one fails, nobody would hear of it, so its alarm comes here,
+# where no function stands between
+resource "aws_cloudwatch_metric_alarm" "alert_sender" {
+  for_each = {
+    uptime = aws_lambda_function.uptime_alert.function_name
+    cost   = aws_lambda_function.cost_alert.function_name
+  }
+
+  alarm_name          = "neon1-${each.key}-alert-failing"
+  alarm_description   = "${each.value} failed, so an alert may not have been sent. Its log is /aws/lambda/${each.value}."
+  namespace           = "AWS/Lambda"
+  metric_name         = "Errors"
+  dimensions          = { FunctionName = each.value }
+  statistic           = "Sum"
+  period              = 300
+  evaluation_periods  = 1
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  threshold           = 1
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.security.arn]
+}
+
+# A rule that matched and could not hand its event to the topic would otherwise fail without a word. The alarm
+# reaches the topic by CloudWatch's own route, not the rule's
+resource "aws_cloudwatch_metric_alarm" "rule_undelivered" {
+  for_each = merge(aws_cloudwatch_event_rule.security, { keeper = aws_cloudwatch_event_rule.keeper })
+
+  alarm_name          = "neon1-security-${each.key}-alert-failing"
+  alarm_description   = "The rule ${each.value.name} matched an account event and could not deliver it, so a security email was not sent. Look the event up in CloudTrail."
+  namespace           = "AWS/Events"
+  metric_name         = "FailedInvocations"
+  dimensions          = { RuleName = each.value.name }
+  statistic           = "Sum"
+  period              = 300
+  evaluation_periods  = 1
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  threshold           = 1
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.security.arn]
 }

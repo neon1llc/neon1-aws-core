@@ -24,6 +24,8 @@ locals {
     "neon1-notify-dev", "neon1-notify-dev-inbound",
     "neon1-verify-dev",
     "github-1neon-dev-deploy", "github-neon1-site-dev-deploy",
+    "github-bright-dev-deploy", "github-neon1-admin-dev-deploy", "github-neon1-amplify-dev-deploy", "github-neon1-chat-dev-deploy",
+    "github-neon1-notify-dev-deploy", "github-neon1-verify-dev-deploy",
   ]
 
   # Every dev rule that runs on a timer. Rules that wait for a security event (neon1-admin-dev-security*) cost

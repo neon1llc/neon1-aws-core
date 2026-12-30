@@ -169,3 +169,77 @@ override_resource {
   target = aws_ce_anomaly_subscription.services
   values = { id = "neon1-anomaly-subscription" }
 }
+
+
+# Daily work can't lift a record lock, change the backups, or open a function to the public; the keeper role can do the first two.
+run "daily_role_leaves_records_and_backups_alone" {
+  command = plan
+
+  variables {
+    expected_account_id = "000000000000"
+  }
+
+  assert {
+    condition = alltrue([
+      for sid, actions in {
+        RecordLocksStay     = ["s3:BypassGovernanceRetention"]
+        BackupsStay         = ["backup:DeleteBackupPlan", "backup:UpdateBackupPlan", "backup:DeleteBackupSelection", "backup:DeleteRecoveryPoint"]
+        NoFunctionAddresses = ["lambda:CreateFunctionUrlConfig"]
+        NoOpenInvoke        = ["lambda:AddPermission"]
+        } : alltrue([for a in actions : anytrue([
+          for s in data.aws_iam_policy_document.operator.statement :
+          s.sid == sid && s.effect == "Deny" && contains(s.actions, a) && contains(s.resources, "*")
+      ])])
+    ])
+    error_message = "The daily role must be denied lock bypass, backup plan changes, function URLs, and open invoke permissions on every resource."
+  }
+
+  assert {
+    condition = alltrue([
+      anytrue([for s in data.aws_iam_policy_document.records_keeper.statement : s.effect == "Deny" && contains(s.actions, "s3:BypassGovernanceRetention") && contains(s.resources, "arn:aws:s3:::neon1-audit-trail/*")]),
+      aws_iam_role.records_keeper.max_session_duration == 3600,
+      !startswith(aws_iam_role.records_keeper.name, "neon1-"),
+    ])
+    error_message = "The keeper role must leave the audit trail alone, last an hour, and sit outside the names daily work can edit."
+  }
+}
+
+# The security emails must be deliverable, and daily work must not be able to quiet them.
+run "security_emails_arrive_and_stay_on" {
+  command = plan
+
+  variables {
+    expected_account_id = "000000000000"
+  }
+
+  assert {
+    condition = alltrue([
+      for s in jsondecode(aws_kms_key.cost_alerts.policy).Statement :
+      !can(s.Condition) if s.Sid == "EventsPublish"
+    ])
+    error_message = "EventBridge's use of the alert key must carry no condition: AWS doesn't support one for encrypted topics, and events would be dropped."
+  }
+
+  assert {
+    condition = alltrue([
+      for sid, actions in {
+        SecurityTopicStays = ["sns:Unsubscribe", "sns:SetSubscriptionAttributes", "sns:SetTopicAttributes", "sns:PutDataProtectionPolicy"]
+        AlertKeyStays      = ["kms:PutKeyPolicy", "kms:DisableKey", "kms:ScheduleKeyDeletion"]
+        AlertKeyNameStays  = ["kms:UpdateAlias", "kms:DeleteAlias"]
+        } : alltrue([for a in actions : anytrue([
+          for s in data.aws_iam_policy_document.operator.statement : s.sid == sid && s.effect == "Deny" && contains(s.actions, a)
+      ])])
+    ])
+    error_message = "The daily role must be denied changes to the security topic, its subscriptions, and the key behind it."
+  }
+
+  assert {
+    condition = alltrue([
+      for name in ["access", "records", "keeper"] :
+      aws_cloudwatch_metric_alarm.rule_undelivered[name].metric_name == "FailedInvocations" &&
+      startswith(aws_cloudwatch_metric_alarm.rule_undelivered[name].alarm_name, "neon1-") &&
+      endswith(aws_cloudwatch_metric_alarm.rule_undelivered[name].alarm_name, "-alert-failing")
+    ])
+    error_message = "Each security rule needs an alarm on undelivered events, named so the topic accepts it."
+  }
+}

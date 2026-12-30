@@ -189,9 +189,25 @@ resource "aws_iam_policy" "boundary_chat" {
   policy      = data.aws_iam_policy_document.boundary_chat.json
 }
 
-# Dev Neo's own ceiling: the same, plus the human check and the credit ledger. The shared one above also holds production
+# Dev Neo's own ceiling: its own logs and counter table, the same model, the human check, and the credit ledger
 data "aws_iam_policy_document" "boundary_chat_dev" {
-  source_policy_documents = [data.aws_iam_policy_document.boundary_chat.json]
+  statement {
+    sid       = "Logs"
+    actions   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+    resources = ["arn:aws:logs:us-east-1:${local.account}:log-group:/aws/lambda/neon1-chat-dev*"]
+  }
+
+  statement {
+    sid       = "Model"
+    actions   = ["bedrock:InvokeModel"]
+    resources = ["arn:aws:bedrock:us-east-1:${local.account}:inference-profile/us.${var.chat_model_id}", "arn:aws:bedrock:us-*::foundation-model/${var.chat_model_id}"]
+  }
+
+  statement {
+    sid       = "Counters"
+    actions   = ["dynamodb:UpdateItem"]
+    resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-chat-dev"]
+  }
 
   # Neo's human check (neon1-verify), this one function only
   statement {
@@ -248,7 +264,7 @@ data "aws_iam_policy_document" "boundary_amplify_dev" {
   statement {
     sid       = "Secrets"
     actions   = ["ssm:GetParameter", "ssm:GetParameters"]
-    resources = ["arn:aws:ssm:us-east-1:${local.account}:parameter/neon1-amplify/dev/*"]
+    resources = [for name in ["origin-secret", "device-key"] : "arn:aws:ssm:us-east-1:${local.account}:parameter/neon1-amplify/dev/${name}"]
   }
 
   statement {
@@ -330,6 +346,12 @@ data "aws_iam_policy_document" "boundary_amplify_dev" {
       test     = "StringEquals"
       variable = "ses:FromAddress"
       values   = ["security@notify.neon1.tech"]
+    }
+    # Development sends from production's domain, so its name on every message must say so
+    condition {
+      test     = "StringLike"
+      variable = "ses:FromDisplayName"
+      values   = ["[DEV] *"]
     }
   }
 }

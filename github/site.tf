@@ -30,6 +30,14 @@ data "aws_iam_policy_document" "site_deploy" {
     resources = ["${local.site_bucket_arn}/*"]
   }
 
+  # bright's files under bright/ are bright's own release to write (neon1-bright), never the site's
+  statement {
+    sid       = "LeaveBrightFiles"
+    effect    = "Deny"
+    actions   = ["s3:PutObject", "s3:DeleteObject"]
+    resources = ["${local.site_bucket_arn}/bright/*"]
+  }
+
   # A release carries the public stylesheets earlier releases used, so recorded visits still draw (neon1-site's deploy.py)
   statement {
     sid       = "ReadStyles"

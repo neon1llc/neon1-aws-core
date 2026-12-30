@@ -23,15 +23,18 @@ def statement_block(policy: str, sid: str) -> str:
     return match.group(0)
 
 
-def check_release(workflow: str) -> None:
-    """Fail when anything but a release started by hand on main can take the apply role or apply."""
-    release = "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release != ''"
-    if f"({release} && matrix.apply) && vars.AWS_TERRAFORM_ROLE_ARN" not in workflow:
-        raise AssertionError("only a release on main may take the apply role")
-    if f"if: {release} && matrix.apply && steps.plan" not in workflow:
-        raise AssertionError("only a release on main may apply")
-    if "tags:" in workflow:
-        raise AssertionError("a tag must not start this workflow")
+def check_release(plans: str, deploy: str) -> None:
+    """Fail when anything but a deploy started by hand on main can take the apply role or apply."""
+    if "vars.AWS_TERRAFORM_ROLE_ARN }}\n          aws-region" in plans or "terraform -chdir=\"$STACK\" apply" in plans:
+        raise AssertionError("terraform.yml plans with the read-only role and applies nothing")
+    triggers = deploy.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
+    if re.findall(r"^  (\w+):", triggers, re.M) != ["workflow_dispatch"]:
+        raise AssertionError("deploy.yml starts only by hand")
+    ship = deploy.split("\n  ship:\n", 1)[1].split("\n  headers:\n", 1)[0]
+    if "github.ref == 'refs/heads/main'" not in ship.split("steps:")[0] or deploy.count("role-to-assume") != 1 or "role-to-assume" not in ship:
+        raise AssertionError("only the deploy job, on main, may take the apply role")
+    if '--approve "$CODE"' not in ship or ".github/release.sh approved" not in ship:
+        raise AssertionError("an apply needs an approved plan")
 
 
 def check_trust(source: str) -> None:
@@ -94,13 +97,53 @@ def check_parameter_reads(source: str) -> None:
             raise AssertionError(f"{sid} must not reach the dev gate's keys under /neon1-site/dev/")
 
 
-# Fail when the plan role, which every pull request can assume, may read edge store keys (the dev gate's
-# cookie-signing key is one) through AWS's read-only policy.
+# Fail when the plan role, which every pull request can assume, may read through AWS's read-only policy what holds a
+# secret: edge store keys (the dev gate's cookie-signing key is one), a sign-in provider, or another repository's
+# function or distribution settings.
 def check_plan_denies(source: str) -> None:
-    no_data = statement_block(source.split('data "aws_iam_policy_document" "plan"', 1)[1], "NoData")
-    for action in ("cloudfront-keyvaluestore:GetKey", "cloudfront-keyvaluestore:ListKeys"):
+    policy = source.split('data "aws_iam_policy_document" "plan"', 1)[1].split("\n}\n", 1)[0]
+    no_data = statement_block(policy, "NoData")
+    for action in (
+        "cloudfront-keyvaluestore:GetKey", "cloudfront-keyvaluestore:ListKeys", "cognito-idp:DescribeIdentityProvider",
+        "cloudfront:ListDistributions", "cloudfront:ListDistributionsBy*", "ec2:DescribeInstanceAttribute",
+    ):
         if f'"{action}"' not in no_data:
             raise AssertionError(f"the plan role must deny {action}")
+    functions = statement_block(policy, "NoOtherFunctions")
+    for part in (
+        '"Deny"', '"lambda:GetFunction"', '"lambda:GetFunctionConfiguration"', '"lambda:ListFunctions"',
+        '"lambda:ListVersionsByFunction"', "not_resources = flatten([for name in local.plan_functions",
+    ):
+        if part not in functions:
+            raise AssertionError(f"the plan role must read only its own stacks' functions ({part})")
+    distributions = statement_block(policy, "NoOtherDistributions")
+    for part in (
+        '"Deny"', '"cloudfront:GetDistribution"', '"cloudfront:GetDistributionConfig"', '"StringNotEquals"',
+        '"aws:ResourceTag/Project"', '["neon1-site"]',
+    ):
+        if part not in distributions:
+            raise AssertionError(f"the plan role must read only the site's distributions ({part})")
+
+
+def plan_functions(source: str) -> list[str]:
+    """Return the function names the plan role may read, a trailing * standing for a family."""
+    return re.findall(r'"([^"]+)"', source.split("plan_functions = [", 1)[1].split("]", 1)[0])
+
+
+# Fail when a stack owns a function the plan role can't read, since that stack's plan would be refused, or when a name
+# on the list covers more than the functions these stacks own.
+def check_plan_functions(source: str, stacks: list[str]) -> None:
+    allowed = plan_functions(source)
+    owned = set()
+    for stack in stacks:
+        meter = re.search(r'\bmeter\s*=\s*"([^"]+)"', stack)
+        for block in stack.split('resource "aws_lambda_function"')[1:]:
+            name = re.search(r'function_name\s*=\s*"([^"]+)"', block).group(1)
+            if meter:
+                name = name.replace("${local.meter}", meter.group(1))
+            owned.add(name.replace("${each.key}", "*"))
+    if owned != set(allowed):
+        raise AssertionError(f"plan_functions in github/plan.tf must match the stacks: {sorted(owned ^ set(allowed))}")
 
 
 # Fail when an app's Terraform role may rewrite a function role's trust (handing it to another account) or
@@ -162,8 +205,11 @@ def check_attached_policies(source: str) -> None:
             raise AssertionError(f"the operator role's region limit must not except {action}")
     if not excepted or "*" in [a.split(":")[1] for a in excepted]:
         raise AssertionError("the operator role's region limit must name its exceptions")
-    if 'resources = [aws_iam_role.daily.arn]' not in source:
-        raise AssertionError("the operator sign-in must step only into the daily role")
+    # The whole policy is compared, so neither a third role nor a second statement can be added beside these
+    step = source.split('data "aws_iam_policy_document" "operator_step" {', 1)[1].split("\n}\n", 1)[0]
+    allowed = 'statement { actions = ["sts:AssumeRole"] resources = [aws_iam_role.daily.arn, aws_iam_role.records_keeper.arn] }'
+    if " ".join(step.split()) != allowed:
+        raise AssertionError("the operator sign-in must step only into the daily and records-keeper roles")
 
 
 # Fail when the site's production deploy may write any edge store but the live release's, or a dev role
@@ -177,6 +223,66 @@ def check_deploy_reach(source: str) -> None:
         raise AssertionError("the dev deploy roles must refuse Dependabot's branches")
 
 
+# Fail when an app's deploy role (github/apps.tf) could be taken by a tag, a pull request, or a pattern of branches, could delete
+# or open anything, or could change what holds or guards data.
+def check_app_deploys(module: str, variables: str, apps: str) -> None:
+    trust = module.split('data "aws_iam_policy_document" "trust"', 1)[1].split("\nresource ", 1)[0]
+    if trust.count('test     = "StringEquals"') != 3 or "StringLike" in trust or "values   = [var.subject]" not in trust or "values   = [local.workflow]" not in trust:
+        raise AssertionError("an app deploy role must trust one exact subject and workflow")
+    if ":ref:refs/heads/(dev|main)$" not in variables:
+        raise AssertionError("an app deploy role's subject must be a dev or main branch")
+    if 'app_branch = { dev = "dev", prod = "main" }' not in apps:
+        raise AssertionError("dev roles trust dev and prod roles trust main")
+    ship = module.split('data "aws_iam_policy_document" "ship"', 1)[1].split('data "aws_iam_policy_document" "look"', 1)[0]
+    actions = set(re.findall(r'"([a-z0-9-]+:[A-Za-z*]+)"', ship))
+    for action in actions - {"iam:PermissionsBoundary", "iam:PassedToService", "lambda:Principal"}:
+        verb = action.split(":")[1]
+        if "*" in verb or (re.match(r"(Delete|Remove|Detach|Attach)", verb) and action != "s3:DeleteObject"):
+            raise AssertionError(f"an app deploy role must not have {action}")
+    if ship.count('"s3:DeleteObject"') != 1 or '"s3:DeleteObject"' not in statement_block(ship, "StateLock") or "terraform.tfstate.tflock" not in statement_block(ship, "StateLock"):
+        raise AssertionError("an app deploy role may delete only its own state lock")
+    banned = {
+        "iam:CreateRole", "iam:UpdateAssumeRolePolicy", "iam:PutRolePermissionsBoundary", "iam:CreatePolicyVersion", "lambda:CreateFunctionUrlConfig",
+        "lambda:UpdateFunctionUrlConfig", "s3:PutBucketPolicy", "s3:PutBucketPublicAccessBlock", "dynamodb:UpdateTable",
+        "cloudfront:UpdateDistribution", "route53:ChangeResourceRecordSets", "sqs:CreateQueue", "sqs:SetQueueAttributes",
+    }
+    if actions & banned:
+        raise AssertionError(f"an app deploy role must not have {sorted(actions & banned)}")
+    if "iam:PermissionsBoundary" not in statement_block(ship, "BoundedRoles") or "iam:PassedToService" not in statement_block(ship, "PassRoles"):
+        raise AssertionError("an app deploy role must keep function roles under their boundary")
+    for sid in ("Alarms", "Schedules"):
+        before = ship.split(f'sid       = "{sid}"', 1)[0]
+        if before.rsplit("for_each", 1)[1].split("\n", 1)[0].strip() != "= local.bounded && local.prod ? [1] : []":
+            raise AssertionError(f"a dev deploy role must not have {sid}")
+    if 'local.prod ? ["lambda:PutFunctionConcurrency"]' not in ship or ship.count("PutFunctionConcurrency") != 1:
+        raise AssertionError("a dev deploy role must not reserve concurrency")
+    if "lambda:Principal" not in statement_block(ship, "Invokers"):
+        raise AssertionError("an app deploy role may grant invokes only to named AWS services")
+    if "/neon1-bright@" not in apps or 'boundary_arn = ""' not in apps.split('"neon1-admin-${env}" = {', 1)[1]:
+        raise AssertionError("admin's deploy role must change no IAM")
+
+
+# Fail when a development function's ceiling names something of production's, or lets it send mail that doesn't say it's from development.
+# Development ships without a production approval, so whatever its functions reach, anyone who can push to dev reaches.
+def check_dev_ceilings(source: str) -> None:
+    for name in ("chat_dev", "portal_dev", "amplify_dev"):
+        policy = source.split(f'data "aws_iam_policy_document" "boundary_{name}"', 1)[1].split("\nresource ", 1)[0]
+        text = "\n".join(line.split("#", 1)[0] for line in policy.splitlines())
+        if name == "amplify_dev" and "neon1-amplify/dev/*" in text:
+            raise AssertionError("Amplify's development functions read only the parameters named for them")
+        if re.search(r"prod\b|chat_prefix|portal_prefix|source_policy_documents", text):
+            raise AssertionError(f"boundary_{name} reaches production")
+    # bright's and notify's are written once for both environments
+    for name in ("bright", "notify"):
+        policy = source.split(f'data "aws_iam_policy_document" "boundary_{name}"', 1)[1].split("\nresource ", 1)[0]
+        if 'for_each = each.key == "dev" ? [1] : []' not in statement_block(policy, "Mail"):
+            raise AssertionError(f"boundary_{name} must mark development's mail")
+    for name, sid in (("portal_dev", "Mail"), ("amplify_dev", "ConnectCodeMail"), ("bright", "Mail"), ("notify", "Mail")):
+        policy = source.split(f'data "aws_iam_policy_document" "boundary_{name}"', 1)[1]
+        if '"ses:FromDisplayName"' not in statement_block(policy, sid) or '"[DEV] *"' not in statement_block(policy, sid):
+            raise AssertionError(f"boundary_{name} must mark development's mail")
+
+
 # Report both source checks only after every guard has passed.
 def main() -> int:
     """Run both checks on the github stack and report success only after every guard passes."""
@@ -184,13 +290,18 @@ def main() -> int:
     source = "\n".join(path.read_text() for path in (root / "github").glob("*.tf"))
     boundaries = (root / "github" / "boundaries.tf").read_text()
     check_trust(source)
-    check_release((root / ".github" / "workflows" / "terraform.yml").read_text())
+    check_release(*((root / ".github" / "workflows" / name).read_text() for name in ("terraform.yml", "deploy.yml")))
     check_boundaries(boundaries)
     check_parameter_reads(source)
     check_plan_denies(source)
+    planned = [path.parent for path in root.glob("*/versions.tf") if path.parent.name != "backup-account"]
+    check_plan_functions(source, ["\n".join(path.read_text() for path in stack.glob("*.tf")) for stack in planned])
     check_function_exposure(source)
     check_prod_ceiling(boundaries)
     check_deploy_reach(source)
+    check_dev_ceilings(source)
+    module = root / "github" / "modules" / "app-deploy"
+    check_app_deploys((module / "main.tf").read_text(), (module / "variables.tf").read_text(), (root / "github" / "apps.tf").read_text())
     check_attached_policies((root / "account" / "sso.tf").read_text())
     print("IAM trust and boundary source checks passed")
     return 0
