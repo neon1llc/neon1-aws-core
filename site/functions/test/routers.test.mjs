@@ -556,7 +556,8 @@ test("maintenance on: a product's pages go to its page, its API answers 503, and
       const g = loadWith("standby-guard.js", keys);
       const down = await g(event(api));
       assert.equal(down.statusCode, 503, api);
-      assert.match(down.body.data, /maintenance/);
+      const said = JSON.parse(down.body.data);
+      assert.match(name === "neo" ? said.error : said.message, /nder maintenance/, name);
       if (other) assert.equal((await g(event(other))).uri, other);
     }
   }

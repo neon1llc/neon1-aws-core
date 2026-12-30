@@ -142,8 +142,10 @@ async function handler(event) {
   // A product under maintenance: its API answers 503, as standby-guard.js does on neon1.tech
   const api = /^\/(1NEON|chat|bright)\/api\//.exec(uri);
   if (api) {
-    const on = await inMaintenance(api[1] === "chat" ? "neo" : api[1]);
-    return on ? { statusCode: 503, statusDescription: "Service Unavailable", headers: { "cache-control": { value: "no-store" }, "retry-after": { value: "3600" } } } : request;
+    const neo = api[1] === "chat";
+    const on = await inMaintenance(neo ? "neo" : api[1]);
+    const said = "Under maintenance. Try again later.";
+    return on ? { statusCode: 503, statusDescription: "Service Unavailable", headers: { "content-type": { value: "application/json" }, "cache-control": { value: "no-store" }, "retry-after": { value: "3600" } }, body: JSON.stringify(neo ? { error: "Neo is under maintenance. Try again later.", code: "maintenance" } : { error: "maintenance", message: said }) } : request;
   }
 
   // Bright: its API (edge-dev's /bright/api/* behavior) and its app under bright/ in the dev bucket.

@@ -20,16 +20,16 @@ async function handler(event) {
   const path = event.request.uri.split("/")[1], name = path === "chat" ? "neo" : path;
   let standby = "", closed = false;
   try { standby = await kvs.get("standby"); } catch (e) { /* no key: off */ }
-  if (isOn(standby)) return down("standby");
+  if (isOn(standby)) return down({ error: "standby" });
   try { const kept = await kvs.get("maintenance:" + name); closed = JSON.parse(kept).on === true; } catch (e) { /* no key, or not JSON: off */ }
-  return closed ? down("maintenance") : event.request;
+  return closed ? down(name === "neo" ? { error: "Neo is under maintenance. Try again later.", code: "maintenance" } : { error: "maintenance", message: "Under maintenance. Try again later." }) : event.request;
 }
 
 
-// A short JSON body, never cached
+// A short JSON body, never cached, in the shape each product's page reads: Neo shows "error", 1NEON and bright "message"
 
 
-function down(why) {
+function down(body) {
   return {
     statusCode: 503,
     statusDescription: "Service Unavailable",
@@ -38,6 +38,6 @@ function down(why) {
       "cache-control": { value: "no-store" },
       "retry-after": { value: "3600" },
     },
-    body: { encoding: "text", data: '{"error":"' + why + '"}' },
+    body: { encoding: "text", data: JSON.stringify(body) },
   };
 }
