@@ -20,8 +20,11 @@ name="${STORE:-neon1-site-release}" key="maintenance:$product"
 arn=$(aws cloudfront list-key-value-stores --query "KeyValueStoreList.Items[?Name=='$name'].ARN | [0]" --output text)
 if [ -z "$arn" ] || [ "$arn" = "None" ]; then echo "$name: store not found" >&2; exit 1; fi
 # One key is asked for by name: a list comes in pages, and a missed key would read as "off". Only "not found" means none
-if ! now=$(aws cloudfront-keyvaluestore get-key --kvs-arn "$arn" --key "$key" --query Value --output text 2>&1); then
-  case "$now" in *ResourceNotFoundException*) now=None ;; *) echo "$now" >&2; exit 1 ;; esac
+errors=$(mktemp)
+trap 'rm -f "$errors"' EXIT
+if ! now=$(aws cloudfront-keyvaluestore get-key --kvs-arn "$arn" --key "$key" --query Value --output text 2>"$errors"); then
+  grep -q ResourceNotFoundException "$errors" || { cat "$errors" >&2; exit 1; }
+  now=None
 fi
 
 value=""
@@ -66,6 +69,8 @@ if "until" in out:
         sys.exit("maintenance: from must be before until")
 if action == "on" or before.get("on") is True:
     out["on"] = True
+elif before.get("done") is True:
+    out["done"] = True
 print(json.dumps(out))
 PY
     ) ;;
