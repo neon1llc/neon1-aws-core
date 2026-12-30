@@ -25,7 +25,7 @@ Changing the copy vault's lock or policy means detaching the `neon1-backup-accou
 
 `sso.tf` holds the two sign-ins through IAM Identity Center. The operator sign-in does one thing: it steps into the `daily-operator` role, which carries the daily limits. AWS owns the role a sign-in lands on and nothing can attach a policy to it, so the spend stops are attached to `daily-operator`. On the Mac, the `neon1-operator` profile names that role and takes its credentials from the sign-in:
 
-```
+```ini
 [profile neon1-operator-signin]
 sso_session = neon1-operator
 sso_account_id = <account>
