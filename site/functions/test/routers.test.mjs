@@ -530,3 +530,72 @@ test("bright: standby on sends every bright page to the screen", async () => {
   assert.equal(r.statusCode, 302);
   assert.equal(r.headers.location.value, "https://standby.neon1.tech/0.02114327026183836867574769946219965694743118463914");
 });
+
+
+// --- A product's maintenance switch: "on" in its "maintenance:<product>" key (scripts/maintenance.sh) ---
+
+const ON = JSON.stringify({ on: true, from: "2027-01-02T01:00-05:00", until: "2027-01-02T03:00-05:00" });
+
+test("maintenance on: a product's pages go to its page, its API answers 503, and files and other products are untouched", async () => {
+  for (const [name, router, page, file, api, other] of [
+    ["neon1", "site-router.js", "/knowledge/", "/shared/neon1.css", null, null],
+    ["1NEON", "portal-router.js", "/1NEON/o/acme", "/1NEON/assets/app-1a2b.js", "/1NEON/api/me", "/chat/api/x"],
+    ["bright", "bright-router.js", "/bright/courses/", "/bright/assets/a.js", "/bright/api/me", "/1NEON/api/me"],
+    ["neo", null, null, null, "/chat/api/x", "/bright/api/me"],
+  ]) {
+    const keys = { release: "0123456789ab", ["maintenance:" + name]: ON };
+    if (router) {
+      const r = loadWith(router, keys);
+      const away = await r(event(page));
+      assert.equal(away.statusCode, 302, name);
+      assert.equal(away.headers.location.value, `/maintenance/${name}/`);
+      assert.equal(away.headers["cache-control"].value, "no-store");
+      assert.ok((await r(event(file))).uri.endsWith(file), `${name} ${file}`);
+    }
+    if (api) {
+      const g = loadWith("standby-guard.js", keys);
+      const down = await g(event(api));
+      assert.equal(down.statusCode, 503, api);
+      assert.match(down.body.data, /maintenance/);
+      if (other) assert.equal((await g(event(other))).uri, other);
+    }
+  }
+  // The site's switch is the site's alone
+  const keys = { release: "0123456789ab", "maintenance:neon1": ON };
+  assert.equal((await loadWith("portal-router.js", keys)(event("/1NEON/me"))).uri, "/1NEON/index.html");
+});
+
+test("maintenance off: no key, a window with no switch, done, bad JSON, or a failed read changes nothing", async () => {
+  for (const v of [undefined, '{"until":"2027-01-02T03:00-05:00"}', '{"done":true}', '{"on":"true"}', "null", "{", new Error("down")]) {
+    const keys = { release: "0123456789ab", "maintenance:neon1": v, "maintenance:1NEON": v };
+    assert.equal((await loadWith("site-router.js", keys)(event("/"))).uri, "/releases/0123456789ab/index.html", String(v));
+    assert.equal((await loadWith("portal-router.js", keys)(event("/1NEON/me"))).uri, "/1NEON/index.html", String(v));
+    assert.equal((await loadWith("standby-guard.js", keys)(event("/1NEON/api/me"))).uri, "/1NEON/api/me", String(v));
+  }
+});
+
+test("maintenance: the switch block is the same in every router", () => {
+  const block = (f) => /\/\/ A product under maintenance: "on"[\s\S]*?async function detour[\s\S]*?\n}\n/.exec(readFileSync(new URL(`../${f}`, import.meta.url), "utf8"))?.[0];
+  assert.ok(block("site-router.js"));
+  assert.equal(block("portal-router.js"), block("site-router.js"));
+  assert.equal(block("bright-router.js"), block("site-router.js"));
+});
+
+test("maintenance on in dev's store: the same switch closes a product on dev, behind the gate", async () => {
+  const cookies = { n1dev: await signIn() };
+  devStore["maintenance:1NEON"] = devStore["maintenance:neo"] = devStore["maintenance:bright"] = ON;
+  try {
+    assert.equal((await dev(devEvent("/1NEON/me", { cookies }))).headers.location.value, "/maintenance/1NEON/");
+    assert.equal((await dev(devEvent("/bright/family/", { cookies }))).headers.location.value, "/maintenance/bright/");
+    for (const uri of ["/1NEON/api/me", "/chat/api/x", "/bright/api/me"]) assert.equal((await dev(devEvent(uri, { cookies }))).statusCode, 503, uri);
+    // Signed out, dev still says nothing is there
+    assert.equal((await dev(devEvent("/1NEON/me"))).statusCode, 404);
+  } finally { delete devStore["maintenance:1NEON"]; delete devStore["maintenance:neo"]; delete devStore["maintenance:bright"]; }
+});
+
+test("every router fits CloudFront's 10 KB as Terraform sends it, without whole-line comments and empty lines", () => {
+  for (const name of ["site-router", "portal-router", "bright-router", "standby-guard"]) {
+    const code = readFileSync(new URL(`../${name}.js`, import.meta.url), "utf8").replace(/^[ \t]*(\/\/.*)?\n/gm, "");
+    assert.ok(Buffer.byteLength(code) <= 10240, name);
+  }
+});

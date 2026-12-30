@@ -1,6 +1,6 @@
 // site/functions/standby-guard.js - CloudFront Function for the APIs behind neon1.tech (/1NEON/api/*
-// and /chat/api/*). With the standby switch on, they answer 503 instead of reaching their backends;
-// otherwise the request passes untouched. The switch is the "standby" key in the release store.
+// /chat/api/*, and /bright/api/*). With the standby switch on, or a product's maintenance switch, they answer 503
+// instead of reaching their backends; otherwise the request passes untouched. Both switches are keys in the release store.
 
 import cf from 'cloudfront';
 
@@ -14,19 +14,22 @@ function isOn(v) {
 }
 
 
-// 503 while standby is on; the request untouched otherwise, or when the store can't answer
-function handler(event) {
-  return kvs.get("standby").then(
-    function (v) { return isOn(v) ? down() : event.request; },
-    function () { return event.request; }
-  );
+// 503 while standby is on, or while the path's product is under maintenance ("on" in its "maintenance:<product>" key,
+// scripts/maintenance.sh); the request untouched otherwise, or when the store can't answer
+async function handler(event) {
+  var standby = "", name = event.request.uri.split("/")[1], closed = false;
+  try { standby = await kvs.get("standby"); } catch (e) { /* no key: off */ }
+  if (isOn(standby)) return down("standby");
+  if (name === "chat") name = "neo";
+  try { var kept = await kvs.get("maintenance:" + name); closed = JSON.parse(kept).on === true; } catch (e) { /* no key, or not JSON: off */ }
+  return closed ? down("maintenance") : event.request;
 }
 
 
 // A short JSON body, never cached
 
 
-function down() {
+function down(why) {
   return {
     statusCode: 503,
     statusDescription: "Service Unavailable",
@@ -35,6 +38,6 @@ function down() {
       "cache-control": { value: "no-store" },
       "retry-after": { value: "3600" },
     },
-    body: { encoding: "text", data: '{"error":"standby"}' },
+    body: { encoding: "text", data: '{"error":"' + why + '"}' },
   };
 }

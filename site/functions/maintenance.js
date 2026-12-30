@@ -1,6 +1,6 @@
 // site/functions/maintenance.js - CloudFront Function that answers every address of a neon1 product with its
 // maintenance page: 503, Retry-After, never cached, never indexed. A product is under maintenance while its path is
-// routed here (site/maintenance.tf). Its text and window are below; the "maintenance:<product>" key in the release store
+// routed here (site/maintenance.tf), or while its switch is on (scripts/maintenance.sh). Its text and window are below; the "maintenance:<product>" key in the release store
 // changes any of them at once (scripts/maintenance.sh). Once the window is over the page says the work is taking longer.
 // /maintenance/ explains a window and lists what is scheduled.
 // The bar, footer, and background are the site's own (/shared/site-frame.js), as on every sign-in page. The page's styles and

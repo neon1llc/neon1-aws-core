@@ -139,12 +139,21 @@ async function handler(event) {
     return home(PREVIEW, BRANCH.test(b) ? b : "", "");
   }
 
+  // A product under maintenance: its API answers 503, as standby-guard.js does on neon1.tech
+  const api = /^\/(1NEON|chat|bright)\/api\//.exec(uri);
+  if (api) {
+    const on = await inMaintenance(api[1] === "chat" ? "neo" : api[1]);
+    return on ? { statusCode: 503, statusDescription: "Service Unavailable", headers: { "cache-control": { value: "no-store" }, "retry-after": { value: "3600" } } } : request;
+  }
+
   // Bright: its API (edge-dev's /bright/api/* behavior) and its app under bright/ in the dev bucket.
   // Any path of plain segments ending in a slash is an app route and gets the shell.
   if (host === "dev.neon1.tech" && (uri === "/bright" || uri.indexOf("/bright/") === 0)) {
     if (uri === "/bright") return go("/bright/");
-    // The API, and the pinned simulations, static files like the rest; a sim's folder opens its page
-    if (/^\/bright\/(api\/.*|(assets|fonts|sims\/[\w-]+)\/[\w.-]+)$/.test(uri)) return request;
+    const away = await detour("bright", uri);
+    if (away) return away;
+    // The pinned simulations, static files like the rest; a sim's folder opens its page
+    if (/^\/bright\/((assets|fonts|sims\/[\w-]+)\/[\w.-]+)$/.test(uri)) return request;
     // PhET sims pinned to their last CC BY 4.0 builds: /bright/sims/phet/<sim>/<version>/<sim>_en.html
     if (/^\/bright\/sims\/phet\/[\w-]+\/\d[\d.]*\/[\w-]+_en\.html$/.test(uri)) return request;
     if (/^\/bright\/sims\/[a-z0-9-]+\/$/.test(uri)) {
@@ -165,7 +174,6 @@ async function handler(event) {
     request.uri = uri.slice(8);
     return request;
   }
-  if (uri.indexOf("/1NEON/api/") === 0 || uri.indexOf("/chat/api/") === 0) return request;
   if (uri.indexOf("/1NEON") === 0) return portalHandler(event);
   event.key = await rKey(request);
   return siteHandler(event);

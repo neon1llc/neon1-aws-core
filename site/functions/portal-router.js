@@ -65,6 +65,21 @@ function toStandby(host, page) {
 }
 
 
+// A product under maintenance: "on" in its "maintenance:<product>" key (scripts/maintenance.sh). Its pages go to its
+// maintenance page; files still pass, since that page loads /shared and /fonts. Off when the store can't answer.
+// site-router.js, portal-router.js, and bright-router.js carry this same block, and a test checks they match
+async function inMaintenance(name) {
+  try { var v = await kvs.get("maintenance:" + name); return JSON.parse(v).on === true; } catch (e) { return false; }
+}
+
+
+async function detour(name, uri) {
+  if (/\.(?!html$)[a-z0-9]+$/i.test(uri)) return null;
+  var on = await inMaintenance(name);
+  return on ? { statusCode: 302, statusDescription: "Found", headers: { location: { value: "/maintenance/" + name + "/" }, "cache-control": { value: "no-store" } } } : null;
+}
+
+
 // Files pass through; anything else under /1NEON/ is a client-side route the app handles
 async function handler(event) {
   const request = event.request;
@@ -86,6 +101,8 @@ async function handler(event) {
       body: { encoding: "text", data: NOT_FOUND },
     };
   }
+  const away = await detour("1NEON", uri);
+  if (away) return away;
   if (uri.lastIndexOf(".") > uri.lastIndexOf("/")) return request;
   request.uri = "/1NEON/index.html";
   return request;

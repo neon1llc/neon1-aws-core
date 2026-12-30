@@ -77,6 +77,21 @@ function notFound() {
 }
 
 
+// A product under maintenance: "on" in its "maintenance:<product>" key (scripts/maintenance.sh). Its pages go to its
+// maintenance page; files still pass, since that page loads /shared and /fonts. Off when the store can't answer.
+// site-router.js, portal-router.js, and bright-router.js carry this same block, and a test checks they match
+async function inMaintenance(name) {
+  try { var v = await kvs.get("maintenance:" + name); return JSON.parse(v).on === true; } catch (e) { return false; }
+}
+
+
+async function detour(name, uri) {
+  if (/\.(?!html$)[a-z0-9]+$/i.test(uri)) return null;
+  var on = await inMaintenance(name);
+  return on ? { statusCode: 302, statusDescription: "Found", headers: { location: { value: "/maintenance/" + name + "/" }, "cache-control": { value: "no-store" } } } : null;
+}
+
+
 // bright's paths, as dev-gate.js allows them; the behavior's /bright* pattern also catches paths like
 // /brightx, which are not bright and get the not-found page
 async function handler(event) {
@@ -90,6 +105,10 @@ async function handler(event) {
   // goes to the same path on the apex
   if (host === "www.neon1.tech" || host === "mta-sts.neon1.tech") return redirect("https://neon1.tech" + uri + query(request));
   if (uri === "/bright") return redirect("/bright/" + query(request));
+  if (uri.indexOf("/bright/") === 0) {
+    const away = await detour("bright", uri);
+    if (away) return away;
+  }
   // The walkthroughs are a page of their own beside the app, and bright's addresses inside them sit under it
   if (/^\/bright\/live(\/([\w.-]+\/)*)?$/.test(uri)) {
     request.uri = "/bright/live.html";

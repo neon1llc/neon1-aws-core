@@ -7,7 +7,7 @@ resource "aws_cloudfront_function" "site_router" {
   runtime = "cloudfront-js-2.0"
   comment = "neon1.tech: www to the apex; unknown paths get a 404 page; pages from the live release"
   publish = true
-  code    = file("${path.module}/functions/site-router.js")
+  code    = replace(file("${path.module}/functions/site-router.js"), local.comment_lines, "")
 
   key_value_store_associations = [aws_cloudfront_key_value_store.site_release.arn]
 }
@@ -28,7 +28,7 @@ resource "aws_cloudfront_function" "portal_router" {
   runtime = "cloudfront-js-2.0"
   comment = "1NEON: www to the apex, /1NEON -> /1NEON/, app routes render the shell"
   publish = true
-  code    = file("${path.module}/functions/portal-router.js")
+  code    = replace(file("${path.module}/functions/portal-router.js"), local.comment_lines, "")
 
   # Reads the standby switch from the site's release store
   key_value_store_associations = [aws_cloudfront_key_value_store.site_release.arn]
@@ -52,7 +52,7 @@ resource "aws_cloudfront_function" "standby_guard" {
   runtime = "cloudfront-js-2.0"
   comment = "The APIs: 503 while standby is on"
   publish = true
-  code    = file("${path.module}/functions/standby-guard.js")
+  code    = replace(file("${path.module}/functions/standby-guard.js"), local.comment_lines, "")
 
   key_value_store_associations = [aws_cloudfront_key_value_store.site_release.arn]
 }
