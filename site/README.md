@@ -64,7 +64,7 @@ AWS_PROFILE=neon1 scripts/maintenance.sh prod 1NEON status
 AWS_PROFILE=neon1 scripts/maintenance.sh prod 1NEON clear --confirm-production       # opens it and drops the key
 ```
 
-Name `dev` or `prod` every time, and add `--confirm-production` to anything that changes production. `on` writes the window, waits for it to reach CloudFront's edges, and then switches on. For up to a minute after any change, edges disagree: a visitor can see the product on one load and the maintenance page on the next. The script waits and prints `Settled` when that has passed. admin has no switch: it has one user, who must always get in.
+Name `dev` or `prod` every time, and add `--confirm-production` to anything that changes production. `on` writes the window, waits for it to reach CloudFront's edges, and then switches on. For up to a minute after any change, edges disagree: a visitor can see the product on one load and the maintenance page on the next. The script waits and prints `Settled` when that has passed. While 1NEON or bright is closed on production, its payment webhooks get the 503 too, and the payment service delivers them again later. admin has no switch: it has one user, who must always get in.
 
 `on` and `set` also take `from`, `reason`, and `about`. `on` starts afresh; `set` changes what it names and keeps the rest. A window set while a product is open is listed ahead of time. `/maintenance/` explains a window and lists what's scheduled; `off` takes a product off the list. `/<product>/signin/` shows a read-only login. No read-only sign-in exists yet, so its form sends and keeps nothing, and says it isn't open. After a change to either function, run CloudFront's `test-function` on dev: its runtime refuses some JavaScript that Node accepts.
 

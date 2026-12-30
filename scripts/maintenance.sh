@@ -9,7 +9,7 @@
 # /maintenance/PRODUCT/ and its API answers 503. It writes the window first, waits for it to reach CloudFront's edges, and
 # only then switches on, so no page shows without its times. "set" changes only what it names, and leaves the switch as it
 # was. With no "from", the one already set is kept, or it is now. A window set while off is listed at /maintenance/ ahead
-# of time. "off" (or "done") opens the product and takes it off that list. "clear" removes the key, which also opens it.
+# of time. "off" (or "done") opens the product and takes it off that list. "clear" removes the key, which also opens it; bright's stays, marked done.
 # It writes one key, "maintenance:PRODUCT".
 #
 # Edges take up to a minute to agree, so for that long one load can show the product and the next the maintenance page.
@@ -85,13 +85,15 @@ if "until" in out:
         sys.exit("maintenance: from must be before until")
 if action == "on" or before.get("on") is True:
     out["on"] = True
-elif before.get("done") is True:
+elif before.get("done") is True and not any(a.startswith("until=") for a in args):
     out["done"] = True
 print(json.dumps(out))
 PY
     ) ;;
   off | done) value='{"done": true}' ;;
-  clear | status) ;;
+  # bright's page has a window of its own, long past, that an empty key would list again
+  clear) if [ "$product" = bright ]; then value='{"done": true}'; fi ;;
+  status) ;;
 esac
 
 if [ "$action" = status ] || { [ "$action" = clear ] && [ "$now" = None ]; }; then echo "$name $key: $now"; exit 0; fi
