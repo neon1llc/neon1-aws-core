@@ -1,9 +1,12 @@
 # site/maintenance.tf - The maintenance page for a product that isn't up: its paths answer 503 from
-# functions/maintenance.js instead of reaching anything. Only bright's paths, until bright is served here.
+# functions/maintenance.js instead of reaching anything. Paths are routed to it here only for /maintenance/ and, while
+# var.bright is off, /bright. A product that is live is switched with no deploy: scripts/maintenance.sh sets "on" in its
+# "maintenance:<product>" key, and its router sends its pages to /maintenance/<product>/ (site-router.js, portal-router.js,
+# bright-router.js) while its API answers 503 (standby-guard.js).
 
 
 locals {
-  # Whole-line comments and empty lines, which CloudFront would count toward a function's 10 KB
+  # Whole-line comments and empty lines, which CloudFront would count toward a function's 10 KB. Every router leaves them out
   comment_lines = "/(?m)^[ \\t]*(//.*)?\\n/"
 }
 

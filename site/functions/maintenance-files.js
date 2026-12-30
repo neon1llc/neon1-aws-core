@@ -14,15 +14,14 @@ body{margin:0;background:var(--bg);color:var(--text);font:var(--fs-base)/1.6 var
 :root[data-pair-mode=dark] .tape,[data-rain-screen] .tape{--a:color-mix(in srgb,var(--amber) 14%,var(--bg));--b:color-mix(in srgb,var(--amber) 24%,var(--bg));color:var(--text);border-color:var(--amber)}
 main{min-height:calc(100svh - var(--top,6.5rem));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--sp-6);padding:var(--sp-6) var(--sp-4)}
 .mark{position:relative;z-index:2;margin:0;line-height:0;width:min(48rem,100%,90svh)}
-.mark svg{width:100%;overflow:visible;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.mark svg{width:100%}:is(.mark,.n1-logo) svg{overflow:visible;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .t0,.star{--c:var(--accent)}.t1{--c:color-mix(in srgb,var(--accent) 72%,var(--bg))}.t2{--c:color-mix(in srgb,var(--accent) 48%,var(--bg))}.t3{--c:color-mix(in srgb,var(--accent) 32%,var(--bg))}
 :root[data-faulty] :is(.t0,.t1,.t2,.t3,.star):not(.lit){--c:color-mix(in srgb,var(--accent) 24%,var(--bg))}:root[data-faulty] .lit{--c:var(--accent)}
-.mark :is(path,circle){stroke:var(--c)}.mark .star{fill:var(--c);stroke:none}:root[data-pair-mode=dark] .lit{filter:drop-shadow(0 0 1.5px var(--accent))}
-.icon{width:auto;text-align:center;font:600 var(--fs-3xl,2.25rem)/1.2 var(--mono)}.icon svg{display:block;width:min(15rem,30svh);margin:0 auto var(--sp-4)}.icon.small{width:auto;font-size:var(--fs-xl)}.icon.small svg{width:5rem;margin-bottom:var(--sp-2)}
+:is(.mark,.n1-logo) :is(path,circle){stroke:var(--c)}:is(.mark,.n1-logo) .star{fill:var(--c);stroke:none}:root[data-pair-mode=dark] .lit{filter:drop-shadow(0 0 1.5px var(--accent))}
+.icon{width:auto;text-align:center;font:600 var(--fs-3xl,2.25rem)/1.2 var(--mono)}.icon svg{display:block;width:min(15rem,30svh);margin:0 auto var(--sp-4)}
 .under,.card{position:relative;z-index:2;width:min(36rem,100%);text-align:center}
 .card{padding:var(--sp-6) var(--sp-5);border-radius:var(--r-lg);background:var(--panel);border:1px solid var(--line-strong);box-shadow:var(--lift-1)}
 .card>*::after{content:none!important}[data-rain-screen] .card{background:rgb(13 2 8/.8);border-color:rgb(0 255 65/.16)}
-.small{width:min(13rem,60%)}form.card{width:min(28rem,100%);margin-top:calc(-1*var(--sp-3));padding:var(--sp-6) var(--sp-5) var(--sp-4)}.card h2:first-child{margin:0;padding:0;border:0;font-size:var(--fs-2xl)}
 label{display:block;margin:var(--sp-5) 0 var(--sp-2);text-align:left;font-weight:600}input,button{width:100%;min-height:2.75rem;font:inherit;border-radius:var(--r-md)}
 input{padding:0 var(--sp-3);font-size:max(1rem,var(--fs-base));color:inherit;background:var(--bg);border:1px solid var(--line-strong)}button{margin-top:var(--sp-4);font-weight:600;color:var(--accent-ink);background:var(--accent);border:0;cursor:pointer}
 .said{min-height:1.6em}.card h1{margin:0;font:600 var(--fs-2xl)/1.3 var(--mono)}h2{margin:var(--sp-5) 0 0;padding-top:var(--sp-5);border-top:1px solid var(--line);font:600 var(--fs-lg)/1.3 var(--mono)}
@@ -66,7 +65,7 @@ async function run() {
 }
 const form = $("form");
 if (form) form.addEventListener("submit", (e) => { e.preventDefault(); $(".said").textContent = "Read-only login isn't open during this maintenance. Nothing was sent."; });
-else if (tracks.length) run();
+if (tracks.length) run();
 // The bar's height follows the screen and the reader's size setting, so the section starts wherever the tape really ends
 const fit = () => root.style.setProperty("--top", $("main").getBoundingClientRect().top + scrollY + "px");
 fit(); new ResizeObserver(fit).observe(document.body);

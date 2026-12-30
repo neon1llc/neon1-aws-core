@@ -98,6 +98,21 @@ function standbyFile(uri) {
 }
 
 
+// A product under maintenance: "on" in its "maintenance:<product>" key (scripts/maintenance.sh). Its pages go to its
+// maintenance page; files still pass, since that page loads /shared and /fonts. Off when the store can't answer.
+// site-router.js, portal-router.js, and bright-router.js carry this same block, and a test checks they match
+async function inMaintenance(name) {
+  try { const v = await kvs.get("maintenance:" + name); return JSON.parse(v).on === true; } catch (e) { return false; }
+}
+
+
+async function detour(name, uri) {
+  if (/\.(?!html$)[a-z0-9]+$/i.test(uri)) return null;
+  const on = await inMaintenance(name);
+  return on ? { statusCode: 302, statusDescription: "Found", headers: { location: { value: "/maintenance/" + name + "/" }, "cache-control": { value: "no-store" } } } : null;
+}
+
+
 // standby switch first; www (and mta-sts, beyond its policy) goes to the apex; "/" and anything with a file extension go to S3; /faqs redirects; knowledge and blog folders and the report-a-bug page serve their pages; every other path is not found
 async function handler(event) {
   // The key naming the release to serve. Only dev.neon1.tech's router (dev-gate.js) sets another, a branch preview's
@@ -122,6 +137,8 @@ async function handler(event) {
   if (host === "www.neon1.tech") return toApex(request);
   // mta-sts.neon1.tech exists only for mail servers fetching the MTA-STS policy (RFC 8461)
   if (host === "mta-sts.neon1.tech") return uri === "/.well-known/mta-sts.txt" ? request : toApex(request);
+  const away = await detour("neon1", uri);
+  if (away) return away;
   // Seven knowledge center documents moved to the Engagement shelf (site v0.79): an old page or PDF address, with or without its
   // final slash, goes to the new one. A trailing file name (neon1-contact.pdf) is kept, since the short names did not change
   const moved = /^\/knowledge\/(company\/(capabilities|contact|pricing|process|publishing-client-work)|services\/services|policies\/service-agreement)(\/.*)?$/.exec(uri);

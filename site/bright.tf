@@ -47,7 +47,7 @@ resource "aws_cloudfront_function" "bright_router" {
   runtime = "cloudfront-js-2.0"
   comment = "bright: www to the apex, /bright -> /bright/, app routes render the shell"
   publish = true
-  code    = file("${path.module}/functions/bright-router.js")
+  code    = replace(file("${path.module}/functions/bright-router.js"), local.comment_lines, "")
 
   # Reads the standby switch from the site's release store
   key_value_store_associations = [aws_cloudfront_key_value_store.site_release.arn]
