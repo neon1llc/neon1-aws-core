@@ -36,7 +36,7 @@ Files the app won't let anyone download (infected, or not yet scanned) are left 
 | Container | Holds | Kept |
 |---|---|---|
 | `data` | Table export, documents, records, and a manifest with checksums, tags, and keys | 35 days; unlocked on dev, locked on prod after the first proven restore |
-| `logs` | Selected log groups, with addresses, tokens, and emails removed | 75 days on prod, 90 on dev |
+| `logs` | Selected log groups, with addresses, tokens, and emails removed | 75 days on prod, 90 on dev; the same 35-day lock as data |
 
 ## Looking at the logs
 

@@ -50,7 +50,7 @@ variable "issuer" {
 }
 
 variable "locked" {
-  description = "Lock the 35-day retention on data. Cannot be undone."
+  description = "Lock the 35-day retention on data and logs. Cannot be undone."
   type        = bool
 }
 

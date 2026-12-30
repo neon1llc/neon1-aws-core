@@ -41,7 +41,7 @@ variable "budget_start" {
 }
 
 variable "locked" {
-  description = "Lock the 35-day retention on data. Cannot be undone, so it is turned on after the first proven restore."
+  description = "Lock the 35-day retention on data and logs. Cannot be undone, so it is turned on after the first proven restore."
   type        = bool
   default     = false
 }

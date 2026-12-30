@@ -54,10 +54,16 @@ resource "azurerm_storage_container" "copy" {
 }
 
 # Unlocked on dev, and on prod until a copy has been restored. Locking cannot be undone
-resource "azurerm_storage_container_immutability_policy" "data" {
-  storage_container_resource_manager_id = azurerm_storage_container.copy["data"].id
+resource "azurerm_storage_container_immutability_policy" "copy" {
+  for_each                              = azurerm_storage_container.copy
+  storage_container_resource_manager_id = each.value.id
   immutability_period_in_days           = 35
   locked                                = var.locked
+}
+
+moved {
+  from = azurerm_storage_container_immutability_policy.data
+  to   = azurerm_storage_container_immutability_policy.copy["data"]
 }
 
 # 35 days for data, as the privacy policy says of backups
