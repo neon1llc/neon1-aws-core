@@ -124,3 +124,29 @@ resource "aws_cloudfront_response_headers_policy" "portal" {
     }
   }
 }
+
+
+# The site's fonts, which admin may also load: its replay of a recorded visit draws the recorded page, and a font from
+# another origin needs this say. Only admin's own address is named
+resource "aws_cloudfront_response_headers_policy" "fonts" {
+  name    = "neon1-site-font-headers"
+  comment = "neon1.tech fonts, readable by admin"
+
+  cors_config {
+    access_control_allow_credentials = false
+    origin_override                  = true
+    access_control_allow_origins { items = ["https://admin.neon1.tech"] }
+    access_control_allow_methods { items = ["GET", "HEAD"] }
+    access_control_allow_headers { items = ["*"] }
+  }
+
+  security_headers_config {
+    strict_transport_security {
+      access_control_max_age_sec = local.hsts_max_age
+      include_subdomains         = true
+      preload                    = true
+      override                   = true
+    }
+    content_type_options { override = true }
+  }
+}

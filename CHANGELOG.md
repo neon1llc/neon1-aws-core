@@ -2,6 +2,10 @@
 
 neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH` until the first complete release, v1.0.0 (see neon1's [versioning standard](https://neon1.tech/knowledge/standards/versioning/)). Each release is tagged on the commit that was applied, once every stack's run has passed.
 
+## Unreleased
+
+- `site/`, `edge-dev/`: admin's own address may load the site's fonts, so its replay of a recorded visit draws in the page's font. No other origin is named. Apply `edge-dev/` for dev; `site/` goes with a production deploy.
+
 ## v0.18.0 - 2026-12-29
 
 - `github/`: production 1NEON's and Neo's ceilings let them call neon1-verify's production function, for the human check. Neither uses it yet.
