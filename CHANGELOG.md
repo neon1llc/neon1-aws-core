@@ -4,6 +4,7 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 ## Unreleased
 
+- `site/`: bright's pages may connect to one LiveKit project, named in `bright_rooms_host`, and to none while rooms are off. Not applied.
 - `backup-account/`: a console sign-in is emailed too, with the address it came from. Applied December 29, 2026.
 - `backup-account/`: a role opened by one Google Workspace account can restore a copy and read it, for an hour at a time, with no stored key. Each sign-in and restore is emailed. Applied December 29, 2026.
 - `account/`: both alert topics share one encryption key, and one alarm watches every function for refused calls. The uptime topic's old key stays until Pradeep agrees to delete it. Not applied.

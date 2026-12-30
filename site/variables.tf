@@ -44,3 +44,14 @@ variable "bright" {
   type        = bool
   default     = true
 }
+
+variable "bright_rooms_host" {
+  description = "bright's LiveKit project host (for example name.livekit.cloud), which its pages may connect to. Empty while rooms are off."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.bright_rooms_host == "" || can(regex("^[a-z0-9-]+\\.livekit\\.cloud$", var.bright_rooms_host))
+    error_message = "bright_rooms_host must be one LiveKit project host, such as name.livekit.cloud, or empty."
+  }
+}

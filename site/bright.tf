@@ -9,7 +9,7 @@ locals {
   bright_files = "https://bright-prod-materials-${var.expected_account_id}.s3.us-east-1.amazonaws.com https://bright-prod-materials-${var.expected_account_id}.s3.amazonaws.com"
 
   bright_csp = {
-    # The site's policy, plus its materials and LiveKit Cloud for the room's audio and video
+    # The site's policy, plus its materials and, once rooms are on, the one LiveKit project that carries their audio and video
     app = join("; ", [
       "default-src 'self'",
       "script-src 'self'",
@@ -21,7 +21,7 @@ locals {
       "form-action 'self'",
       "frame-ancestors 'none'",
       "media-src 'self' blob: ${local.bright_files}",
-      "connect-src 'self' ${local.bright_files} wss://*.livekit.cloud https://*.livekit.cloud",
+      "connect-src 'self' ${local.bright_files}${var.bright_rooms_host == "" ? "" : " wss://${var.bright_rooms_host} https://${var.bright_rooms_host}"}",
       "upgrade-insecure-requests",
     ])
     # bright's simulations (pinned Chalk & Code sims): embedded by bright's own pages only. A few sims carry inline styles
