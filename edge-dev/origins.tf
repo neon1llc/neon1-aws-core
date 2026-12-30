@@ -122,3 +122,13 @@ resource "aws_cloudfront_origin_request_policy" "portal_api_dev" {
     query_string_behavior = "all"
   }
 }
+
+
+# CloudFront signs every request to the dev buckets
+resource "aws_cloudfront_origin_access_control" "dev" {
+  name                              = "neon1-dev-oac"
+  description                       = "dev.neon1.tech signs requests to its private S3 origins."
+  origin_access_control_origin_type = "s3"
+  signing_behavior                  = "always"
+  signing_protocol                  = "sigv4"
+}

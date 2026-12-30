@@ -1,16 +1,6 @@
 # edge-dev/distribution.tf - The dev distribution, shaped like the live one; every behavior runs the gate.
 
 
-# CloudFront signs every request to the dev buckets
-resource "aws_cloudfront_origin_access_control" "dev" {
-  name                              = "neon1-dev-oac"
-  description                       = "dev.neon1.tech signs requests to its private S3 origins."
-  origin_access_control_origin_type = "s3"
-  signing_behavior                  = "always"
-  signing_protocol                  = "sigv4"
-}
-
-
 # Shaped like the live distribution; every behavior runs the gate
 resource "aws_cloudfront_distribution" "dev" {
   enabled             = true
