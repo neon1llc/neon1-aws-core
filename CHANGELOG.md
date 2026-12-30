@@ -2,6 +2,10 @@
 
 neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH` until the first complete release, v1.0.0 (see neon1's [versioning standard](https://neon1.tech/knowledge/standards/versioning/)). Each release is tagged on the commit that was applied, once every stack's run has passed.
 
+## Unreleased
+
+- `account/`: an alert the uptime or cost function couldn't pass on is kept in a queue for 14 days. Changing an alert rule or where it sends is emailed, and removing a rule's target now is too (that call names the rule differently, so it was never matched). More sign-in changes are emailed: a password reset by an administrator, a changed sign-in address, and changed risk settings, groups, or attributes. So is a new role for machines outside AWS.
+
 ## v0.19.0 - 2026-12-31
 
 - `account/`: a new role that an outside sign-in provider or anyone at all may use is emailed, as one for another AWS identity already is. So is a change to how people sign in to 1NEON and bright in production. An alarm emails when no backup has finished for more than a day.

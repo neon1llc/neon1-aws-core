@@ -57,10 +57,12 @@ resource "aws_iam_role_policy" "records_keeper" {
 
 
 # How a role's trust can name someone other than one of this account's own services: another AWS identity, an outside
-# sign-in provider, or everyone. A backslash before the star makes it a plain one
+# sign-in provider, everyone, or one of the two AWS services that hand a role to machines outside AWS. A backslash before the
+# star makes it a plain one
 locals {
   open_trusts    = ["*\"AWS\"*", "*\"Federated\"*"]
   everyone_trust = "*\"\\*\"*" # in the rule "anyone" (security-alerts.tf)
+  machine_trusts = ["*rolesanywhere.amazonaws.com*", "*credentials.iot.amazonaws.com*"] # in the rule "machines" there
 }
 
 # The production sign-in pool 1NEON and bright share, and the changes to it that neither app ever makes by itself. Admin's
@@ -73,7 +75,19 @@ locals {
   signin_changes = [
     "UpdateUserPool", "DeleteUserPool", "SetUserPoolMfaConfig", "CreateUserPoolClient", "UpdateUserPoolClient", "DeleteUserPoolClient",
     "CreateIdentityProvider", "UpdateIdentityProvider", "DeleteIdentityProvider", "AdminLinkProviderForUser",
-    "AdminSetUserPassword", "AdminUpdateUserAttributes",
+    "AdminSetUserPassword", "AdminResetUserPassword", "AdminUpdateUserAttributes",
+    "CreateUserPoolDomain", "UpdateUserPoolDomain", "SetRiskConfiguration", "AddCustomAttributes", "CreateGroup", "UpdateGroup",
+  ]
+}
+
+# Everything the keeper rule emails besides the role being taken, kept apart so a test can read it before anything exists
+locals {
+  keeper_watch = [
+    { source = ["aws.iam"], detail = { eventName = ["CreateRole"], requestParameters = { assumeRolePolicyDocument = [for trust in local.open_trusts : { wildcard = trust }] } } },
+    { source = ["aws.cognito-idp"], detail = { eventName = local.signin_changes, requestParameters = { userPoolId = data.aws_cognito_user_pools.portal_prod.ids } } },
+    { source = ["aws.backup"], detail = { eventName = ["UpdateBackupPlan", "DeleteBackupSelection", "StopBackupJob"] } },
+    { source = ["aws.dynamodb"], detail = { eventName = ["UpdateContinuousBackups"] } },
+    { source = ["aws.lambda"], detail = { eventName = [{ prefix = "CreateFunctionUrlConfig" }, { prefix = "UpdateFunctionUrlConfig" }] } },
   ]
 }
 
@@ -85,15 +99,18 @@ resource "aws_cloudwatch_event_rule" "keeper" {
 
   event_pattern = jsonencode({
     "detail-type" = ["AWS API Call via CloudTrail"]
-    "$or" = [
+    "$or" = concat([
       { source = ["aws.sts"], detail = { eventName = ["AssumeRole"], requestParameters = { roleArn = [aws_iam_role.records_keeper.arn] } } },
-      { source = ["aws.iam"], detail = { eventName = ["CreateRole"], requestParameters = { assumeRolePolicyDocument = [for trust in local.open_trusts : { wildcard = trust }] } } },
-      { source = ["aws.cognito-idp"], detail = { eventName = local.signin_changes, requestParameters = { userPoolId = data.aws_cognito_user_pools.portal_prod.ids } } },
-      { source = ["aws.backup"], detail = { eventName = ["UpdateBackupPlan", "DeleteBackupSelection", "StopBackupJob"] } },
-      { source = ["aws.dynamodb"], detail = { eventName = ["UpdateContinuousBackups"] } },
-      { source = ["aws.lambda"], detail = { eventName = [{ prefix = "CreateFunctionUrlConfig" }, { prefix = "UpdateFunctionUrlConfig" }] } },
-    ]
+    ], local.keeper_watch)
   })
+
+  lifecycle {
+    # An empty list is not a pattern EventBridge takes, and two pools would mean the name no longer says which is production's
+    precondition {
+      condition     = length(data.aws_cognito_user_pools.portal_prod.ids) == 1
+      error_message = "Expected exactly one sign-in pool named 1neon-prod. If it was renamed or made again, change the name here in the same release."
+    }
+  }
 }
 
 resource "aws_cloudwatch_event_target" "keeper" {

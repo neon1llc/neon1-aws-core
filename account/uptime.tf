@@ -118,6 +118,7 @@ resource "aws_iam_role_policy" "uptime_alert" {
       { Effect = "Allow", Action = ["logs:CreateLogStream", "logs:PutLogEvents"], Resource = "${aws_cloudwatch_log_group.uptime_alert.arn}:*" },
       { Effect = "Allow", Action = "cloudwatch:DescribeAlarmHistory", Resource = [for name in ["neon1-site-down", "neon1-api-down"] : "arn:aws:cloudwatch:us-east-1:${local.account}:alarm:${name}"] },
       { Effect = "Allow", Action = "lambda:InvokeFunction", Resource = "arn:aws:lambda:us-east-1:${local.account}:function:neon1-notify-prod" },
+      { Effect = "Allow", Action = "sqs:SendMessage", Resource = aws_sqs_queue.alerts_unsent.arn },
     ]
   })
 }
@@ -139,7 +140,12 @@ resource "aws_lambda_function" "uptime_alert" {
     }
   }
 
-  depends_on = [aws_cloudwatch_log_group.uptime_alert]
+  # An alert it couldn't pass on after Lambda's two more tries is kept, not dropped (neon1-alerts-unsent, uptime.tf)
+  dead_letter_config {
+    target_arn = aws_sqs_queue.alerts_unsent.arn
+  }
+
+  depends_on = [aws_cloudwatch_log_group.uptime_alert, aws_iam_role_policy.uptime_alert]
 }
 
 # Only the uptime topic may invoke it
@@ -205,4 +211,15 @@ resource "aws_cloudwatch_metric_alarm" "throttles" {
   treat_missing_data  = "notBreaching"
   alarm_actions       = [aws_sns_topic.uptime.arn]
   ok_actions          = [aws_sns_topic.uptime.arn]
+}
+
+# The uptime and cost functions hand each alert to neon1-notify. When that fails three times running, the alert itself
+# used to be gone, and only the "an alert may not have been sent" email said so. Here it is kept for 14 days, encrypted,
+# with the alarm's own words in it. To read what waits:
+#   aws sqs receive-message --queue-url "$(aws sqs get-queue-url --queue-name neon1-alerts-unsent --query QueueUrl --output text)" --max-number-of-messages 10
+# No alarm of its own: each function's failure alarm already emails directly, and a queue costs nothing while empty
+resource "aws_sqs_queue" "alerts_unsent" {
+  name                      = "neon1-alerts-unsent"
+  message_retention_seconds = 1209600
+  sqs_managed_sse_enabled   = true
 }

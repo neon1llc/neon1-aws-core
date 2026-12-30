@@ -107,6 +107,12 @@ mock_provider "aws" {
       identity_store_ids = ["d-0000000000"]
     }
   }
+  mock_data "aws_cognito_user_pools" {
+    defaults = {
+      ids = ["us-east-1_Example1"]
+    }
+  }
+
   mock_data "aws_caller_identity" {
     defaults = {
       account_id = "000000000000"
@@ -235,7 +241,7 @@ run "security_emails_arrive_and_stay_on" {
 
   assert {
     condition = alltrue([
-      for name in ["access", "anyone", "records", "keeper"] :
+      for name in ["access", "alerts", "anyone", "machines", "records", "keeper"] :
       aws_cloudwatch_metric_alarm.rule_undelivered[name].metric_name == "FailedInvocations" &&
       startswith(aws_cloudwatch_metric_alarm.rule_undelivered[name].alarm_name, "neon1-") &&
       endswith(aws_cloudwatch_metric_alarm.rule_undelivered[name].alarm_name, "-alert-failing")
@@ -254,8 +260,18 @@ run "new_ways_in_and_missing_backups_are_emailed" {
   }
 
   assert {
-    condition     = toset(concat(local.open_trusts, [local.everyone_trust])) == toset(["*\"AWS\"*", "*\"Federated\"*", "*\"\\*\"*"])
-    error_message = "A role trusted by another AWS identity, by an outside sign-in provider, or by everyone must be emailed."
+    condition     = length(setsubtract(["*\"AWS\"*", "*\"Federated\"*", "*\"\\*\"*", "*rolesanywhere.amazonaws.com*", "*credentials.iot.amazonaws.com*"], concat(local.open_trusts, [local.everyone_trust], local.machine_trusts))) == 0
+    error_message = "A role trusted by another AWS identity, by an outside sign-in provider, by machines outside AWS, or by everyone must be emailed."
+  }
+
+  # The lists above mean nothing unless the rule itself carries them
+  assert {
+    condition = alltrue([
+      anytrue([for part in local.keeper_watch : part.source == ["aws.cognito-idp"] && toset(part.detail.eventName) == toset(local.signin_changes)]),
+      anytrue([for part in local.keeper_watch : part.source == ["aws.iam"] && length(part.detail.requestParameters.assumeRolePolicyDocument) == length(local.open_trusts)]),
+      length(jsonencode(local.keeper_watch)) < 1750,
+    ])
+    error_message = "The keeper rule must hold every sign-in change and both of its open trusts, within EventBridge's pattern size."
   }
 
   assert {
@@ -272,7 +288,7 @@ run "new_ways_in_and_missing_backups_are_emailed" {
   # The app itself makes, reads, and signs out people, so only what it never does is listed
   assert {
     condition = alltrue([
-      alltrue([for e in ["UpdateUserPool", "UpdateUserPoolClient", "SetUserPoolMfaConfig", "AdminSetUserPassword", "AdminUpdateUserAttributes"] : contains(local.signin_changes, e)]),
+      alltrue([for e in ["UpdateUserPool", "UpdateUserPoolClient", "SetUserPoolMfaConfig", "AdminSetUserPassword", "AdminResetUserPassword", "AdminLinkProviderForUser", "DeleteIdentityProvider", "UpdateUserPoolDomain", "AdminUpdateUserAttributes"] : contains(local.signin_changes, e)]),
       length(setintersection(local.signin_changes, ["AdminCreateUser", "AdminDeleteUser", "AdminSetUserMFAPreference", "AdminUserGlobalSignOut", "AdminAddUserToGroup"])) == 0,
       data.aws_cognito_user_pools.portal_prod.name == "1neon-prod",
     ])

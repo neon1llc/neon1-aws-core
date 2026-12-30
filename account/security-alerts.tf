@@ -47,7 +47,13 @@ locals {
       source        = ["aws.iam"]
       detail        = { eventName = ["CreateRole"], requestParameters = { assumeRolePolicyDocument = [{ wildcard = local.everyone_trust }] } }
     }
-    # The record of what happened, the copies, the stops, and these alerts themselves
+    # A new role that machines outside AWS may use, through the two services that hand one out. Apart for the same reason
+    machines = {
+      "detail-type" = ["AWS API Call via CloudTrail"]
+      source        = ["aws.iam"]
+      detail        = { eventName = ["CreateRole"], requestParameters = { assumeRolePolicyDocument = [for trust in local.machine_trusts : { wildcard = trust }] } }
+    }
+    # The record of what happened, the copies, and the stops
     records = {
       "$or" = [
         {
@@ -87,10 +93,22 @@ locals {
             requestParameters = { policyArn = [{ prefix = "${local.policy_start}neon1-boundary-" }, { wildcard = "${local.policy_start}neon1-*-boundary" }, { prefix = "${local.policy_start}neon1-dev-spend-stop" }, "${local.policy_start}neon1-bedrock-deny"] }
           }
         },
+      ]
+    }
+    # These alerts themselves. Apart from the records, because one rule with both is over EventBridge's 2,048 characters
+    alerts = {
+      "$or" = [
         {
           "detail-type" = ["AWS API Call via CloudTrail"]
           source        = ["aws.events"]
-          detail        = { eventName = ["DisableRule", "DeleteRule", "RemoveTargets"], requestParameters = { name = [{ prefix = "${local.security_alerts}-" }] } }
+          detail        = { eventName = ["DisableRule", "DeleteRule", "PutRule"], requestParameters = { name = [{ prefix = "${local.security_alerts}-" }] } }
+        },
+        # A rule's targets are changed by calls that name the rule as "rule", not "name". Every apply that changes one of
+        # these rules emails too, which is the point
+        {
+          "detail-type" = ["AWS API Call via CloudTrail"]
+          source        = ["aws.events"]
+          detail        = { eventName = ["RemoveTargets", "PutTargets"], requestParameters = { rule = [{ prefix = "${local.security_alerts}-" }] } }
         },
         {
           "detail-type" = ["AWS API Call via CloudTrail"]
