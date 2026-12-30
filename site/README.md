@@ -64,7 +64,7 @@ AWS_PROFILE=neon1 scripts/maintenance.sh 1NEON status
 AWS_PROFILE=neon1 scripts/maintenance.sh 1NEON clear                                # opens it and drops the key
 ```
 
-`on` and `set` also take `from`, `reason`, and `about`, and replace what was set before. A window set while a product is open is listed ahead of time. `/maintenance/` explains a window and lists what's scheduled; `off` takes a product off the list. `/<product>/signin/` shows a read-only login. No read-only sign-in exists yet, so its form sends and keeps nothing, and says it isn't open. After a change to either function, run CloudFront's `test-function` on dev: its runtime refuses some JavaScript that Node accepts.
+`on` and `set` also take `from`, `reason`, and `about`. `on` starts afresh; `set` changes what it names and keeps the rest. A window set while a product is open is listed ahead of time. `/maintenance/` explains a window and lists what's scheduled; `off` takes a product off the list. `/<product>/signin/` shows a read-only login. No read-only sign-in exists yet, so its form sends and keeps nothing, and says it isn't open. After a change to either function, run CloudFront's `test-function` on dev: its runtime refuses some JavaScript that Node accepts.
 
 ## Response headers
 

@@ -5,21 +5,24 @@
 # PRODUCT is neon1 (the site), 1NEON, neo, or bright. admin's switch is read by admin's own gate.
 #
 # Times are Eastern with their offset: -05:00 in winter, -04:00 in summer. "on" closes the product: its pages go to
-# /maintenance/PRODUCT/ and its API answers 503. "set" changes only the text, and leaves the
-# switch as it was. With no "from", the one already set is kept, or it is now. A window set while off is listed at /maintenance/ ahead of time. "off" (or "done") opens the product
+# /maintenance/PRODUCT/ and its API answers 503. "set" changes only what it names, and leaves
+# the switch as it was. With no "from", the one already set is kept, or it is now. A window set while off is listed at /maintenance/ ahead of time. "off" (or "done") opens the product
 # and takes it off that list. "clear" removes the key, which also opens it. It writes one key, "maintenance:PRODUCT".
 # A change reaches CloudFront's edges within about a minute.
 
 set -euo pipefail
 
 product="${1:-}" action="${2:-status}"
-[[ "$product" =~ ^[A-Za-z0-9]+$ ]] || { sed -n '3,5p' "$0" >&2; exit 2; }
+case "$product" in neon1 | 1NEON | neo | bright | admin) ;; *) sed -n '3,5p' "$0" >&2; exit 2 ;; esac
 shift $(( $# > 1 ? 2 : 1 ))
 name="${STORE:-neon1-site-release}" key="maintenance:$product"
 
 arn=$(aws cloudfront list-key-value-stores --query "KeyValueStoreList.Items[?Name=='$name'].ARN | [0]" --output text)
 if [ -z "$arn" ] || [ "$arn" = "None" ]; then echo "$name: store not found" >&2; exit 1; fi
-now=$(aws cloudfront-keyvaluestore list-keys --kvs-arn "$arn" --query "Items[?Key=='$key'].Value | [0]" --output text)
+# One key is asked for by name: a list comes in pages, and a missed key would read as "off". Only "not found" means none
+if ! now=$(aws cloudfront-keyvaluestore get-key --kvs-arn "$arn" --key "$key" --query Value --output text 2>&1); then
+  case "$now" in *ResourceNotFoundException*) now=None ;; *) echo "$now" >&2; exit 1 ;; esac
+fi
 
 value=""
 case "$action" in
@@ -48,8 +51,19 @@ except (ValueError, TypeError):
     before = {}
 if action == "on" and "until" not in out:
     sys.exit("maintenance: on needs until=")
+# "set" changes what it names and keeps the rest. "on" starts afresh
+if action == "set":
+    out = {**{k: before[k] for k in ("from", "until", "reason", "about") if k in before}, **out}
 if "until" in out:
-    out.setdefault("from", before.get("from") or datetime.datetime.now(zoneinfo.ZoneInfo("America/New_York")).isoformat(timespec="minutes"))
+    moment = datetime.datetime.fromisoformat
+    now = datetime.datetime.now(zoneinfo.ZoneInfo("America/New_York"))
+    kept = before.get("from")
+    # A window that starts later than now is not the start of a closing that happens now
+    if action == "on" and kept and moment(kept) > now:
+        kept = None
+    out.setdefault("from", kept or now.isoformat(timespec="minutes"))
+    if moment(out["from"]) >= moment(out["until"]):
+        sys.exit("maintenance: from must be before until")
 if action == "on" or before.get("on") is True:
     out["on"] = True
 print(json.dumps(out))
