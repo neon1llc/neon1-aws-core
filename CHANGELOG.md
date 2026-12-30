@@ -4,6 +4,7 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 ## Unreleased
 
+- The daily live header check reads bright's pages too, and checks more of each policy.
 - `dev-guard/`: AI evals may spend $5.54 in December 2026, for one full test of Neo's next version capped at $3. January goes back to $3.
 - `LICENSE` is the exact license text, and `NOTICE` says what each license covers. No terms changed. Names and logos, and security reports, follow neon1's [shared pages](https://github.com/neon1llc/.github).
 - `site/`, `edge-dev/`: `/knowledge/products/deploy-ops/` opens the DeployOps repository on GitHub, which is archived. Not applied.
