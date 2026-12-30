@@ -2,13 +2,10 @@
 
 neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH` until the first complete release, v1.0.0 (see neon1's [versioning standard](https://neon1.tech/knowledge/standards/versioning/)). Each release is tagged on the commit that was applied, once every stack's run has passed.
 
-## Unreleased
+## v0.19.0 - 2026-12-30
 
 - `account/`: a new role that an outside sign-in provider or anyone at all may use is emailed, as one for another AWS identity already is. So is a change to how people sign in to 1NEON and bright in production. An alarm emails when no backup has finished for 30 hours.
 - This page no longer says "Not applied" beside changes that went live with their release.
-
-## v0.19.0 - 2026-12-30
-
 - `edge-dev/`, `dev-guard/`: development may spend $30 in January 2027, $15 of it on deploys. February goes back to $5 and $2.50.
 - `site/`, `edge-dev/`: any of the site, 1NEON, Neo, and bright can be put under maintenance with no deploy: `scripts/maintenance.sh dev|prod PRODUCT on until=…` sends its pages to /maintenance/PRODUCT/ and answers its API with 503, and `off` opens it. Every router function now leaves comments out, to stay under CloudFront's 10 KB. Not applied.
 - The daily live header check reads bright's pages too, and checks more of each policy.
