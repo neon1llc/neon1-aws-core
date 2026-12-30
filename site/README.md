@@ -57,12 +57,14 @@ Before the first `on`: neon1-site's release with the `standby/` folder is live, 
 A product that isn't up shows one page at every address under its path: what it is, why it's down, the window, and links, with a 503, `Retry-After`, `no-store`, and `noindex`. `functions/maintenance.js` holds each product's text and window, `functions/maintenance-files.js` its styles and the logo's flicker, and `maintenance.tf` says which paths show it. A live product (`neon1` for the site, `1NEON`, `neo`, or `bright`) is switched with no deploy: its router sends its pages to `/maintenance/<product>/`, and its API answers 503. Once the window is over, the page says the work is taking longer and shows no times. To move the end without a deploy:
 
 ```bash
-AWS_PROFILE=neon1 scripts/maintenance.sh 1NEON on until=2027-01-02T03:00-05:00      # closes it; Eastern, with its offset
-AWS_PROFILE=neon1 scripts/maintenance.sh 1NEON set until=2027-01-02T05:00-05:00     # moves the end; stays closed
-AWS_PROFILE=neon1 scripts/maintenance.sh 1NEON off                                  # opens it
-AWS_PROFILE=neon1 scripts/maintenance.sh 1NEON status
-AWS_PROFILE=neon1 scripts/maintenance.sh 1NEON clear                                # opens it and drops the key
+AWS_PROFILE=neon1 scripts/maintenance.sh dev 1NEON on until=2027-01-02T03:00-05:00   # closes it on dev; Eastern, with its offset
+AWS_PROFILE=neon1 scripts/maintenance.sh dev 1NEON set until=2027-01-02T05:00-05:00  # moves the end; stays closed
+AWS_PROFILE=neon1 scripts/maintenance.sh dev 1NEON off                               # opens it
+AWS_PROFILE=neon1 scripts/maintenance.sh prod 1NEON status
+AWS_PROFILE=neon1 scripts/maintenance.sh prod 1NEON clear --confirm-production       # opens it and drops the key
 ```
+
+Name `dev` or `prod` every time, and add `--confirm-production` to anything that changes production. `on` writes the window, waits for it to reach CloudFront's edges, and then switches on. For up to a minute after any change, edges disagree: a visitor can see the product on one load and the maintenance page on the next. The script waits and prints `Settled` when that has passed. admin has no switch: it has one user, who must always get in.
 
 `on` and `set` also take `from`, `reason`, and `about`. `on` starts afresh; `set` changes what it names and keeps the rest. A window set while a product is open is listed ahead of time. `/maintenance/` explains a window and lists what's scheduled; `off` takes a product off the list. `/<product>/signin/` shows a read-only login. No read-only sign-in exists yet, so its form sends and keeps nothing, and says it isn't open. After a change to either function, run CloudFront's `test-function` on dev: its runtime refuses some JavaScript that Node accepts.
 
