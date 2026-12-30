@@ -55,14 +55,15 @@ run "dev_bucket_and_budget_stay_bounded" {
       aws_s3_bucket_public_access_block.dev.block_public_policy,
       aws_s3_bucket_public_access_block.dev.ignore_public_acls,
       aws_s3_bucket_public_access_block.dev.restrict_public_buckets,
-      # Planned months: December 2026 is $60 (the latest raise), every later month $5
-      alltrue([for m, usd in local.dev_month_usd : usd == (m == "2026-12" ? "60.0" : "5.0")]),
+      # Planned months: the two raised ones, then $5 each, twelve in all
+      alltrue([for m, usd in local.dev_month_usd : usd == lookup({ "2026-12" = "60.0", "2027-01" = "30.0" }, m, "5.0")]),
+      length(local.dev_month_usd) == 12,
       alltrue([for p in aws_budgets_budget.dev.planned_limit : p.unit == "USD"]),
       # The same definition of development the $15 budget leaves out
       alltrue([for b in [aws_budgets_budget.dev, aws_budgets_budget.dev_daily] : contains(one([for f in b.cost_filter : f.values if f.name == "CostCategory"]), "neon1-run-rate$development")]),
       aws_budgets_budget.dev.time_unit == "MONTHLY",
     ])
-    error_message = "The dev origin must stay private and its budget must remain a five-dollar monthly alert after December 2026."
+    error_message = "The dev origin must stay private and its budget must remain a five-dollar monthly alert after January 2027."
   }
 }
 

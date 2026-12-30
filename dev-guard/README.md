@@ -5,7 +5,7 @@ Watches what dev costs and alerts the phone. It never stops dev by itself, and i
 | Amount | What happens | Read from |
 | --- | --- | --- |
 | $0.25, $0.50, and $1.00 in a UTC day | Phone alert and email | Usage counts, every five minutes |
-| $5 in a month ($60 for December 2026) | Phone alert and email, once a day | The `neon1-dev` budget (AWS's bill, up to a day late) or the usage estimate, whichever is higher |
+| $5 in a month ($60 for December 2026, $30 for January 2027) | Phone alert and email, once a day | The `neon1-dev` budget (AWS's bill, up to a day late) or the usage estimate, whichever is higher |
 
 `make dev-status` shows today's estimate and what it was spent on.
 
@@ -18,7 +18,7 @@ Replays, evals, and deploys ask `neon1-dev-budgets-job` for room before they sta
 | Test replays | $1.50 | Replays and bulk seeding on dev |
 | AI evals | $3 ($5.54 for December 2026) | Evaluation runs |
 | Free AI use | $15 | AI on the free allowance |
-| Dev deploys | $2.50 ($10 for December 2026) | Deploys not marked urgent |
+| Dev deploys | $2.50 ($10 for December 2026, $15 for January 2027) | Deploys not marked urgent |
 
 Dev itself, production, and paid AI credit never pause. The first replay, eval, or deploy a budget refuses each day sends a phone alert. Free AI use alerts at 80% and when it runs out, once a month each.
 

@@ -4,6 +4,7 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 ## Unreleased
 
+- `edge-dev/`, `dev-guard/`: development may spend $30 in January 2027, $15 of it on deploys. February goes back to $5 and $2.50.
 - `site/`, `edge-dev/`: any of the site, 1NEON, Neo, and bright can be put under maintenance with no deploy: `scripts/maintenance.sh PRODUCT on until=…` sends its pages to /maintenance/PRODUCT/ and answers its API with 503, and `off` opens it. Every router function now leaves comments out, to stay under CloudFront's 10 KB. Not applied.
 - The daily live header check reads bright's pages too, and checks more of each policy.
 - `dev-guard/`: AI evals may spend $5.54 in December 2026, for one full test of Neo's next version capped at $3. January goes back to $3.
