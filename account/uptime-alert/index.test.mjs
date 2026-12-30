@@ -64,3 +64,16 @@ test("an alarm that goes off twice sends twice, and one change delivered twice i
 test("a first reading that is fine sends nothing", async () => {
   assert.deepEqual(await sent(change("some-alarm", "OK", { OldStateValue: "INSUFFICIENT_DATA" })), []);
 });
+
+
+test("the hourly check asks neon1-notify to check itself, sends nobody anything, and fails loudly", async () => {
+  const asked = [];
+  globalThis.aws = async (command, input) => { asked.push({ command, name: input.FunctionName, payload: JSON.parse(input.Payload) }); return { Payload: Buffer.from("null") }; };
+  await handler({ Records: [{ Sns: { Message: JSON.stringify({ checkIn: true }) } }] });
+  assert.deepEqual(asked, [{ command: "InvokeCommand", name: "notify", payload: { checkIn: true } }]);
+  // neon1-notify throws when a part is broken, and so must this, or its own alarm would stay quiet
+  globalThis.aws = async () => ({ FunctionError: "Unhandled", Payload: Buffer.from('{"errorMessage":"check-in failed: mail"}') });
+  await assert.rejects(handler({ Records: [{ Sns: { Message: JSON.stringify({ checkIn: true }) } }] }), /check-in failed/);
+  // Anything else marked that way is not a check
+  assert.equal((await sent({ checkIn: "true", AlarmName: "x", NewStateValue: "ALARM", OldStateValue: "OK", StateChangeTime: AT })).length, 1);
+});

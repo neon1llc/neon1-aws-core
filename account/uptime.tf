@@ -74,6 +74,52 @@ resource "aws_sns_topic" "uptime" {
   kms_master_key_id = aws_kms_key.cost_alerts.arn
 }
 
+# Who may publish: this account's alarms and services, as the policy AWS gives a new topic allows, and the hourly check
+# below. A topic policy replaces that default, so its statement is kept word for word
+resource "aws_sns_topic_policy" "uptime" {
+  arn = aws_sns_topic.uptime.arn
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid       = "__default_statement_ID"
+        Effect    = "Allow"
+        Principal = { AWS = "*" }
+        Action = [
+          "SNS:GetTopicAttributes", "SNS:SetTopicAttributes", "SNS:AddPermission", "SNS:RemovePermission",
+          "SNS:DeleteTopic", "SNS:Subscribe", "SNS:ListSubscriptionsByTopic", "SNS:Publish",
+        ]
+        Resource  = aws_sns_topic.uptime.arn
+        Condition = { StringEquals = { "AWS:SourceOwner" = local.account } }
+      },
+      {
+        Sid       = "HourlyCheckPublishes"
+        Effect    = "Allow"
+        Principal = { Service = "events.amazonaws.com" }
+        Action    = "sns:Publish"
+        Resource  = aws_sns_topic.uptime.arn
+        Condition = { ArnEquals = { "aws:SourceArn" = aws_cloudwatch_event_rule.alert_path_check.arn } }
+      },
+    ]
+  })
+}
+
+# Every hour a marked message takes the road every alarm takes: this topic, the function below, and neon1-notify, which
+# checks its own parts and tells the outside watcher. If any of them stops, the watcher stops hearing and says so. Before
+# this, neon1-notify's schedule called neon1-notify itself, which proved nothing about the topic or the function between
+resource "aws_cloudwatch_event_rule" "alert_path_check" {
+  name                = "neon1-alert-path-check"
+  description         = "Sends an hourly check down the path every alarm takes"
+  schedule_expression = "rate(1 hour)"
+}
+
+resource "aws_cloudwatch_event_target" "alert_path_check" {
+  rule  = aws_cloudwatch_event_rule.alert_path_check.name
+  arn   = aws_sns_topic.uptime.arn
+  input = jsonencode({ checkIn = true })
+}
+
 # Each alarm change goes to the function below
 resource "aws_sns_topic_subscription" "uptime_alert" {
   topic_arn = aws_sns_topic.uptime.arn

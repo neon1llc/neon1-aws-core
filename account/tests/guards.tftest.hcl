@@ -295,3 +295,21 @@ run "new_ways_in_and_missing_backups_are_emailed" {
     error_message = "A change to how people sign in to the production portals must be emailed, and the app's own daily calls must not."
   }
 }
+
+# The hourly check must take the alarms' own road, and giving the topic a policy must not shut this account's alarms out
+run "hourly_check_takes_the_alarms_road" {
+  command = plan
+
+  variables {
+    expected_account_id = "000000000000"
+  }
+
+  assert {
+    condition = alltrue([
+      aws_cloudwatch_event_rule.alert_path_check.schedule_expression == "rate(1 hour)",
+      jsondecode(aws_cloudwatch_event_target.alert_path_check.input) == { checkIn = true },
+      aws_sns_topic_subscription.uptime_alert.protocol == "lambda",
+    ])
+    error_message = "Every hour a check must be published to the uptime topic, which hands it to the uptime function."
+  }
+}
