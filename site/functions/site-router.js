@@ -102,13 +102,13 @@ function standbyFile(uri) {
 // maintenance page; files still pass, since that page loads /shared and /fonts. Off when the store can't answer.
 // site-router.js, portal-router.js, and bright-router.js carry this same block, and a test checks they match
 async function inMaintenance(name) {
-  try { var v = await kvs.get("maintenance:" + name); return JSON.parse(v).on === true; } catch (e) { return false; }
+  try { const v = await kvs.get("maintenance:" + name); return JSON.parse(v).on === true; } catch (e) { return false; }
 }
 
 
 async function detour(name, uri) {
   if (/\.(?!html$)[a-z0-9]+$/i.test(uri)) return null;
-  var on = await inMaintenance(name);
+  const on = await inMaintenance(name);
   return on ? { statusCode: 302, statusDescription: "Found", headers: { location: { value: "/maintenance/" + name + "/" }, "cache-control": { value: "no-store" } } } : null;
 }
 
@@ -137,7 +137,7 @@ async function handler(event) {
   if (host === "www.neon1.tech") return toApex(request);
   // mta-sts.neon1.tech exists only for mail servers fetching the MTA-STS policy (RFC 8461)
   if (host === "mta-sts.neon1.tech") return uri === "/.well-known/mta-sts.txt" ? request : toApex(request);
-  var away = await detour("neon1", uri);
+  const away = await detour("neon1", uri);
   if (away) return away;
   // Seven knowledge center documents moved to the Engagement shelf (site v0.79): an old page or PDF address, with or without its
   // final slash, goes to the new one. A trailing file name (neon1-contact.pdf) is kept, since the short names did not change

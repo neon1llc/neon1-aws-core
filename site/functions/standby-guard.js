@@ -17,11 +17,11 @@ function isOn(v) {
 // 503 while standby is on, or while the path's product is under maintenance ("on" in its "maintenance:<product>" key,
 // scripts/maintenance.sh); the request untouched otherwise, or when the store can't answer
 async function handler(event) {
-  var standby = "", name = event.request.uri.split("/")[1], closed = false;
+  const path = event.request.uri.split("/")[1], name = path === "chat" ? "neo" : path;
+  let standby = "", closed = false;
   try { standby = await kvs.get("standby"); } catch (e) { /* no key: off */ }
   if (isOn(standby)) return down("standby");
-  if (name === "chat") name = "neo";
-  try { var kept = await kvs.get("maintenance:" + name); closed = JSON.parse(kept).on === true; } catch (e) { /* no key, or not JSON: off */ }
+  try { const kept = await kvs.get("maintenance:" + name); closed = JSON.parse(kept).on === true; } catch (e) { /* no key, or not JSON: off */ }
   return closed ? down("maintenance") : event.request;
 }
 

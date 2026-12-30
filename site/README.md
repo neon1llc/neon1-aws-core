@@ -48,21 +48,23 @@ AWS_PROFILE=neon1 scripts/standby.sh off
 AWS_PROFILE=neon1 scripts/standby.sh status
 ```
 
-While it's on, the apex, `www`, `mta-sts`, and `/1NEON` redirect (302, never cached) to the screen, the unclaimed names in `catchall/` do the same from their own store (the script sets both), and `/1NEON/api/*` and `/chat/api/*` answer 503. `.well-known` (mail servers and scanners) and the MTA-STS policy file still answer. `auth.neon1.tech` is Cognito's own domain and can't redirect, and it has no page of its own to find. The value `on` picks the screen; another reason (say `/maintenance`) is a line in `standbyPage` and `standbyFile`, a page under neon1-site's `standby/`, and its name as the key's value.
+While it's on, the apex, `www`, `mta-sts`, and `/1NEON` redirect (302, never cached) to the screen, the unclaimed names in `catchall/` do the same from their own store (the script sets both), and `/1NEON/api/*`, `/chat/api/*`, and `/bright/api/*` answer 503. `.well-known` (mail servers and scanners) and the MTA-STS policy file still answer. `auth.neon1.tech` is Cognito's own domain and can't redirect, and it has no page of its own to find. The value `on` picks the screen; another reason (say `/maintenance`) is a line in `standbyPage` and `standbyFile`, a page under neon1-site's `standby/`, and its name as the key's value.
 
 Before the first `on`: neon1-site's release with the `standby/` folder is live, and this stack is applied. `standby-dev.neon1.tech` (behind the dev sign-in) always shows the screen on dev, with no switch; it is where to look at the screen while production's is off.
 
 ### Maintenance page
 
-A product that isn't up shows one page at every address under its path: what it is, why it's down, the window, and links, with a 503, `Retry-After`, `no-store`, and `noindex`. `functions/maintenance.js` holds each product's text and window, `functions/maintenance-files.js` its styles and the logo's flicker, and `maintenance.tf` says which paths show it. Once the window is over, the page says the work is taking longer and shows no times. To move the end without a deploy:
+A product that isn't up shows one page at every address under its path: what it is, why it's down, the window, and links, with a 503, `Retry-After`, `no-store`, and `noindex`. `functions/maintenance.js` holds each product's text and window, `functions/maintenance-files.js` its styles and the logo's flicker, and `maintenance.tf` says which paths show it. A live product (`neon1` for the site, `1NEON`, `neo`, or `bright`) is switched with no deploy: its router sends its pages to `/maintenance/<product>/`, and its API answers 503. Once the window is over, the page says the work is taking longer and shows no times. To move the end without a deploy:
 
 ```bash
-AWS_PROFILE=neon1 scripts/maintenance.sh bright set until=2026-12-29T12:00-05:00   # Eastern, with its offset
-AWS_PROFILE=neon1 scripts/maintenance.sh bright status
-AWS_PROFILE=neon1 scripts/maintenance.sh bright clear                               # back to the text in the function
+AWS_PROFILE=neon1 scripts/maintenance.sh 1NEON on until=2027-01-02T03:00-05:00      # closes it; Eastern, with its offset
+AWS_PROFILE=neon1 scripts/maintenance.sh 1NEON set until=2027-01-02T05:00-05:00     # moves the end; stays closed
+AWS_PROFILE=neon1 scripts/maintenance.sh 1NEON off                                  # opens it
+AWS_PROFILE=neon1 scripts/maintenance.sh 1NEON status
+AWS_PROFILE=neon1 scripts/maintenance.sh 1NEON clear                                # opens it and drops the key
 ```
 
-`set` replaces everything set before; it also takes `from`, `reason`, and `about`. `/maintenance/` explains a window and lists what's scheduled; run `done` once the product opens to take it off. `/<product>/signin/` shows a read-only login. No read-only sign-in exists yet, so its form sends and keeps nothing, and says it isn't open. After a change to either function, run CloudFront's `test-function` on dev: its runtime refuses some JavaScript that Node accepts.
+`on` and `set` also take `from`, `reason`, and `about`, and replace what was set before. A window set while a product is open is listed ahead of time. `/maintenance/` explains a window and lists what's scheduled; `off` takes a product off the list. `/<product>/signin/` shows a read-only login. No read-only sign-in exists yet, so its form sends and keeps nothing, and says it isn't open. After a change to either function, run CloudFront's `test-function` on dev: its runtime refuses some JavaScript that Node accepts.
 
 ## Response headers
 
