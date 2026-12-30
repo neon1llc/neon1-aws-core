@@ -90,6 +90,6 @@ neon1-aws-core is source-available. You can read, run and change it, and every r
 |---|---|---|
 | Code: templates, scripts, Makefile | Functional Source License 1.1, ALv2 Future License. Use it for anything except a competing product or service. Each release becomes Apache-2.0 after two years. | `LICENSE-CODE` |
 | Written text: README and docs | CC BY-ND 4.0. Share word for word with credit, no altered versions. | `LICENSE` |
-| The neon1, 1NEON, N1 Supply and Ready, Secure, Go names, logos and brand marks | Not licensed for reuse | `TRADEMARK.md` |
+| neon1's names, logos, and brand marks | Not licensed for reuse | [TRADEMARK.md](https://github.com/neon1llc/.github/blob/main/TRADEMARK.md) |
 
 Required credit on every copy: "© neon1 LLC (neon1.tech)". Keep the `NOTICE` file with every copy.
