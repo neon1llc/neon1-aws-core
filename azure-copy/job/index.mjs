@@ -4,7 +4,6 @@ import { gzipSync, gunzipSync } from 'node:zlib';
 import { DynamoDBClient, DescribeTableCommand, ExportTableToPointInTimeCommand, DescribeExportCommand } from '@aws-sdk/client-dynamodb';
 import { S3Client, ListObjectsV2Command, GetObjectCommand, GetObjectTaggingCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
 import { CloudWatchLogsClient, paginateFilterLogEvents } from '@aws-sdk/client-cloudwatch-logs';
-import { CloudWatchClient, PutMetricDataCommand } from '@aws-sdk/client-cloudwatch';
 import { seal, scrub, sha256, blobName, bundler, skipReason } from './lib.mjs';
 import { signIn, put } from './azure.mjs';
 
@@ -125,8 +124,8 @@ async function copyData(context, send, day) {
 
 async function copyLogs(send, day) {
   const files = [];
-  // Fourteen days for a run every six, so one failed run loses nothing
-  const startTime = Date.now() - 14 * 24 * 3600 * 1000;
+  // Production reads fourteen days for a run every six, so one failed run loses nothing
+  const startTime = Date.now() - Number(env.LOG_WINDOW_DAYS) * 24 * 3600 * 1000;
   for (const logGroupName of env.LOG_GROUPS.split(',')) {
     const lines = [];
     for await (const page of paginateFilterLogEvents({ client: logs }, { logGroupName, startTime })) {
@@ -143,6 +142,17 @@ async function copyLogs(send, day) {
   return { files };
 }
 
+// Tells Healthchecks, outside AWS, that this copy landed; it emails when one is late. A failed ping never fails a copy
+async function ping(url) {
+  if (!url) return;
+  try {
+    const res = await fetch(url, { method: 'POST', signal: AbortSignal.timeout(10_000) });
+    if (!res.ok) console.error(`Healthchecks ping refused: ${res.status}`);
+  } catch (error) {
+    console.error(`Healthchecks ping failed: ${error.name}`);
+  }
+}
+
 export async function handler({ kind }, context) {
   if (kind !== 'data' && kind !== 'logs') throw new Error('kind must be data or logs');
   const token = await signIn({ tenant: env.AZURE_TENANT_ID, clientId: env.AZURE_CLIENT_ID });
@@ -157,10 +167,8 @@ export async function handler({ kind }, context) {
   // Written last: a copy without its manifest is incomplete
   await write(`${kind}/${day}/manifest.json.age`, Buffer.from(JSON.stringify({ kind, started, ...result })));
 
-  await new CloudWatchClient({}).send(new PutMetricDataCommand({
-    Namespace: 'AzureCopy', MetricData: [{ MetricName: 'Succeeded', Dimensions: [{ Name: 'Kind', Value: kind }, { Name: 'Env', Value: env.ENVIRONMENT }], Value: 1 }],
-  }));
   const done = { kind, files: result.files.length, bytes: result.files.reduce((sum, file) => sum + file.size, 0), skipped: result.skipped?.length ?? 0 };
   console.log(JSON.stringify(done));
+  await ping(kind === 'data' ? env.PING_DATA : env.PING_LOGS);
   return done;
 }

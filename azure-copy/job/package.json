@@ -3,7 +3,6 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@aws-sdk/client-cloudwatch": "^3",
     "@aws-sdk/client-cloudwatch-logs": "^3",
     "@aws-sdk/client-dynamodb": "^3",
     "@aws-sdk/client-s3": "^3",

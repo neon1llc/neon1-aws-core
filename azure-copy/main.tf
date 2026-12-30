@@ -1,11 +1,10 @@
-# azure-copy/main.tf - The AWS side: the job, its role, its schedules, and an alarm when a copy is missed.
+# azure-copy/main.tf - The AWS side: the job, its role, and its schedules. A late copy is reported by Healthchecks, outside AWS.
 
 locals {
   name    = "neon1-azure-copy-${var.env}"
   table   = "arn:aws:dynamodb:us-east-1:${var.expected_account_id}:table/1neon-${var.env}"
   buckets = ["neon1-1neon-docs-${var.env}", "neon1-1neon-records-${var.env}"]
   groups  = [for name in var.log_groups : "arn:aws:logs:us-east-1:${var.expected_account_id}:log-group:${name}:*"]
-  alerts  = "arn:aws:sns:us-east-1:${var.expected_account_id}:neon1-admin-prod-alerts"
 }
 
 
@@ -100,13 +99,6 @@ resource "aws_iam_role_policy" "job" {
         Resource = flatten([for b in local.buckets : ["arn:aws:s3:::${b}", "arn:aws:s3:::${b}/*"]])
       },
       { Sid = "ReadChosenLogs", Effect = "Allow", Action = "logs:FilterLogEvents", Resource = local.groups },
-      {
-        Sid       = "ReportSuccess"
-        Effect    = "Allow"
-        Action    = "cloudwatch:PutMetricData"
-        Resource  = "*"
-        Condition = { StringEquals = { "cloudwatch:namespace" = "AzureCopy" } }
-      },
       { Sid = "OwnLogs", Effect = "Allow", Action = ["logs:CreateLogStream", "logs:PutLogEvents"], Resource = "${aws_cloudwatch_log_group.job.arn}:*" },
     ]
   })
@@ -135,11 +127,14 @@ resource "aws_lambda_function" "job" {
   filename         = data.archive_file.job.output_path
   source_code_hash = data.archive_file.job.output_base64sha256
   timeout          = 900
-  memory_size      = 3008
+  memory_size      = var.memory
 
   environment {
     variables = {
       ENVIRONMENT     = var.env
+      PING_DATA       = var.ping_data
+      PING_LOGS       = var.ping_logs
+      LOG_WINDOW_DAYS = var.log_window_days
       TABLE_ARN       = local.table
       STAGING_BUCKET  = aws_s3_bucket.staging.id
       FILE_BUCKETS    = join(",", local.buckets)
@@ -155,14 +150,14 @@ resource "aws_lambda_function" "job" {
 }
 
 
-# A failed run is not repeated: a repeat would leave a second locked part-copy. The alarm reports a missed copy
+# A failed run is not repeated: a repeat would leave a second locked part-copy. Healthchecks reports a missed copy
 resource "aws_lambda_function_event_invoke_config" "job" {
   function_name          = aws_lambda_function.job.function_name
   maximum_retry_attempts = 0
 }
 
 
-# Logs run every six days: each run reads fourteen, and an alarm can look back seven at most
+# Logs run every six days
 resource "aws_iam_role" "schedule" {
   name = "${local.name}-schedule"
 
@@ -198,35 +193,6 @@ resource "aws_scheduler_schedule" "job" {
 
     retry_policy {
       maximum_retry_attempts = 2
-    }
-  }
-}
-
-resource "aws_cloudwatch_metric_alarm" "missed" {
-  for_each            = { data = var.data_alarm_days, logs = 7 }
-  alarm_name          = "${local.name}-${each.key}-missed"
-  alarm_description   = "No successful ${each.key} copy to Azure in ${each.value} days (${var.env})."
-  evaluation_periods  = each.value
-  comparison_operator = "LessThanThreshold"
-  threshold           = 1
-  treat_missing_data  = "breaching"
-  alarm_actions       = [local.alerts]
-
-  # A day with no success counts as zero, so an older success can't stand in for it
-  metric_query {
-    id          = "filled"
-    expression  = "FILL(copies, 0)"
-    return_data = true
-  }
-
-  metric_query {
-    id = "copies"
-    metric {
-      namespace   = "AzureCopy"
-      metric_name = "Succeeded"
-      dimensions  = { Kind = each.key, Env = var.env }
-      stat        = "Sum"
-      period      = 86400
     }
   }
 }

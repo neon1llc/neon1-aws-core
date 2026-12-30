@@ -62,8 +62,26 @@ variable "data_schedule" {
   type = string
 }
 
-variable "data_alarm_days" {
-  type = number
+variable "memory" {
+  type    = number
+  default = 3008
+}
+
+variable "log_window_days" {
+  description = "How far back each log copy reads."
+  type        = number
+}
+
+variable "ping_data" {
+  description = "Healthchecks ping address for data copies. Kept in the untracked tfvars."
+  type        = string
+  sensitive   = true
+}
+
+variable "ping_logs" {
+  description = "Healthchecks ping address for log copies."
+  type        = string
+  sensitive   = true
 }
 
 variable "budget_start" {

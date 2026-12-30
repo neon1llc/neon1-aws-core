@@ -45,3 +45,25 @@ variable "locked" {
   type        = bool
   default     = false
 }
+
+variable "ping_data" {
+  description = "Healthchecks ping address for data copies: every day, 6 hours grace."
+  type        = string
+  sensitive   = true
+
+  validation {
+    condition     = startswith(var.ping_data, "https://")
+    error_message = "ping_data must be the Healthchecks ping address."
+  }
+}
+
+variable "ping_logs" {
+  description = "Healthchecks ping address for log copies: every 6 days, 1 day grace."
+  type        = string
+  sensitive   = true
+
+  validation {
+    condition     = startswith(var.ping_logs, "https://")
+    error_message = "ping_logs must be the Healthchecks ping address."
+  }
+}

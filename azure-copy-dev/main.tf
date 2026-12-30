@@ -23,8 +23,11 @@ module "copy" {
   locked              = false
   log_days            = 90
   data_schedule       = "rate(6 days)"
-  data_alarm_days     = 7
-  budget_start        = "2026-12-01T00:00:00Z"
+  # Shorter than production's: a full window took 790 of the job's 900 seconds here
+  log_window_days = 8
+  ping_data       = var.ping_data
+  ping_logs       = var.ping_logs
+  budget_start    = "2026-12-01T00:00:00Z"
 }
 
 

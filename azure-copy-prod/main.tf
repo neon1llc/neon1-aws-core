@@ -19,8 +19,12 @@ module "copy" {
   log_groups      = ["/aws/lambda/1neon-prod-api", "/aws/apigateway/1neon-prod"]
   locked          = var.locked
   data_schedule   = "rate(1 day)"
-  data_alarm_days = 2
-  budget_start    = var.budget_start
+  log_window_days = 14
+  ping_data       = var.ping_data
+  ping_logs       = var.ping_logs
+  # Production's data is a few megabytes; a copy that outgrows this fails and is reported
+  memory       = 512
+  budget_start = var.budget_start
   # A file can hold events up to fourteen days older than itself, and the policy keeps server logs 90 days
   log_days = 75
 }

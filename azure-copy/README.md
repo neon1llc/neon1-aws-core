@@ -21,7 +21,9 @@ terraform apply -target=module.copy.azurerm_consumption_budget_resource_group.co
 terraform apply
 ```
 
-The variables with no default go in an untracked `terraform.tfvars`.
+The variables with no default go in an untracked `terraform.tfvars`. That includes two Healthchecks ping addresses
+per environment: production data daily with 6 hours' grace, and logs (and dev data) every 6 days with 1 day's grace.
+Healthchecks emails when a copy is late.
 
 Production's recovery key is made with `./recovery-key.sh`, which keeps it in Bitwarden and on paper only.
 

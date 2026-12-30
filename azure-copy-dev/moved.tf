@@ -51,11 +51,6 @@ moved {
 }
 
 moved {
-  from = aws_cloudwatch_metric_alarm.missed
-  to   = module.copy.aws_cloudwatch_metric_alarm.missed
-}
-
-moved {
   from = azurerm_resource_group.copy
   to   = module.copy.azurerm_resource_group.copy
 }
