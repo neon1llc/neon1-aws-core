@@ -71,7 +71,8 @@ data "aws_cognito_user_pools" "portal_prod" {
 locals {
   signin_changes = [
     "UpdateUserPool", "DeleteUserPool", "SetUserPoolMfaConfig", "CreateUserPoolClient", "UpdateUserPoolClient", "DeleteUserPoolClient",
-    "CreateIdentityProvider", "UpdateIdentityProvider", "AdminSetUserPassword", "AdminUpdateUserAttributes",
+    "CreateIdentityProvider", "UpdateIdentityProvider", "DeleteIdentityProvider", "AdminLinkProviderForUser",
+    "AdminSetUserPassword", "AdminUpdateUserAttributes",
   ]
 }
 

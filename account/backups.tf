@@ -71,10 +71,11 @@ resource "aws_lambda_permission" "backup_failed" {
 
 
 # A plan or selection that is gone starts no job, so nothing fails and the rule above stays quiet. The daily run finishes by
-# 7 AM Eastern, so 30 hours with none finished means a day was missed
+# 7 AM Eastern, so 30 hours with none finished means a day was missed. CloudWatch looks back a little further than that when
+# hours are empty, so the notice can come some hours later
 resource "aws_cloudwatch_metric_alarm" "backup_missing" {
   alarm_name          = "neon1-backup-missing"
-  alarm_description   = "No backup has finished in the vault neon1-backup for 30 hours. Check that its plan and selection are still there."
+  alarm_description   = "No backup has finished in the vault neon1-backup for more than a day. Check that its plan and selection are still there."
   namespace           = "AWS/Backup"
   metric_name         = "NumberOfBackupJobsCompleted"
   dimensions          = { BackupVaultName = "neon1-backup" }
