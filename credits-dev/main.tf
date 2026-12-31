@@ -1,4 +1,4 @@
-# credits-dev/main.tf - The one AI-credit ledger for dev, shared by Bright, 1NEON and admin (@neon1llc/credits).
+# credits-dev/main.tf - The one AI-credit ledger for dev, shared by 1NEON and admin (@neon1llc/credits).
 # Entries are append-only and keyed by the neon1 account id (the Cognito sub), so one balance spans every portal.
 # Each portal's API role is granted this table in its own stack; this stack only creates the table.
 

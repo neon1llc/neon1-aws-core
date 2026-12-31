@@ -22,8 +22,8 @@ const SIM_FILES = /^\/bright\/sims\/[\w-]+\/[\w.-]+\.(js|css)$/;
 const BRANCH = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
 
-// The two exact paths Stripe may POST to without a cookie
-const WEBHOOKS = /^\/(1NEON\/api\/billing\/stripe|bright\/api\/credits\/webhook)$/;
+// The one path Stripe may POST to without a cookie
+const WEBHOOK = "/1NEON/api/billing/stripe";
 
 
 // The cookie-signing key from the store, or "" (which keeps everything closed)
@@ -112,8 +112,7 @@ async function handler(event) {
   const now = Math.floor(Date.now() / 1000);
   const host = request.headers.host ? request.headers.host.value : "";
   // Stripe's test-mode webhook has no cookie; 1NEON checks its signature, so only this exact POST skips the gate
-  // Bright's AI-credit webhook is the same: its handler refuses a bad signature before doing anything
-  if (WEBHOOKS.test(uri) && request.method === "POST") return request;
+  if (uri === WEBHOOK && request.method === "POST") return request;
   if (key.length < 32 || !signedIn(request, key, now)) {
     if (PAGE_FILES.test(uri)) return siteHandler(event);
     // bright's sims run in a sandbox with an origin of their own, so their scripts are asked for without the cookie
