@@ -10,12 +10,18 @@ import vm from "node:vm";
 // What the fake key value store answers for "release": a value, or an Error to throw like a failed read
 const store = { release: "0123456789ab" };
 
+/** A function's code as Terraform sends it (local.comment_lines in site/maintenance.tf): without whole-line comments and empty lines.
+ * Every fixture below runs on this, so a comment that wasn't one (say, inside a string that spans lines) fails here first */
+function sent(name) {
+  return readFileSync(new URL(`../${name}`, import.meta.url), "utf8").replace(/^[ \t]*(\/\/.*)?\n/gm, "");
+}
+
 /** The file's handler, loaded the way CloudFront runs a function: a script with a global handler.
  * The runtime's `import cf from 'cloudfront'` is replaced by a fake whose store reads `store` */
 function load(name) {
   const cf = { kvs: () => ({ get: async (key) => { const v = store[key]; if (v instanceof Error) throw v; if (v === undefined) throw new Error("not found"); return v; } }) };
   const ctx = { cf };
-  const code = readFileSync(new URL(`../${name}`, import.meta.url), "utf8").replace(/^import cf from 'cloudfront';$/m, "");
+  const code = sent(name).replace(/^import cf from 'cloudfront';$/m, "");
   vm.runInNewContext(code, ctx);
   return ctx.handler;
 }
@@ -599,9 +605,10 @@ test("maintenance on in dev's store: the same switch closes a product on dev, be
   } finally { delete devStore["maintenance:1NEON"]; delete devStore["maintenance:neo"]; delete devStore["maintenance:bright"]; }
 });
 
-test("every router fits CloudFront's 10 KB as Terraform sends it, without whole-line comments and empty lines", () => {
-  for (const name of ["site-router", "portal-router", "bright-router", "standby-guard"]) {
-    const code = readFileSync(new URL(`../${name}.js`, import.meta.url), "utf8").replace(/^[ \t]*(\/\/.*)?\n/gm, "");
-    assert.ok(Buffer.byteLength(code) <= 10240, name);
+test("every router leaves room under CloudFront's 10 KB limit for an urgent fix", () => {
+  // CloudFront refuses a function over 10,240 bytes at apply time. Stopping at 9 KB here leaves a kilobyte for the fix made in a hurry
+  for (const name of ["site-router.js", "portal-router.js", "bright-router.js", "standby-guard.js"]) {
+    const size = Buffer.byteLength(sent(name));
+    assert.ok(size <= 9216, `${name} is ${size} bytes as sent; trim it under 9,216`);
   }
 });
