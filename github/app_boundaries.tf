@@ -50,7 +50,7 @@ data "aws_iam_policy_document" "boundary_bright" {
   statement {
     sid       = "OwnSecrets"
     actions   = ["ssm:GetParameters"]
-    resources = [for name in ["origin_secret", "doc_token_secret", "signing_key", "livekit_url", "livekit_api_key", "livekit_api_secret"] : "arn:aws:ssm:us-east-1:${local.account}:parameter/bright/${each.key}/${name}"]
+    resources = [for name in ["origin_secret", "doc_token_secret", "signing_key", "livekit_url", "livekit_api_key", "livekit_api_secret", "request_signs"] : "arn:aws:ssm:us-east-1:${local.account}:parameter/bright/${each.key}/${name}"]
   }
 
   # Stripe: bright's own keys in production, 1NEON's test keys on dev

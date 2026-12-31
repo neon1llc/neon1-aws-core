@@ -175,6 +175,13 @@ data "aws_iam_policy_document" "boundary_chat" {
     resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/${local.chat_prefix}", "arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-chat-dev"]
   }
 
+  # One setting of its own, and none of the others
+  statement {
+    sid       = "RequestSigns"
+    actions   = ["ssm:GetParameter"]
+    resources = [for env in ["prod", "dev"] : "arn:aws:ssm:us-east-1:${local.account}:parameter/neon1-chat/${env}/request_signs"]
+  }
+
   # Neo's human check (neon1-verify), this one function only. Dev's ceiling replaces this statement with its own
   statement {
     sid       = "Verify"
@@ -207,6 +214,13 @@ data "aws_iam_policy_document" "boundary_chat_dev" {
     sid       = "Counters"
     actions   = ["dynamodb:UpdateItem"]
     resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-chat-dev"]
+  }
+
+  # One setting of its own, and none of the others
+  statement {
+    sid       = "RequestSigns"
+    actions   = ["ssm:GetParameter"]
+    resources = ["arn:aws:ssm:us-east-1:${local.account}:parameter/neon1-chat/dev/request_signs"]
   }
 
   # Neo's human check (neon1-verify), this one function only
@@ -264,7 +278,7 @@ data "aws_iam_policy_document" "boundary_amplify_dev" {
   statement {
     sid       = "Secrets"
     actions   = ["ssm:GetParameter", "ssm:GetParameters"]
-    resources = [for name in ["origin-secret", "device-key"] : "arn:aws:ssm:us-east-1:${local.account}:parameter/neon1-amplify/dev/${name}"]
+    resources = [for name in ["origin-secret", "device-key", "request_signs"] : "arn:aws:ssm:us-east-1:${local.account}:parameter/neon1-amplify/dev/${name}"]
   }
 
   statement {

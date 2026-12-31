@@ -33,7 +33,10 @@ resource "aws_cloudfront_origin_request_policy" "chat_dev" {
   headers_config {
     header_behavior = "whitelist"
     headers {
-      items = ["content-type", "sec-fetch-site", "user-agent", "CloudFront-Viewer-Address"]
+      items = [
+        "accept-language", "content-type", "origin", "sec-ch-ua", "sec-fetch-site", "user-agent",
+        "CloudFront-Viewer-Address", "CloudFront-Viewer-ASN", "CloudFront-Viewer-JA4-Fingerprint",
+      ]
     }
   }
 

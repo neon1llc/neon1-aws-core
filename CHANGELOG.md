@@ -5,6 +5,8 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 ## v0.20.0 - 2027-01-01
 
 - Going back to a release is no longer stopped by a new advisory about the build tools: it warns and goes on (`scripts/audit.sh`). Any other deploy still stops, and every other check still applies.
+- `site/`, `edge-dev/`: Neo's route passes on five more request headers. It is never cached, so nothing about caching changes.
+- `github/`: bright, Neo, and dev Amplify may read their own `request_signs` setting.
 - `site/`, `edge-dev/`: Neo's route passes the browser's name on, as 1NEON's does.
 - `account/`: a new role that machines outside AWS may use is emailed, and the watch over the alert rules is a rule of its own. Both are kept simple enough for EventBridge, which refuses a complex rule only when it is made.
 - `account/`: two alarms for too much bounced mail or too many spam complaints, long before AWS would pause sending, went live with v0.19.0 and were left off its list.
