@@ -28,14 +28,6 @@ data "aws_iam_policy_document" "boundary_portal" {
     resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/${local.portal_prefix}/stream/*"]
   }
 
-  # The shared AI credit ledger (one table per stage, neon1-credits-<stage>): reads, and appends of entries. It is shared with
-  # admin, so one account has one balance; 1NEON's Neo and Trin charge it. No table management
-  statement {
-    sid       = "Credits"
-    actions   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:Query"]
-    resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-credits-*", "arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-credits-*/index/*"]
-  }
-
   # Who may not sign up, shared with Bright and admin: read at sign-up, and review requests written
   statement {
     sid       = "SignupGuard"
@@ -189,7 +181,7 @@ resource "aws_iam_policy" "boundary_chat" {
   policy      = data.aws_iam_policy_document.boundary_chat.json
 }
 
-# Dev Neo's own ceiling: the same, plus the human check and the credit ledger. The shared one above also holds production
+# Dev Neo's own ceiling: the same, plus the human check. The shared one above also holds production
 data "aws_iam_policy_document" "boundary_chat_dev" {
   source_policy_documents = [data.aws_iam_policy_document.boundary_chat.json]
 
@@ -198,13 +190,6 @@ data "aws_iam_policy_document" "boundary_chat_dev" {
     sid       = "Verify"
     actions   = ["lambda:InvokeFunction"]
     resources = ["arn:aws:lambda:us-east-1:${local.account}:function:neon1-verify-dev"]
-  }
-
-  # Neo's own use, one line per answer appended to dev's credit ledger. It can't read the ledger
-  statement {
-    sid       = "Ledger"
-    actions   = ["dynamodb:PutItem"]
-    resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-credits-dev"]
   }
 }
 

@@ -23,21 +23,19 @@ variable "month_alert_usd" {
   default     = { default = 5, "2026-12" = 60, "2027-01" = 30 }
 }
 
-# Replays and deploys are parts of dev's $5 month; evals and free AI are parts of the $25 Bedrock month
+# Replays and deploys are parts of dev's $5 month; evals are part of the $25 Bedrock month
 variable "budgets" {
-  description = "Dollars a month for each kind of spending, by month, with a default. `pool` is counted in the credit ledger; `urgent` lets a job marked urgent past the limit."
+  description = "Dollars a month for each kind of spending, by month, with a default. `urgent` lets a job marked urgent past the limit."
   type = map(object({
     name   = string
     stops  = string
     limit  = map(number)
     dev    = optional(bool, false)
-    pool   = optional(bool, false)
     urgent = optional(bool, false)
   }))
   default = {
     replays = { name = "Test replays", stops = "Replays and bulk seeding on dev", limit = { default = 1.5 }, dev = true }
     evals   = { name = "AI evals", stops = "Evaluation runs", limit = { default = 3, "2026-12" = 5.54 } }
-    free-ai = { name = "Free AI use", stops = "AI on the free allowance; paid credit keeps working", limit = { default = 15 }, pool = true }
     deploys = { name = "Dev deploys", stops = "Dev deploys not marked urgent", limit = { default = 2.5, "2026-12" = 10, "2027-01" = 15 }, dev = true, urgent = true }
   }
 }

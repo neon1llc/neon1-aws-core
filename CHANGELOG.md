@@ -4,6 +4,7 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 ## Unreleased
 
+- `github/`, `dev-guard/`: AI credit is gone from 1NEON, bright, and Neo, so no app's role may touch its ledger and the free AI budget is no longer counted. The dev table and its rows stay. Apply after the 1NEON, admin, and Neo releases that stop using it. Not applied.
 - `edge-dev/`: the dev gate lets only 1NEON's Stripe webhook past without the cookie. bright's is gone with its AI credit; apply after bright's release that removes it. Not applied.
 - `edge-dev/`, `dev-guard/`: development may spend $30 in January 2027, $15 of it on deploys. February goes back to $5 and $2.50.
 - `site/`, `edge-dev/`: any of the site, 1NEON, Neo, and bright can be put under maintenance with no deploy: `scripts/maintenance.sh dev|prod PRODUCT on until=…` sends its pages to /maintenance/PRODUCT/ and answers its API with 503, and `off` opens it. Every router function now leaves comments out, to stay under CloudFront's 10 KB. Not applied.

@@ -1,6 +1,6 @@
 # Credits dev stack
 
-The `credits-dev/` stack creates `neon1-credits-dev`, the append-only AI-credit ledger that 1NEON and admin share through `@neon1llc/credits`. Entries are keyed by the neon1 account id, so one balance covers every portal. Each portal grants its own API role access to this table in its own stack.
+The `credits-dev/` stack keeps `neon1-credits-dev`, the ledger of dev's AI credit. AI credit was removed from bright and 1NEON, so no portal reads or writes it. The table and its rows stay until Pradeep says to delete them. `dev-guard`'s test role still reads the table's status to prove a stop works.
 
 ```sh
 export AWS_PROFILE=neon1
