@@ -19,7 +19,7 @@ Sign-in runs in `site/functions/dev-auth.mjs`, a Lambda@Edge origin-request func
 
 Access is the `dev-access` group. `make dev-allow EMAIL=...` in neon1-site adds someone, creating their dev account if needed. They can then add a passkey in 1NEON dev. Removing someone from the group stops new sign-ins. Run `make dev-signout` too to sign out their devices at once.
 
-`/__preview?b=<branch>` shows a branch preview, `/__preview` goes back to the dev release, and `/__signout` signs this device out.
+`/__preview?b=<branch>` shows a branch preview. `/__preview` alone says which build this device gets and lists the previews. `/__refresh` drops any preview and the browser's cache and reopens the newest dev. `/__signout` signs this device out.
 
 ## Store keys
 
