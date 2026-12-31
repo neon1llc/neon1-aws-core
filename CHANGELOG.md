@@ -4,6 +4,8 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 ## v0.20.0 - 2027-01-01
 
+- Going back to a release is no longer stopped by a new advisory about the build tools: it warns and goes on (`scripts/audit.sh`). Any other deploy still stops, and every other check still applies.
+- `site/`, `edge-dev/`: Neo's route passes the browser's name on, as 1NEON's does.
 - The router tests run on the code CloudFront is sent, and stop any router at 9 KB, so an urgent fix still fits under its 10 KB limit.
 - Going back is faster: `scripts/edge-functions.sh` saves the live CloudFront Functions before an apply and restores them with AWS alone.
 - `account/`: an alert the uptime or cost function couldn't pass on is kept in a queue for 14 days. Changing an alert rule or where it sends is emailed, and removing a rule's target now is too (that call names the rule differently, so it was never matched). More sign-in changes are emailed: a password reset by an administrator, a changed sign-in address, and changed risk settings, groups, or attributes. So is a new role for machines outside AWS.

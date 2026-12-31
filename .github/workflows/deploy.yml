@@ -47,7 +47,10 @@ jobs:
         with:
           terraform_version: 1.16.0
           terraform_wrapper: false
-      - run: make check
+      # Every check stops a deploy. Going back is let past one, a flaw in the build tools, with a warning (scripts/audit.sh)
+      - env:
+          ROLLBACK: ${{ inputs.rollback }}
+        run: make check
 
   ship:
     needs: build
