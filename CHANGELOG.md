@@ -2,7 +2,7 @@
 
 neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH` until the first complete release, v1.0.0 (see neon1's [versioning standard](https://neon1.tech/knowledge/standards/versioning/)). Each release is tagged on the commit that was applied, once every stack's run has passed.
 
-## Unreleased
+## v0.20.0 - 2027-01-01
 
 - The router tests run on the code CloudFront is sent, and stop any router at 9 KB, so an urgent fix still fits under its 10 KB limit.
 - Going back is faster: `scripts/edge-functions.sh` saves the live CloudFront Functions before an apply and restores them with AWS alone.
