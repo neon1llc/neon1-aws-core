@@ -201,7 +201,7 @@ test("dev: only Stripe's exact webhook POST passes without the cookie", async ()
 
 test("dev: a stranger gets neon1.tech's not-found page, and only the files it loads", async () => {
   const page = (await site(event("/nope"))).body.data;
-  for (const uri of ["/", "/blog/", "/1NEON/", "/1NEON/api/me", "/__preview"]) assert.equal((await dev(devEvent(uri))).body.data, page, uri);
+  for (const uri of ["/", "/blog/", "/1NEON/", "/1NEON/api/me", "/__preview", "/__refresh", "/media/dev.html"]) assert.equal((await dev(devEvent(uri))).body.data, page, uri);
   for (const uri of ["/shared/neon1.css", "/shared/pairs.css", "/shared/not-found.css", "/shared/not-found.js", "/shared/rain.js", "/shared/sea.js", "/shared/site-frame.js", "/shared/pause-banner.mjs", ...["gear", "look", "pairs", "prefs", "privacy-state", "settings"].map((f) => `/shared/ui/${f}.js`)]) assert.equal((await dev(devEvent(uri))).uri, "/releases/aaaaaaaaaaaa" + uri, uri);
   assert.equal((await dev(devEvent("/fonts/figtree-latin-wght-normal.woff2"))).uri, "/fonts/figtree-latin-wght-normal.woff2");
   // Home-screen bookmarks fetch the touch icon without the dev cookie
@@ -240,8 +240,13 @@ test("dev: a branch preview cookie picks that branch's release, and falls back t
   assert.equal((await dev(devEvent("/", { cookies: { n1dev, n1preview: "feat-x" } }))).uri, "/releases/bbbbbbbbbbbb/index.html");
   assert.equal((await dev(devEvent("/", { cookies: { n1dev, n1preview: "gone" } }))).uri, "/releases/aaaaaaaaaaaa/index.html");
   assert.equal((await dev(devEvent("/", { cookies: { n1dev, n1preview: "../x" } }))).uri, "/releases/aaaaaaaaaaaa/index.html");
-  const back = await dev(devEvent("/__preview", { cookies: { n1dev } }));
-  assert.match(back.cookies.n1preview.attributes, /Max-Age=0/);
+  const status = await dev(devEvent("/__preview", { cookies: { n1dev, n1preview: "feat-x" } }));
+  assert.equal(status.uri, "/media/dev.html");
+  const fresh = await dev(devEvent("/__refresh", { cookies: { n1dev, n1preview: "feat-x" } }));
+  assert.match(fresh.cookies.n1preview.attributes, /Max-Age=0/);
+  assert.equal(fresh.cookies.n1dev, undefined);
+  assert.equal(fresh.headers.location.value, "/media/dev.html?fresh");
+  assert.equal(fresh.headers["clear-site-data"].value, '"cache"');
   const out = await dev(devEvent("/__signout", { cookies: { n1dev } }));
   assert.match(out.cookies.n1dev.attributes, /Max-Age=0/);
 });

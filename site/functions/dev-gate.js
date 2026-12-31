@@ -132,11 +132,21 @@ async function handler(event) {
     return go("https://" + SB_DEV + "/__in?t=" + pass(key, now + 60, mine));
   }
 
-  // Sign out, and pick or drop a branch preview (a session cookie; /__preview alone goes back to dev)
+  // Sign out, and pick a branch preview (a session cookie). /__preview alone shows which build this device gets
+  // (the page neon1-site's deploy.py puts at /media/dev.html); /__refresh drops the preview and the browser's
+  // cache, then that page opens the newest dev
   if (uri === "/__signout") return home(GATE, "", "");
   if (uri === "/__preview") {
     var b = param(request, "b");
-    return home(PREVIEW, BRANCH.test(b) ? b : "", "");
+    if (b) return home(PREVIEW, BRANCH.test(b) ? b : "", "");
+    request.uri = "/media/dev.html";
+    return request;
+  }
+  if (uri === "/__refresh") {
+    var r = home(PREVIEW, "", "");
+    r.headers.location.value = "/media/dev.html?fresh";
+    r.headers["clear-site-data"] = { value: '"cache"' };
+    return r;
   }
 
   // Bright: its API (edge-dev's /bright/api/* behavior) and its app under bright/ in the dev bucket.
