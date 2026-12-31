@@ -43,6 +43,14 @@ run "bodies" {
     error_message = "Development shows development only."
   }
   assert {
+    condition     = !strcontains(aws_cloudwatch_dashboard.this["development"].dashboard_body, "Errors the apps logged") && strcontains(aws_cloudwatch_dashboard.this["production"].dashboard_body, "Errors the apps logged")
+    error_message = "A graph that only production can fill stays off development."
+  }
+  assert {
+    condition     = strcontains(aws_cloudwatch_dashboard.this["development"].dashboard_body, "PROP('Dim.TopicName')")
+    error_message = "AWS's metrics are labelled by resource name."
+  }
+  assert {
     condition     = alltrue([for d in aws_cloudwatch_dashboard.this : length(jsondecode(d.dashboard_body).widgets) <= 500])
     error_message = "CloudWatch takes at most 500 widgets."
   }

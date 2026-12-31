@@ -11,14 +11,15 @@ locals {
     development = { filter = "dev", is_dev = true }
   }
 
-  # Metrics neon1's own code and log filters publish. A new one needs one line here
+  # Metrics neon1's own code and log filters publish. A new one needs one line here. Set in_dev = false where only
+  # production has the log filter, or the development graph would stay empty
   own_metrics = [
-    { title = "Errors the apps logged", schema = "{1NEON}", match = "(LoggedErrors OR MoneyErrors OR PagesCrashed)", stat = "Sum" },
-    { title = "1NEON sign-in and access refusals", schema = "{1NEON,Env}", match = "(MetricName=\"SignInFailed\" OR MetricName=\"RequestDenied\" OR MetricName=\"InspectionOpened\")", stat = "Sum" },
-    { title = "1NEON outbox and timed passes", schema = "{1NEON,Env}", match = "(MetricName=\"OutboxFailed\" OR MetricName=\"TimedStepsNotRun\")", stat = "Sum" },
-    { title = "1NEON oldest waiting message (seconds)", schema = "{1NEON,Env}", match = "MetricName=\"OutboxOldestAgeSec\"", stat = "Maximum" },
-    { title = "bright pages crashed", schema = "{bright}", match = "PagesCrashed", stat = "Sum" },
-    { title = "Neo failures and daily cap", schema = "{neon1-chat}", match = "(Failures OR CapReached)", stat = "Sum" },
+    { title = "Errors the apps logged", in_dev = false, schema = "{1NEON}", match = "(LoggedErrors OR MoneyErrors OR PagesCrashed)", stat = "Sum" },
+    { title = "1NEON sign-in and access refusals", in_dev = true, schema = "{1NEON,Env}", match = "(MetricName=\"SignInFailed\" OR MetricName=\"RequestDenied\" OR MetricName=\"InspectionOpened\")", stat = "Sum" },
+    { title = "1NEON outbox and timed passes", in_dev = true, schema = "{1NEON,Env}", match = "(MetricName=\"OutboxFailed\" OR MetricName=\"TimedStepsNotRun\")", stat = "Sum" },
+    { title = "1NEON oldest waiting message (seconds)", in_dev = true, schema = "{1NEON,Env}", match = "MetricName=\"OutboxOldestAgeSec\"", stat = "Maximum" },
+    { title = "bright pages crashed", in_dev = false, schema = "{bright}", match = "PagesCrashed", stat = "Sum" },
+    { title = "Neo failures and daily cap", in_dev = false, schema = "{neon1-chat}", match = "(Failures OR CapReached)", stat = "Sum" },
   ]
 
   # One graph per line: the ten largest series of one metric across every resource of that kind
@@ -60,11 +61,17 @@ locals {
       stat                                 = metric == "Requests" ? "Sum" : "Average"
       metrics                              = [for site, id in local.distributions[env] : ["AWS/CloudFront", metric, "DistributionId", id, "Region", "Global", { label = site }]]
     } if length(local.distributions[env]) > 0],
-    [for g in concat(local.service_graphs, local.own_metrics) : {
+    # AWS's metrics are labelled by resource name. Otherwise a lone series shows only the metric's name
+    [for g in concat(
+      [for s in local.service_graphs : merge(s, {
+        names = { label = join(" ", [for d in slice(split(",", trim(s.schema, "{}")), 1, length(split(",", s.schema))) : "$${PROP('Dim.${d}')}"]) }
+      })],
+      [for s in local.own_metrics : merge(s, { names = {} }) if !e.is_dev || s.in_dev],
+      ) : {
       title = g.title, stat = g.stat
       metrics = [
         [{ expression = "SEARCH('${g.schema} ${g.match} ${e.filter}', '${g.stat}')", id = "all", visible = false }],
-        [{ expression = "SORT(all, ${g.stat == "Sum" ? "SUM" : "MAX"}, DESC, 10)", id = "top" }],
+        [merge({ expression = "SORT(all, ${g.stat == "Sum" ? "SUM" : "MAX"}, DESC, 10)", id = "top" }, g.names)],
       ]
     }],
   ) }

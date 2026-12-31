@@ -12,7 +12,7 @@ To apply development alone: `terraform -chdir=dashboards plan -var expected_acco
 
 ## What appears by itself
 
-Functions, tables, queues, topics, rules, workflows, HTTP APIs, distributions, buckets, user pools, and log groups. A name with the word `dev` is development; every other name is production. A new metric of neon1's own needs one line in `own_metrics`.
+Functions, tables, queues, topics, rules, workflows, HTTP APIs, distributions, buckets, user pools, and log groups. A name with the word `dev` is development; every other name is production. A new metric of neon1's own needs one line in `own_metrics`. Logged errors, bright page crashes, and Neo failures are graphed for production only: development has no log filters for them.
 
 The cost and security dashboard covers the whole account, development included.
 
