@@ -274,6 +274,12 @@ run "new_ways_in_and_missing_backups_are_emailed" {
     error_message = "The keeper rule must hold every sign-in change and both of its open trusts, within EventBridge's pattern size."
   }
 
+  # AWS refuses a longer pattern at apply time, not in a plan
+  assert {
+    condition     = alltrue([for rule in local.security_rules : length(jsonencode(rule)) <= 2048])
+    error_message = "Each security rule must fit EventBridge's 2,048 characters. Split one that doesn't."
+  }
+
   assert {
     condition = alltrue([
       aws_cloudwatch_metric_alarm.backup_missing.namespace == "AWS/Backup",
