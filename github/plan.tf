@@ -97,7 +97,7 @@ locals {
   # Each stack's state path, which isn't always its folder's name. backup-account isn't here: planning it means
   # stepping into the backup account, which only the full administrator can do
   plan_stacks = [
-    "access-logs", "account", "catchall", "credits/dev", "dev-guard", "dns", "edge-dev", "github",
+    "access-logs", "account", "catchall", "credits/dev", "dashboards", "dev-guard", "dns", "edge-dev", "github",
     "signup-guard/dev", "signup-guard/prod", "site", "tally", "tools",
   ]
   plan_parameters = concat(

@@ -96,6 +96,8 @@ jobs:
             apply: false
           - stack: tally
             apply: false
+          - stack: dashboards
+            apply: false
 
     # One apply per stack at a time, never cancelled halfway. Plans take no lock and wait in their own line, so a release
     # or a shutoff never waits for one

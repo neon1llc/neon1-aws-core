@@ -20,6 +20,7 @@ Applied by hand:
 - `backup-account/` makes the second AWS account that keeps copies of production's backups.
 - `catchall/` shows the not-found page on every other `neon1.tech` name through a wildcard record and its own small distribution.
 - `credits-dev/` holds dev's one AI-credit ledger. See [credits-dev/README.md](credits-dev/README.md).
+- `dashboards/` draws the CloudWatch dashboards for production, development, and cost and security. See [dashboards/README.md](dashboards/README.md).
 - `dev-guard/` estimates what dev spends and alerts. See [dev-guard/README.md](dev-guard/README.md).
 - `edge-dev/` hosts dev.neon1.tech, a private copy of the site with its own bucket, distribution, release store, and sign-in. See [edge-dev/README.md](edge-dev/README.md).
 - `github/` lets GitHub Actions reach AWS without stored keys. See [github/README.md](github/README.md).
