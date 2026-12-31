@@ -303,6 +303,24 @@ def check_bright_portal(source: str) -> None:
         raise AssertionError("boundary_bright must let bright invoke 1NEON's erased function and no other")
 
 
+# Fail when Neo's Terraform role can't manage its own schedules, or reaches past its own rule names.
+def check_chat_schedules(source: str) -> None:
+    policy = source.split('data "aws_iam_policy_document" "chat_terraform"', 1)[1].split('\nresource "', 1)[0]
+    block = statement_block(policy, "Schedules")
+    actions = set(re.findall(r'"events:([A-Za-z]+)"', block))
+    if actions != {"DescribeRule", "DeleteRule", "RemoveTargets", "ListTargetsByRule", "TagResource", "UntagResource", "ListTagsForResource"}:
+        raise AssertionError("neon1-chat's Terraform role manages its schedules with exactly these actions")
+    if 'resources = ["arn:aws:events:us-east-1:${local.account}:rule/${local.chat_prefix}-*"]' not in block:
+        raise AssertionError("neon1-chat's Terraform role reaches its own rules only")
+    rules, targets = statement_block(policy, "ScheduleRules"), statement_block(policy, "ScheduleTargets")
+    if rules.count('"Null"') != 2 or rules.count('["true"]') != 2 or "events:source" not in rules or "events:detail-type" not in rules:
+        raise AssertionError("neon1-chat's Terraform role may make a schedule, never a rule that listens for events")
+    if '"events:TargetArn"' not in targets or 'function:${local.chat_prefix}"]' not in targets:
+        raise AssertionError("neon1-chat's schedules may call Neo's function only")
+    if policy.count('"events:PutRule"') != 1 or policy.count('"events:PutTargets"') != 1:
+        raise AssertionError("neon1-chat's Terraform role has one way to make a schedule")
+
+
 # Report both source checks only after every guard has passed.
 def main() -> int:
     """Run both checks on the github stack and report success only after every guard passes."""
@@ -319,6 +337,7 @@ def main() -> int:
     check_function_exposure(source)
     check_portal_worker(source)
     check_bright_portal(source)
+    check_chat_schedules(source)
     check_prod_ceiling(boundaries)
     check_deploy_reach(source)
     check_dev_ceilings(source)

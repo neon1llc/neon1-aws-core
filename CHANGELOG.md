@@ -8,6 +8,7 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 - `github/`: 1NEON's boundaries let its API invoke its own `1neon-<env>-worker`, list the people in its own pool, and take someone out of a sign-in group there.
 - `github/`: bright's boundaries let it write rows in batches to its own table and invoke `1neon-<env>-erased`, the 1NEON function that ends a sign-in, and no other 1NEON function.
 - `github/`: admin's dev deploy role may list the clients of admin's dev sign-in pool, which the AWS provider now asks for in a plan.
+- `github/`: Neo's Terraform role may manage its own `neon1-chat-prod-*` schedules.
 - `dev-guard/`: the spend estimate counts table indexes, and a request sent twice counts once.
 - `dev-guard/`: the stop and the estimate cover the new functions of 1NEON and bright, 1NEON's audit copy, bright's upload scan, and the Azure copy, all in development. `make dev-guard-check` no longer takes a production role whose name only contains "-dev" for a development one.
 - `dashboards/`: a new stack draws CloudWatch dashboards for production, development, and cost and security. CI checks it and doesn't plan it.
