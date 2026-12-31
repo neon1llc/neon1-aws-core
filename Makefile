@@ -48,6 +48,7 @@ test: node_modules ## Run Terraform validation tests and the site function fixtu
 	scripts/check-signup-guard-pair.sh
 	bash .github/release.test.sh
 	node --test scripts/apply-stack.test.mjs
+	bash scripts/edge-functions.test.sh
 	node --test account/uptime-alert/index.test.mjs
 	node --test scripts/contracts.test.mjs
 	node --test dev-guard/lambda/estimate.test.mjs dev-guard/lambda/meter.test.mjs dev-guard/lambda/stop.test.mjs dev-guard/lambda/index.test.mjs

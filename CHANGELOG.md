@@ -4,6 +4,7 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 ## Unreleased
 
+- Going back is faster: `scripts/edge-functions.sh` saves the live CloudFront Functions before an apply and restores them with AWS alone.
 - `account/`: an alert the uptime or cost function couldn't pass on is kept in a queue for 14 days. Changing an alert rule or where it sends is emailed, and removing a rule's target now is too (that call names the rule differently, so it was never matched). More sign-in changes are emailed: a password reset by an administrator, a changed sign-in address, and changed risk settings, groups, or attributes. So is a new role for machines outside AWS.
 - `account/`: the hourly check that alerts can still go out now takes the road every alarm takes (the shared topic, the uptime function, then neon1-notify), so a break anywhere along it is noticed. neon1-notify's own schedule is turned off in the same release.
 
