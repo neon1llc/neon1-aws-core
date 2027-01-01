@@ -64,7 +64,7 @@ Changes move through neon1's four [release levels](https://github.com/neon1llc/n
 
 Every repository deploys the same way: a push to `dev` deploys dev, a push to `main` deploys nothing, and production takes two runs of the `deploy` workflow on `main`, a plan and then the run that ships exactly that plan.
 
-The SSM parameters are the shared contract. 1NEON publishes `app_bucket_domain` and `api_domain`, and the assistant, bright, and Amplify each publish an `api_domain` and an origin secret. The `site` stack reads them on each apply, so a first bootstrap goes in this order: the `github` stack by hand, then 1NEON's Terraform, the assistant's, bright's, and Amplify's, then `site`.
+The SSM parameters are the shared contract. 1NEON publishes `app_bucket_domain` and `api_domain`, and the assistant, bright, and Amplify each publish an `api_domain` and an origin secret. The `site` stack reads them on each apply. Some stacks read each other, so an empty account takes stand-in values and a few second passes: [Build from nothing](docs/runbooks/build-from-nothing.md).
 
 Manual steps:
 
