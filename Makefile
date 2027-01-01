@@ -49,6 +49,7 @@ test: node_modules ## Run Terraform validation tests and the site function fixtu
 	bash .github/release.test.sh
 	node --test scripts/apply-stack.test.mjs
 	node --test account/uptime-alert/index.test.mjs
+	node --test scripts/contracts.test.mjs
 	node --test dev-guard/lambda/estimate.test.mjs dev-guard/lambda/meter.test.mjs dev-guard/lambda/stop.test.mjs dev-guard/lambda/index.test.mjs
 	@for s in $(STACKS); do \
 		if find "$$s" -maxdepth 2 -name '*.tftest.hcl' -print -quit | grep -q .; then \
