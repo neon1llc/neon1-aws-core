@@ -2,7 +2,7 @@
 
 neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH` until the first complete release, v1.0.0 (see neon1's [versioning standard](https://neon1.tech/knowledge/standards/versioning/)). Each release is tagged on the commit that was applied, once every stack's run has passed.
 
-## v0.21.0 - 2027-01-02
+## v0.21.0 - 2027-01-01
 
 - `account/`: the daily backup and its copy to the backup account also take Terraform's state bucket, whose versioning is now set here, and the production tables of admin, Amplify, and the shared sign-up guard.
 - `account/`: every five minutes, 1NEON, bright, Neo, admin, and the sign-in domain are asked whether they answer, and an alarm emails when one stops or the check does.
@@ -14,6 +14,7 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 - `github/`: Neo's Terraform role may manage its own `neon1-chat-prod-*` schedules.
 - `dev-guard/`: the spend estimate counts table indexes, and a request sent twice counts once.
 - `dev-guard/`: the stop and the estimate cover the new functions of 1NEON and bright, 1NEON's audit copy, bright's upload scan, and the Azure copy, all in development. `make dev-guard-check` no longer takes a production role whose name only contains "-dev" for a development one.
+- `dev-guard/`: what the guard watches ships with its code, because the lists no longer fit in the 4 KB of settings Lambda allows, and a test measures each function's settings the way Lambda does.
 - `dashboards/`: a new stack draws CloudWatch dashboards for production, development, and cost and security. CI checks it and doesn't plan it.
 - The AWS provider is 6.75.0 in every stack, and the workflows' AWS sign-in action is v6.3.3.
 - The order for building an empty account is written out (`docs/runbooks/build-from-nothing.md`).

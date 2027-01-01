@@ -135,6 +135,18 @@ resource "aws_ssm_parameter" "state" {
 data "archive_file" "guard" {
   type        = "zip"
   output_path = "${path.module}/.terraform/dev-guard.zip"
+  # What it watches and stops ships with its code: the lists grow, and a function's settings hold only 4 KB
+  source {
+    filename = "lists.json"
+    content = jsonencode({
+      tables        = local.tables
+      indexes       = local.indexes
+      functions     = local.functions
+      distributions = local.distributions
+      roles         = local.roles
+      rules         = local.rules
+    })
+  }
   dynamic "source" {
     for_each = toset(["index.mjs", "estimate.mjs", "budgets.mjs", "pool.mjs", "stop.mjs"])
     content {
@@ -259,30 +271,25 @@ resource "aws_lambda_function" "guard" {
 
   environment {
     variables = {
+      LISTS = "lists.json"
       CONFIG = jsonencode({
-        tables        = local.tables
-        indexes       = local.indexes
-        functions     = local.functions
-        apis          = [for a in local.apis : one(data.aws_apigatewayv2_apis.dev[a].ids)]
-        distributions = local.distributions
-        roles         = local.roles
-        rules         = local.rules
-        operator      = local.operator
-        operatorRole  = local.operator_role
-        denyApp       = aws_iam_policy.app.arn
-        denyOperator  = aws_iam_policy.operator.arn
-        canary        = { role = aws_iam_role.canary.name, rule = aws_cloudwatch_event_rule.canary.name }
-        state         = local.state
-        notify        = local.notify
-        account       = local.account
-        budget        = local.budget
-        day           = var.day_alerts_usd
-        month         = var.month_alert_usd
-        meter         = aws_dynamodb_table.budgets.name
-        devBudgets    = [for id, b in local.budgets : [id, b.limit] if b.dev]
-        credits       = "neon1-credits-dev"
-        admin         = "https://admin-dev.neon1.tech/#financials"
-        pools         = [for id, b in local.budgets : [id, b.name, b.limit] if b.pool]
+        apis         = [for a in local.apis : one(data.aws_apigatewayv2_apis.dev[a].ids)]
+        operator     = local.operator
+        operatorRole = local.operator_role
+        denyApp      = aws_iam_policy.app.arn
+        denyOperator = aws_iam_policy.operator.arn
+        canary       = { role = aws_iam_role.canary.name, rule = aws_cloudwatch_event_rule.canary.name }
+        state        = local.state
+        notify       = local.notify
+        account      = local.account
+        budget       = local.budget
+        day          = var.day_alerts_usd
+        month        = var.month_alert_usd
+        meter        = aws_dynamodb_table.budgets.name
+        devBudgets   = [for id, b in local.budgets : [id, b.limit] if b.dev]
+        credits      = "neon1-credits-dev"
+        admin        = "https://admin-dev.neon1.tech/#financials"
+        pools        = [for id, b in local.budgets : [id, b.name, b.limit] if b.pool]
       })
     }
   }

@@ -1,8 +1,12 @@
 // dev-guard/lambda/index.test.mjs - The guard's own requests against stand-ins for AWS: a stop that lands while the
 // five-minute check is alerting keeps its list, and a stop that fails partway can still be lifted.
 import assert from "node:assert/strict";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { registerHooks } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
+import { pathToFileURL } from "node:url";
 
 // Every @aws-sdk package becomes one whose clients call `aws(command, input)` below
 const NAMES = {
@@ -19,7 +23,11 @@ const code = (names) => names.map((name) => `export class ${name} { constructor(
   + "\nexport const DynamoDBDocumentClient = { from: () => ({ send: (c) => globalThis.aws(c.constructor.name, c.input) }) };";
 registerHooks({ resolve: (name, context, next) => NAMES[name] ? { url: `data:text/javascript,${encodeURIComponent(code(NAMES[name]))}`, shortCircuit: true } : next(name, context) });
 
-process.env.CONFIG = JSON.stringify({ tables: ["t"], indexes: { t: ["by-day"] }, functions: {}, apis: [], distributions: [], roles: ["dev-role"], rules: ["a", "b"], operator: "me", operatorRole: "me-daily", denyApp: "deny", denyOperator: "deny-me", canary: { role: "canary", rule: "canary" }, state: "/state", account: "1", budget: "neon1-dev", meter: "meter", notify: "notify", day: [0.25], month: { default: 5 }, devBudgets: [], credits: "credits", admin: "https://admin/#financials", pools: [["free-ai", "Free AI use", { default: 15e6 }]] });
+// The lists come from a file beside the code, as in the package
+const lists = join(mkdtempSync(join(tmpdir(), "dev-guard-")), "lists.json");
+writeFileSync(lists, JSON.stringify({ tables: ["t"], indexes: { t: ["by-day"] }, functions: {}, distributions: [], roles: ["dev-role"], rules: ["a", "b"] }));
+process.env.LISTS = pathToFileURL(lists).href;
+process.env.CONFIG = JSON.stringify({ apis: [], operator: "me", operatorRole: "me-daily", denyApp: "deny", denyOperator: "deny-me", canary: { role: "canary", rule: "canary" }, state: "/state", account: "1", budget: "neon1-dev", meter: "meter", notify: "notify", day: [0.25], month: { default: 5 }, devBudgets: [], credits: "credits", admin: "https://admin/#financials", pools: [["free-ai", "Free AI use", { default: 15e6 }]] });
 const { handler } = await import("./index.mjs");
 
 // Two schedules on, a table busy enough to pass $0.25 today, and an `on` hook for a command
@@ -228,5 +236,20 @@ test("an index's reads and writes are counted as well as its table's", async () 
   for (const metric of ["ConsumedReadCapacityUnits", "ConsumedWriteCapacityUnits"]) {
     assert.ok(asked.includes(`${metric} t`));
     assert.ok(asked.includes(`${metric} t/by-day`));
+  }
+});
+
+test("the roles a stop covers come from the package's list", async () => {
+  dev();
+  assert.deepEqual(await handler({ do: "roles" }), ["dev-role"]);
+});
+
+test("a package without its lists doesn't load, so it never watches nothing in silence", async () => {
+  const { LISTS } = process.env;
+  process.env.LISTS = "missing.json";
+  try {
+    await assert.rejects(import("./index.mjs?without-lists"), { code: "ENOENT" });
+  } finally {
+    process.env.LISTS = LISTS;
   }
 });

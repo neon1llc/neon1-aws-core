@@ -4,6 +4,7 @@
 //
 // scripts/dev-guard.sh sends the requests a person makes: status, stop, lift and test.
 
+import { readFileSync } from "node:fs";
 import { BudgetsClient, DescribeBudgetCommand } from "@aws-sdk/client-budgets";
 import { CloudWatchClient, GetMetricStatisticsCommand } from "@aws-sdk/client-cloudwatch";
 import { DescribeRuleCommand, DisableRuleCommand, EnableRuleCommand, EventBridgeClient } from "@aws-sdk/client-eventbridge";
@@ -17,7 +18,9 @@ import { alerts, estimate, largest, limitFor } from "./estimate.mjs";
 import { poolAlert } from "./pool.mjs";
 import { lift, stop } from "./stop.mjs";
 
-const config = JSON.parse(process.env.CONFIG ?? "{}");
+// The lists of what it watches and stops ship beside this file (main.tf), because a function's settings hold only 4 KB
+const lists = process.env.LISTS ? JSON.parse(readFileSync(new URL(process.env.LISTS, import.meta.url), "utf8")) : {};
+const config = { ...lists, ...JSON.parse(process.env.CONFIG ?? "{}") };
 const billing = new BudgetsClient({ region: "us-east-1" });
 const cloudwatch = new CloudWatchClient({});
 const events = new EventBridgeClient({});
@@ -237,6 +240,9 @@ const HOW = "To lift it: make dev-lift in neon1-aws-core.";
 
 
 export async function handler(event = {}) {
+  // Which roles a stop covers, for make dev-guard-check
+  if (event.do === "roles") return config.roles;
+
   const now = new Date();
   const day = now.toISOString().slice(0, 10);
   const state = await load();
