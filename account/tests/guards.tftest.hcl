@@ -378,3 +378,44 @@ run "state_is_versioned_and_backed_up" {
     error_message = "The daily backup must hold the state bucket and the eight production stores."
   }
 }
+
+# The daily check reads settings and the seven states, never a stored parameter's value or a record, and can change nothing but its memory.
+run "daily_check_reads_no_more_than_it_compares" {
+  command = plan
+
+  variables {
+    expected_account_id = "000000000000"
+  }
+
+  assert {
+    condition = alltrue(flatten([for s in data.aws_iam_policy_document.drift.statement : [for a in s.actions :
+      can(regex("^[a-z0-9-]+:(Get|List|Describe|View|GET)", a)) || contains(["Memory", "Log", "Email", "EmailKey"], s.sid)
+    ]]))
+    error_message = "Outside its memory, log, and email, the daily check may only read."
+  }
+
+  assert {
+    condition = length(setintersection(flatten(data.aws_iam_policy_document.drift.statement[*].actions), [
+      "ssm:GetParameter", "ssm:GetParameters", "ssm:GetParametersByPath", "ssm:GetParameterHistory", "secretsmanager:GetSecretValue",
+      "dynamodb:GetItem", "dynamodb:Query", "dynamodb:Scan", "logs:GetLogEvents", "logs:FilterLogEvents", "cognito-idp:ListUsers", "cognito-idp:DescribeIdentityProvider",
+    ])) == 0 && !anytrue([for a in flatten(data.aws_iam_policy_document.drift.statement[*].actions) : strcontains(a, "*") && !contains(["s3:GetBucket*", "kms:GenerateDataKey*"], a)])
+    error_message = "The daily check may read no stored value, record, log, or person, and no action by pattern."
+  }
+
+  assert {
+    condition = alltrue([for s in data.aws_iam_policy_document.drift.statement : alltrue([for r in s.resources : can(regex("neon1-tfstate/([a-z0-9-]+/prod/terraform.tfstate|drift/memory.json)$", r))])
+    if contains(s.actions, "s3:GetObject")])
+    error_message = "The only objects the daily check opens are the products' production states and its own memory."
+  }
+
+  assert {
+    condition = alltrue([for s in data.aws_iam_policy_document.drift.statement : !contains(s.resources, "*") && alltrue([for r in s.resources : r != "arn:aws:s3:::*"])
+    if anytrue([for a in s.actions : startswith(a, "s3:") || startswith(a, "lambda:GetFunction") || contains(["kms:DescribeKey", "cognito-idp:DescribeUserPoolClient"], a)])])
+    error_message = "Buckets, functions, keys, and sign-in clients are read by name only."
+  }
+
+  assert {
+    condition     = jsondecode(aws_iam_role.drift.assume_role_policy).Statement[0].Principal == { Service = "lambda.amazonaws.com" } && length(jsondecode(aws_iam_role.drift.assume_role_policy).Statement) == 1
+    error_message = "Only Lambda may take the daily check's role."
+  }
+}

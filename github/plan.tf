@@ -53,7 +53,7 @@ data "aws_iam_policy_document" "plan" {
   statement {
     sid       = "StateLock"
     actions   = ["s3:PutObject", "s3:DeleteObject"]
-    resources = ["${local.state_arn}/*.tflock"]
+    resources = [for stack in local.plan_stacks : "${local.state_arn}/${stack}/terraform.tfstate.tflock"]
   }
 
   # Only the parameters these stacks read or manage. The origin headers are among them: CloudFront sends
@@ -128,7 +128,7 @@ locals {
   # The functions these stacks make: account, dev-guard, site, and edge-dev. A new one is added here first, or that
   # stack's plan is refused
   plan_functions = [
-    "neon1-cost-alert", "neon1-uptime-alert", "neon1-product-check", "neon1-dev-guard", "neon1-dev-budgets-*", "neon1-site-not-found", "neon1-dev-auth", "neon1-dev-not-found",
+    "neon1-cost-alert", "neon1-uptime-alert", "neon1-product-check", "neon1-drift", "neon1-dev-guard", "neon1-dev-budgets-*", "neon1-site-not-found", "neon1-dev-auth", "neon1-dev-not-found",
   ]
   plan_parameters = concat(
     [for name in ["bucket", "store_arn", "distribution_id", "distribution_arn", "gate_client_id"] : "/neon1-site/dev/${name}"],

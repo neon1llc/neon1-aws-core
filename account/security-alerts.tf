@@ -131,7 +131,8 @@ resource "aws_sns_topic" "security" {
   kms_master_key_id = aws_kms_key.cost_alerts.arn
 }
 
-# Only these rules may publish, the alarms on the two functions that send the other alerts, and neon1-notify's in production
+# Only these rules may publish, the alarms on the two functions that send the other alerts, and neon1-notify's in production. The daily
+# check (drift.tf) publishes by its own role's policy
 resource "aws_sns_topic_policy" "security" {
   arn = aws_sns_topic.security.arn
 

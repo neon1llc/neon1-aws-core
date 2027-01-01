@@ -187,6 +187,10 @@ def check_attached_policies(source: str) -> None:
     for part in ('"Deny"', "events:DeleteRule", "events:DisableRule", "events:RemoveTargets", "rule/neon1-account-security-*"):
         if part not in alerts:
             raise AssertionError(f"the operator role must deny {part} on the security alert rules")
+    checks = statement_block(source, "ChecksStay")
+    for part in ('"Deny"', "lambda:UpdateFunctionCode", "events:DisableRule", "cloudwatch:PutMetricAlarm", "s3:PutObject*", '"neon1-drift", "neon1-product-check"', "neon1-tfstate/drift/*"):
+        if part not in checks:
+            raise AssertionError(f"the operator role must deny {part} on the checks of production")
     topic = statement_block(source, "SecurityTopicStays")
     for part in ('"Deny"', "sns:DeleteTopic", "sns:Unsubscribe", ":neon1-account-security"):
         if part not in topic:

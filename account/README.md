@@ -58,3 +58,16 @@ The daily role can't do these, so they stay with `break-glass-admin`: applying `
 `mac-jobs.tf` is the user for Tally, the sign-in count, and the session health check. Make its access key by hand as `break-glass-admin` and store it in the Keychain behind a `credential_process` profile named `neon1-mac-jobs`; it is never in state.
 
 `operator-signin.tf` emails when the operator sign-in has a day left, when it has lapsed, and when no count has arrived for three days. The Mac runs `scripts/operator-signin.sh` each hour from launchd (`scripts/tech.neon1.operator-signin.plist`) and sends the days left with the jobs key. Sign in with `scripts/operator-signin.sh login`, at install and every time after, so the count starts at the sign-in; a plain `aws sso login` leaves the old count, and a "has lapsed" email follows while the sign-in works. Expect one "no count" email soon after the first apply; it clears once the Mac job sends a count. `OPERATOR_SIGNIN_DAYS` in the plist must match the sign-in length set in Identity Center (Settings, Authentication, session duration), which is 8 hours until changed.
+
+## Daily check
+
+`drift.tf` runs `neon1-drift` once a day. For 1NEON, bright, admin, Amplify, Neo, notify, and neon1-verify, it compares what AWS has now with what the last production apply left, and emails the security topic when something is new. A change is told once, and again only if it goes further or is put right and comes back. A product that can't be read is told on the second day in a row and weekly after that, and an alarm says when no run has finished for 30 hours. Run it by hand right after the first apply, or that alarm emails until the next morning.
+
+- It names resources and settings, never values. Its memory is `drift/memory.json` in the state bucket. Without that file, the next run tells everything that differs once more.
+- To clear a difference, apply the product's stack, which puts AWS back as its code says. If the change was right, put it in the code first.
+- It compares settings. Code that waits to be applied isn't a difference, and neither is what a product's own code tells Terraform to leave alone.
+- It compares AWS with each product's state file, so it is only as good as that file.
+- This repository's own stacks are planned daily by `terraform.yml`.
+- A new product goes in `drift_products`. If a product starts using a new kind of resource, its kind of read goes in the role's policy, or the email says that product can't be read.
+- To run it by hand: `aws lambda invoke --function-name neon1-drift --invocation-type Event /dev/null`. Its log is `/aws/lambda/neon1-drift`.
+- A new Terraform version changes `TERRAFORM` in `drift/index.mjs`. A new provider version changes `drift/reader/.terraform.lock.hcl`. A state written by a newer version than these can't be read.
