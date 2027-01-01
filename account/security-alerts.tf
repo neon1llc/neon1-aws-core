@@ -4,6 +4,8 @@
 
 locals {
   security_alerts = "neon1-account-security"
+  # Names are matched from their start: EventBridge refuses a rule with several patterns that begin with a star
+  policy_start = "arn:aws:iam::${local.account}:policy/"
   security_rules = {
     # Root in use, new people or keys, lost second factors, lifted boundaries, new sign-in sources, and the organization
     access = {
@@ -38,6 +40,12 @@ locals {
           ] }
         },
       ]
+    }
+    # A new role everyone may use. Apart from the keeper rule's other two trusts, which with this one are too complex for one rule
+    anyone = {
+      "detail-type" = ["AWS API Call via CloudTrail"]
+      source        = ["aws.iam"]
+      detail        = { eventName = ["CreateRole"], requestParameters = { assumeRolePolicyDocument = [{ wildcard = local.everyone_trust }] } }
     }
     # The record of what happened, the copies, the stops, and these alerts themselves
     records = {
@@ -76,7 +84,7 @@ locals {
           source        = ["aws.iam"]
           detail = {
             eventName         = ["DeletePolicy"]
-            requestParameters = { policyArn = [{ wildcard = "*:policy/neon1-boundary-*" }, { wildcard = "*:policy/neon1-*-boundary" }, { wildcard = "*:policy/neon1-dev-spend-stop*" }, { wildcard = "*:policy/neon1-bedrock-deny" }] }
+            requestParameters = { policyArn = [{ prefix = "${local.policy_start}neon1-boundary-" }, { wildcard = "${local.policy_start}neon1-*-boundary" }, { prefix = "${local.policy_start}neon1-dev-spend-stop" }, "${local.policy_start}neon1-bedrock-deny"] }
           }
         },
         {
@@ -92,7 +100,7 @@ locals {
         {
           "detail-type" = ["AWS API Call via CloudTrail"]
           source        = ["aws.sns"]
-          detail        = { eventName = ["Unsubscribe", "SetSubscriptionAttributes"], requestParameters = { subscriptionArn = [{ wildcard = "*:${local.security_alerts}:*" }] } }
+          detail        = { eventName = ["Unsubscribe", "SetSubscriptionAttributes"], requestParameters = { subscriptionArn = [{ prefix = "arn:aws:sns:us-east-1:${local.account}:${local.security_alerts}:" }] } }
         },
       ]
     }

@@ -59,7 +59,8 @@ resource "aws_iam_role_policy" "records_keeper" {
 # How a role's trust can name someone other than one of this account's own services: another AWS identity, an outside
 # sign-in provider, or everyone. A backslash before the star makes it a plain one
 locals {
-  open_trusts = ["*\"AWS\"*", "*\"Federated\"*", "*\"\\*\"*"]
+  open_trusts    = ["*\"AWS\"*", "*\"Federated\"*"]
+  everyone_trust = "*\"\\*\"*" # in the rule "anyone" (security-alerts.tf)
 }
 
 # The production sign-in pool 1NEON and bright share, and the changes to it that neither app ever makes by itself. Admin's

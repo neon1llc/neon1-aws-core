@@ -235,7 +235,7 @@ run "security_emails_arrive_and_stay_on" {
 
   assert {
     condition = alltrue([
-      for name in ["access", "records", "keeper"] :
+      for name in ["access", "anyone", "records", "keeper"] :
       aws_cloudwatch_metric_alarm.rule_undelivered[name].metric_name == "FailedInvocations" &&
       startswith(aws_cloudwatch_metric_alarm.rule_undelivered[name].alarm_name, "neon1-") &&
       endswith(aws_cloudwatch_metric_alarm.rule_undelivered[name].alarm_name, "-alert-failing")
@@ -254,7 +254,7 @@ run "new_ways_in_and_missing_backups_are_emailed" {
   }
 
   assert {
-    condition     = toset(local.open_trusts) == toset(["*\"AWS\"*", "*\"Federated\"*", "*\"\\*\"*"])
+    condition     = toset(concat(local.open_trusts, [local.everyone_trust])) == toset(["*\"AWS\"*", "*\"Federated\"*", "*\"\\*\"*"])
     error_message = "A role trusted by another AWS identity, by an outside sign-in provider, or by everyone must be emailed."
   }
 
