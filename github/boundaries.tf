@@ -92,6 +92,13 @@ data "aws_iam_policy_document" "boundary_portal" {
     resources = ["arn:aws:cognito-idp:us-east-1:${local.account}:userpool/${var.portal_user_pool_id}"]
   }
 
+  # The API hands longer work to its own worker, this one function only
+  statement {
+    sid       = "Worker"
+    actions   = ["lambda:InvokeFunction"]
+    resources = ["arn:aws:lambda:us-east-1:${local.account}:function:${local.portal_prefix}-worker"]
+  }
+
   # neon1's own alerts go through the neon1-notify function; this one function only
   statement {
     sid       = "Notify"

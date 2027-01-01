@@ -295,6 +295,13 @@ data "aws_iam_policy_document" "boundary_portal_dev" {
     resources = ["arn:aws:lambda:us-east-1:${local.account}:function:${local.portal_dev}-after-report", "arn:aws:lambda:us-east-1:${local.account}:function:bright-dev-api"]
   }
 
+  # The API hands longer work to its own worker, this one function only
+  statement {
+    sid       = "Worker"
+    actions   = ["lambda:InvokeFunction"]
+    resources = ["arn:aws:lambda:us-east-1:${local.account}:function:${local.portal_dev}-worker"]
+  }
+
   # neon1's own alerts go through the neon1-notify dev function; this one function only
   statement {
     sid       = "Notify"

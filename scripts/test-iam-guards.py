@@ -283,6 +283,15 @@ def check_dev_ceilings(source: str) -> None:
             raise AssertionError(f"boundary_{name} must mark development's mail")
 
 
+# Fail when 1NEON's ceilings don't let its API call its own worker, or let it call another by a pattern.
+def check_portal_worker(source: str) -> None:
+    for name, prefix in (("portal", "portal_prefix"), ("portal_dev", "portal_dev")):
+        policy = source.split(f'data "aws_iam_policy_document" "boundary_{name}"', 1)[1].split("\nresource ", 1)[0]
+        block = statement_block(policy, "Worker")
+        if 'actions   = ["lambda:InvokeFunction"]' not in block or f'resources = ["arn:aws:lambda:us-east-1:${{local.account}}:function:${{local.{prefix}}}-worker"]' not in block:
+            raise AssertionError(f"boundary_{name} must let 1NEON invoke its own worker and no other")
+
+
 # Report both source checks only after every guard has passed.
 def main() -> int:
     """Run both checks on the github stack and report success only after every guard passes."""
@@ -297,6 +306,7 @@ def main() -> int:
     planned = [path.parent for path in root.glob("*/versions.tf") if path.parent.name != "backup-account"]
     check_plan_functions(source, ["\n".join(path.read_text() for path in stack.glob("*.tf")) for stack in planned])
     check_function_exposure(source)
+    check_portal_worker(source)
     check_prod_ceiling(boundaries)
     check_deploy_reach(source)
     check_dev_ceilings(source)
