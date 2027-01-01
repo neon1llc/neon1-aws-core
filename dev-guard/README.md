@@ -16,7 +16,7 @@ Replays, evals, and deploys ask `neon1-dev-budgets-job` for room before they sta
 | Budget | A month | What pauses at the limit |
 | --- | --- | --- |
 | Test replays | $1.50 | Replays and bulk seeding on dev |
-| AI evals | $3 ($5.54 for December 2026) | Evaluation runs |
+| AI evals | $3 ($5.54 for December 2026, $5 for January 2027) | Evaluation runs |
 | Dev deploys | $2.50 ($10 for December 2026, $15 for January 2027) | Deploys not marked urgent |
 
 Dev itself and production never pause. The first replay, eval, or deploy a budget refuses each day sends a phone alert.
