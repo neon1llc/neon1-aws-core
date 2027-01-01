@@ -29,7 +29,7 @@ data "aws_iam_policy_document" "boundary_portal" {
   }
 
   # The shared AI credit ledger (one table per stage, neon1-credits-<stage>): reads, and appends of entries. It is shared with
-  # Bright and admin, so one account has one balance; 1NEON's Neo and Trin charge it. No table management
+  # admin, so one account has one balance; 1NEON's Neo and Trin charge it. No table management
   statement {
     sid       = "Credits"
     actions   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:Query"]

@@ -2,6 +2,10 @@
 
 neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH` until the first complete release, v1.0.0 (see neon1's [versioning standard](https://neon1.tech/knowledge/standards/versioning/)). Each release is tagged on the commit that was applied, once every stack's run has passed.
 
+## v0.21.1 - 2027-01-02
+
+- `edge-dev/`: the dev gate lets only 1NEON's Stripe webhook past without the cookie. bright's is gone with its AI credit.
+
 ## v0.21.0 - 2027-01-01
 
 - `account/`: the daily backup and its copy to the backup account also take Terraform's state bucket, whose versioning is now set here, and the production tables of admin, Amplify, and the shared sign-up guard.
