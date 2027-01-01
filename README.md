@@ -44,9 +44,9 @@ make apply STACK=site      # applies exactly that plan
 
 `make check` uses tflint, trivy, and gitleaks when installed, and their pinned Docker images when not. Without tflint or Docker, lint is skipped locally. Accepted trivy findings and their reasons are in `.trivyignore`.
 
-The `deploy` workflow applies `site` and `dns`. It is started by hand on `main`, twice. `gh workflow run deploy.yml --ref main` runs the checks, plans both stacks, changes nothing, and prints an approval. The same command with `-f approve=<approval>` applies exactly that plan, `site` first, and stops if the commit or anything in AWS differs. It uses the role in the repository variable `AWS_TERRAFORM_ROLE_ARN`. The changelog's newest entry must be a dated version that no other commit was released as, and it's tagged once the apply and the header check pass. Deleting a kind that `deploy.json` lists under `keep` is done by hand. A push to `main` only plans. Pushing a tag does nothing, because anyone who can push a branch can push a tag, and only `main` is protected. CI only plans the other stacks, with a read-only role, and doesn't plan `backup-account`, which needs the full administrator. Apply `github` by hand, as [github/README.md](github/README.md) describes. A new stack needs a line in the workflow matrix and its state path in `plan_stacks` (`github/plan.tf`).
+The `deploy` workflow applies `site` and `dns`. It is started by hand on `main`, twice. `gh workflow run deploy.yml --ref main` runs the checks, plans both stacks, changes nothing, and prints an approval. The same command with `-f approve=<approval>` applies exactly that plan, `site` first, and stops if the commit or anything in AWS differs. It uses the role in the repository variable `AWS_TERRAFORM_ROLE_ARN`. The changelog's newest entry must be a dated version that no other commit was released as, and it's tagged once the apply and the header check pass. Deleting a kind that `deploy.json` lists under `keep` is done by hand. A push to `main` only plans. Pushing a tag does nothing. CI only plans the other stacks, with a read-only role, and doesn't plan `backup-account`, which needs the full administrator. Apply `github` by hand, as [github/README.md](github/README.md) describes. A new stack needs a line in the workflow matrix and its state path in `plan_stacks` (`github/plan.tf`).
 
-Changes move through neon1's four [release levels](https://github.com/neon1llc/neon1-corpus/blob/main/corpus/standards/versioning.md#release-levels): Implemented, Verified, Released, and Qualified. Every stack's plan or apply passing and the tag mark Released. I read any plan that replaces or destroys a resource before applying it. Qualified needs a tested recovery, such as restoring neon1.tech from this repository.
+Changes move through neon1's four [release levels](https://github.com/neon1llc/neon1-corpus/blob/main/corpus/standards/versioning.md#release-levels): Implemented, Verified, Released, and Qualified. Every stack's plan or apply passing and the tag mark Released. Read any plan that replaces or destroys a resource before applying it. Qualified needs a tested recovery, such as restoring neon1.tech from this repository.
 
 ## How the repositories fit together
 
@@ -77,12 +77,7 @@ To roll back, revert the commit on main under a new patch version and deploy it,
 
 ## Branch rules
 
-neon1-aws-core, neon1-site, neon1-1NEON, and neon1-chat carry the same two rulesets on `main`. They're set in each repo's GitHub settings (Rules), not in Terraform.
-
-- **main: no force push or deletion** blocks force pushes and deleting `main`, for everyone.
-- **main: required checks** requires the repo's CI checks before anything lands on `main`: `ci-secrets`, `ci-app`, and `ci-terraform` in neon1-1NEON and neon1-chat, and `check` in neon1-site and here. Repository admins bypass it, so the owner can still push directly. Dependabot, the corpus refresh, and any other writer need green checks. Deploys wait on their checks for the same commit, so a bypassed push that fails a check still doesn't ship.
-
-In an emergency, an admin can switch a ruleset to "Disabled" in the repo's settings, make the fix, and switch it back. Renaming a CI job means updating the required check name in the same change.
+neon1-aws-core, neon1-site, neon1-1NEON, and neon1-chat carry rulesets on `main` that block force pushes and deletion and set required checks. They're set in each repo's GitHub settings (Rules), not in Terraform. Renaming a CI job means updating the required check name in the same change.
 
 ## License
 
