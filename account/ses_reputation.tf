@@ -1,4 +1,4 @@
-# account/ses-reputation.tf - Warns well before AWS would act on the account's mail. AWS wants bounces under 5% and
+# account/ses_reputation.tf - Warns well before AWS would act on the account's mail. AWS wants bounces under 5% and
 # complaints under 0.1%, and can pause sending past 10% and 0.5%, which would stop sign-in codes too.
 
 locals {
