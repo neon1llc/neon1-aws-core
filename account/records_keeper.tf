@@ -61,7 +61,7 @@ resource "aws_iam_role_policy" "records_keeper" {
 # star makes it a plain one
 locals {
   open_trusts    = ["*\"AWS\"*", "*\"Federated\"*"]
-  everyone_trust = "*\"\\*\"*" # in the rule "anyone" (security-alerts.tf)
+  everyone_trust = "*\"\\*\"*"                                                          # in the rule "anyone" (security-alerts.tf)
   machine_trusts = ["*rolesanywhere.amazonaws.com*", "*credentials.iot.amazonaws.com*"] # in the rule "machines" there
 }
 
