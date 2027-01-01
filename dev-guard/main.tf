@@ -44,10 +44,10 @@ locals {
   ]
 
   # Function memory in MB, for its compute cost. Each function is two metric reads every five minutes and each table
-  # two: about 760,000 a month in all, inside CloudWatch's free million
+  # two: about 800,000 a month in all, inside CloudWatch's free million
   functions = {
     "1neon-dev-api"                   = 1024, "1neon-dev-auth-trigger" = 512, "1neon-dev-machine-auth" = 256
-    "bright-dev-api"                  = 1024
+    "1neon-dev-worker"                = 1024, "bright-dev-api" = 1024, "bright-dev-worker" = 1024
     "neon1-admin-dev"                 = 1024, "neon1-admin-dev-gate" = 1024, "neon1-admin-dev-keys" = 1024, "neon1-admin-dev-lock" = 512
     "neon1-admin-dev-not-found"       = 128
     "neon1-amplify-dev-analyze"       = 512, "neon1-amplify-dev-api" = 256, "neon1-amplify-dev-enrich-bot" = 256

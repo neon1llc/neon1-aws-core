@@ -19,7 +19,7 @@ data "aws_iam_policy_document" "boundary_bright" {
   # Rows in its own table; no table management
   statement {
     sid       = "Table"
-    actions   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem", "dynamodb:Query"]
+    actions   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem", "dynamodb:BatchWriteItem", "dynamodb:Query"]
     resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/bright-${each.key}", "arn:aws:dynamodb:us-east-1:${local.account}:table/bright-${each.key}/index/*"]
   }
 
