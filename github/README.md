@@ -11,7 +11,7 @@ Lets GitHub Actions reach AWS without stored keys. It holds the account's GitHub
 | `github-neon1-chat-terraform` | neon1llc/neon1-chat | Apply the assistant's `infra/`, which also ships its code: table, function, HTTP API, alarms, and budget. |
 | `github-<app>-<env>-deploy` | neon1llc/neon1-bright, neon1-admin, neon1-amplify, neon1-notify, neon1-verify; on dev also neon1-chat | Plan one app's stack in one environment and ship its code. The `dev` role trusts the `dev` branch, the `prod` role `main`. See below. |
 
-Roles that create function roles must attach their boundary (`boundaries.tf`) and can never remove it. The IDs that scope the user pool, the HTTP APIs, and the assistant's model are variables (`portal_user_pool_id`, `portal_api_id`, `chat_api_id`, `chat_model_id`). If one of those resources is replaced, put its new ID there and apply this stack before the other stack touches it. 1NEON's boundaries let its API invoke its own `1neon-<env>-worker`, and no other worker.
+Roles that create function roles must attach their boundary (`boundaries.tf`) and can never remove it. The IDs that scope the user pool, the HTTP APIs, and the assistant's model are variables (`portal_user_pool_id`, `portal_api_id`, `chat_api_id`, `chat_model_id`). If one of those resources is replaced, put its new ID there and apply this stack before the other stack touches it. 1NEON's boundaries let its API invoke its own `1neon-<env>-worker`, and no other worker. bright's let it invoke `1neon-<env>-erased` and no other 1NEON function.
 
 `app_envs` in `variables.tf` names the environments whose app roles and boundaries exist. Never take `prod` out: the next apply would remove production's.
 

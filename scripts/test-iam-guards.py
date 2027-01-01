@@ -292,6 +292,13 @@ def check_portal_worker(source: str) -> None:
             raise AssertionError(f"boundary_{name} must let 1NEON invoke its own worker and no other")
 
 
+# Fail when bright's ceiling lets it call anything of 1NEON's but the function that ends a sign-in.
+def check_bright_portal(source: str) -> None:
+    policy = source.split('data "aws_iam_policy_document" "boundary_bright"', 1)[1].split("\nresource ", 1)[0]
+    if policy.count("lambda:") != 2 or 'resources = ["arn:aws:lambda:us-east-1:${local.account}:function:1neon-${each.key}-erased"]' not in statement_block(policy, "Portal"):
+        raise AssertionError("boundary_bright must let bright invoke 1NEON's erased function and no other")
+
+
 # Report both source checks only after every guard has passed.
 def main() -> int:
     """Run both checks on the github stack and report success only after every guard passes."""
@@ -307,6 +314,7 @@ def main() -> int:
     check_plan_functions(source, ["\n".join(path.read_text() for path in stack.glob("*.tf")) for stack in planned])
     check_function_exposure(source)
     check_portal_worker(source)
+    check_bright_portal(source)
     check_prod_ceiling(boundaries)
     check_deploy_reach(source)
     check_dev_ceilings(source)
