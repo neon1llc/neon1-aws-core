@@ -43,6 +43,14 @@ locals {
     "neon1-credits-dev", "neon1-notify-dev", "neon1-signup-guard-dev", "neon1-verify-dev",
   ]
 
+  # Each table's global secondary indexes, which AWS counts apart from the table
+  indexes = {
+    "1neon-dev"         = ["GSI1", "GSI2"]
+    "bright-dev"        = ["gsi1"]
+    "neon1-amplify-dev" = ["day-index", "expiry-index"]
+    "neon1-credits-dev" = ["gsi1"]
+  }
+
   # Function memory in MB, for its compute cost. Each function is two metric reads every five minutes and each table
   # two: about 800,000 a month in all, inside CloudWatch's free million
   functions = {
@@ -250,6 +258,7 @@ resource "aws_lambda_function" "guard" {
     variables = {
       CONFIG = jsonencode({
         tables        = local.tables
+        indexes       = local.indexes
         functions     = local.functions
         apis          = [for a in local.apis : one(data.aws_apigatewayv2_apis.dev[a].ids)]
         distributions = local.distributions

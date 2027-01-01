@@ -90,11 +90,11 @@ export function meter(io, cfg = config, clock = () => new Date()) {
       const out = await edit(month, (state) => {
         const r = reserve(part(state, id), base(id, month), { id: hold, micro, what, urgent: urgent === true && cfg.budgets[id].urgent === true }, now);
         // One call for a small job of known cost: held and counted together
-        const b = r.ok && event.do === "spend" ? settle(r.b, { id: hold }).b : r.b;
+        const b = r.ok && !r.again && event.do === "spend" ? settle(r.b, { id: hold }).b : r.b;
         return { ...r, state: withPart(state, id, b) };
       });
       if (!out.ok) { await refused(month, id, what, micro, out, test); return no(id, micro, out.left); }
-      if (event.do === "spend") await io.log({ at: now.toISOString(), month, kind: "spent", budget: id, micro, what });
+      if (event.do === "spend" && !out.again) await io.log({ at: now.toISOString(), month, kind: "spent", budget: id, micro, what });
       return { ok: true, id: `${month}~${id}~${hold}`, leftMicro: Math.max(0, out.left ?? 0) };
     }
 

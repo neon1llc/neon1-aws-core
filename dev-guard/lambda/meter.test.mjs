@@ -226,3 +226,19 @@ test("an alert the phone never got is sent on the next refusal", async () => {
   await m.job(ask("replays", 1.5));
   assert.equal(sent.length, 1);
 });
+
+test("a request sent again is counted once, whether it spent or settled", async () => {
+  const { s, m, one } = setup();
+  const spend = ask("deploys", 0.5, { do: "spend", request: "deploy-0001" });
+  const first = await m.job(spend);
+  const again = await m.job(spend);
+  assert.deepEqual([again.ok, again.id], [true, first.id]);
+  assert.equal((await one("deploys")).spent, 0.5 * D);
+  assert.equal(s.lines.filter((l) => l.kind === "spent").length, 1);
+  const held = ask("evals", 1, { request: "eval-00001" });
+  const { id } = await m.job(held);
+  await m.job({ do: "settle", id, micro: 0.4 * D });
+  assert.equal((await m.job(held)).ok, true);
+  assert.equal((await one("evals")).spent, 0.4 * D);
+  assert.equal((await one("evals")).held, 0);
+});

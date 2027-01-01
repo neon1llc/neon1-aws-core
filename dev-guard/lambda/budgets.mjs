@@ -35,15 +35,23 @@ export function totals(b, base, now) {
   return { base, active, counted, held, spent: b.spent, limit, left: Math.max(0, limit - b.spent - held) };
 }
 
+// The holds already counted, newest last, so a request sent again isn't counted again
+const DONE_KEPT = 500;
+const done = (b, ids) => (ids.length ? { done: [...(b.done ?? []), ...ids].slice(-DONE_KEPT) } : {});
+
 // Holds past their time become spending
 export function closeStale(b, now) {
   const holds = {};
+  const stale = [];
   let spent = b.spent;
   for (const [id, h] of Object.entries(b.holds)) {
     if (Date.parse(h.at) + HOLD_MS > now.getTime()) holds[id] = h;
-    else spent += h.micro;
+    else {
+      spent += h.micro;
+      stale.push(id);
+    }
   }
-  return { ...b, holds, spent };
+  return { ...b, holds, spent, ...done(b, stale) };
 }
 
 
@@ -56,6 +64,7 @@ export function reserve(b, base, { id, micro, what, urgent = false }, now) {
   // The same request again is the same hold
   if (open.holds[id]) return { ok: true, b: open };
   const { left } = totals(open, base, now);
+  if (open.done?.includes(id)) return { ok: true, again: true, left, b: open };
   if (micro > left && !urgent) return { ok: false, left, b: { ...open, blocked: { what, need: micro, at: now.toISOString() } } };
   return { ok: true, left: left - micro, b: { ...open, blocked: null, holds: { ...open.holds, [id]: { micro, what, at: now.toISOString() } } } };
 }
@@ -75,7 +84,7 @@ export function settle(b, { id, micro }) {
   if (!hold) return { ok: false, unknown: true, b };
   const { [id]: _closed, ...holds } = b.holds;
   const used = micro ?? hold.micro;
-  return { ok: true, used, what: hold.what, b: { ...b, holds, spent: b.spent + used } };
+  return { ok: true, used, what: hold.what, b: { ...b, holds, spent: b.spent + used, ...done(b, [id]) } };
 }
 
 

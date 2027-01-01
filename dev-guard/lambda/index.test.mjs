@@ -19,14 +19,14 @@ const code = (names) => names.map((name) => `export class ${name} { constructor(
   + "\nexport const DynamoDBDocumentClient = { from: () => ({ send: (c) => globalThis.aws(c.constructor.name, c.input) }) };";
 registerHooks({ resolve: (name, context, next) => NAMES[name] ? { url: `data:text/javascript,${encodeURIComponent(code(NAMES[name]))}`, shortCircuit: true } : next(name, context) });
 
-process.env.CONFIG = JSON.stringify({ tables: ["t"], functions: {}, apis: [], distributions: [], roles: ["dev-role"], rules: ["a", "b"], operator: "me", operatorRole: "me-daily", denyApp: "deny", denyOperator: "deny-me", canary: { role: "canary", rule: "canary" }, state: "/state", account: "1", budget: "neon1-dev", meter: "meter", notify: "notify", day: [0.25], month: { default: 5 }, devBudgets: [], credits: "credits", admin: "https://admin/#financials", pools: [["free-ai", "Free AI use", { default: 15e6 }]] });
+process.env.CONFIG = JSON.stringify({ tables: ["t"], indexes: { t: ["by-day"] }, functions: {}, apis: [], distributions: [], roles: ["dev-role"], rules: ["a", "b"], operator: "me", operatorRole: "me-daily", denyApp: "deny", denyOperator: "deny-me", canary: { role: "canary", rule: "canary" }, state: "/state", account: "1", budget: "neon1-dev", meter: "meter", notify: "notify", day: [0.25], month: { default: 5 }, devBudgets: [], credits: "credits", admin: "https://admin/#financials", pools: [["free-ai", "Free AI use", { default: 15e6 }]] });
 const { handler } = await import("./index.mjs");
 
 // Two schedules on, a table busy enough to pass $0.25 today, and an `on` hook for a command
 function dev(on = {}) {
   const s = { rules: { a: "ENABLED", b: "ENABLED", canary: "ENABLED" }, param: { paused: [], stopped: false }, rows: new Map(), alerts: [], tries: 0, down: 0, keys: new Set() };
   const answers = {
-    GetMetricStatisticsCommand: () => ({ Datapoints: [{ Timestamp: new Date(), Sum: 1e7 }] }),
+    GetMetricStatisticsCommand: ({ Dimensions }) => ({ Datapoints: [{ Timestamp: new Date(), Sum: Dimensions?.some((d) => d.Name === "GlobalSecondaryIndexName") ? 0 : 1e7 }] }),
     DescribeRuleCommand: ({ Name }) => ({ State: s.rules[Name] }), DisableRuleCommand: ({ Name }) => { s.rules[Name] = "DISABLED"; }, EnableRuleCommand: ({ Name }) => { s.rules[Name] = "ENABLED"; },
     GetParameterCommand: () => ({ Parameter: { Value: JSON.stringify(s.param) } }), PutParameterCommand: ({ Value }) => { s.param = JSON.parse(Value); },
     GetCommand: ({ Key }) => ({ Item: s.rows.get(`${Key.pk}|${Key.sk}`) }), PutCommand: ({ Item }) => { s.rows.set(`${Item.pk}|${Item.sk}`, Item); },
@@ -214,4 +214,19 @@ test("a dev role that refuses the stop doesn't leave the admin user or the daily
   };
   await assert.rejects(handler({ do: "stop" }), /Not stopped: dev-role: refused/);
   assert.deepEqual(attached.sort(), ["me", "me-daily"]);
+});
+
+test("an index's reads and writes are counted as well as its table's", async () => {
+  dev();
+  const { aws } = globalThis;
+  const asked = [];
+  globalThis.aws = async (name, input) => {
+    if (name === "GetMetricStatisticsCommand" && input.Namespace === "AWS/DynamoDB") asked.push(`${input.MetricName} ${input.Dimensions.map((d) => d.Value).join("/")}`);
+    return aws(name, input);
+  };
+  await handler();
+  for (const metric of ["ConsumedReadCapacityUnits", "ConsumedWriteCapacityUnits"]) {
+    assert.ok(asked.includes(`${metric} t`));
+    assert.ok(asked.includes(`${metric} t/by-day`));
+  }
 });

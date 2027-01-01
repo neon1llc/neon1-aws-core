@@ -52,9 +52,11 @@ async function used(namespace, metric, dimensions, now) {
 const total = (list) => list.reduce((sum, u) => ({ today: sum.today + u.today, month: sum.month + u.month }), { today: 0, month: 0 });
 
 export async function usage(now) {
+  // AWS counts an index's reads and writes apart from its table's
+  const counted = config.tables.flatMap((TableName) => [{ TableName }, ...(config.indexes?.[TableName] ?? []).map((GlobalSecondaryIndexName) => ({ TableName, GlobalSecondaryIndexName }))]);
   const [tableReads, tableWrites, apiRequests, lambdaRequests, lambdaGbSeconds, cdnRequests] = await Promise.all([
-    Promise.all(config.tables.map((TableName) => used("AWS/DynamoDB", "ConsumedReadCapacityUnits", { TableName }, now))),
-    Promise.all(config.tables.map((TableName) => used("AWS/DynamoDB", "ConsumedWriteCapacityUnits", { TableName }, now))),
+    Promise.all(counted.map((dimensions) => used("AWS/DynamoDB", "ConsumedReadCapacityUnits", dimensions, now))),
+    Promise.all(counted.map((dimensions) => used("AWS/DynamoDB", "ConsumedWriteCapacityUnits", dimensions, now))),
     Promise.all(config.apis.map((ApiId) => used("AWS/ApiGateway", "Count", { ApiId }, now))),
     Promise.all(Object.keys(config.functions).map((FunctionName) => used("AWS/Lambda", "Invocations", { FunctionName }, now))),
     Promise.all(Object.entries(config.functions).map(async ([FunctionName, mb]) => {
