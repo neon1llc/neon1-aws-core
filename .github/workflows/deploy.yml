@@ -74,7 +74,7 @@ jobs:
           terraform_version: 1.16.0
           terraform_wrapper: false
       # Short-lived credentials through GitHub OIDC. The role trusts nothing but main (github/main.tf), so a tag or a branch can't reach it
-      - uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: ${{ secrets.AWS_TERRAFORM_ROLE_ARN || vars.AWS_TERRAFORM_ROLE_ARN }}
           mask-aws-account-id: true
