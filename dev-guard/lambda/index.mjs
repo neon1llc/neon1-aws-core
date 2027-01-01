@@ -15,7 +15,6 @@ import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient, GetCommand, PutCommand } from "@aws-sdk/lib-dynamodb";
 import { baseOf, part, totals } from "./budgets.mjs";
 import { alerts, estimate, largest, limitFor } from "./estimate.mjs";
-import { poolAlert } from "./pool.mjs";
 import { lift, stop } from "./stop.mjs";
 
 // The lists of what it watches and stops ship beside this file (main.tf), because a function's settings hold only 4 KB
@@ -162,14 +161,6 @@ async function additions(month, now) {
   }
 }
 
-// Each shared pool's month: what the apps counted in the credit ledger, and its limit with the owner's additions
-async function pools(month, now) {
-  const row = async (TableName, pk, sk) => (await db.send(new GetCommand({ TableName, Key: { pk, sk } }))).Item;
-  const state = (await row(config.meter, "MONTH", month)) ?? {};
-  const micro = Number((await row(config.credits, "CPOOL", month))?.micro ?? 0);
-  return config.pools.map(([id, name, limit]) => ({ id, name, spent: micro / 1e6, limit: totals({ ...part(state, id), spent: micro }, baseOf({ limit }, month), now).limit / 1e6 }));
-}
-
 // The month's total, for admin, and whether it is AWS's bill or the estimate; written when it moves by a cent
 async function share(month, { month: dollars, billed: fromBill }, now) {
   try {
@@ -223,16 +214,6 @@ async function alertOnce(when, told, due, { title, text, url }) {
   if (push !== "sent") throw new Error(`The push failed: ${push}`);
 }
 
-// Alerts the phone when a pool runs low and when it runs out, once a month each
-async function watchPools(month, now) {
-  for (const pool of await pools(month, now)) {
-    const when = `${month}#${pool.id}`;
-    const told = await toldOn(when);
-    const due = poolAlert(pool.name, { ...pool, told });
-    if (due) await alertOnce(when, told, due.marks, { ...due, url: config.admin });
-  }
-}
-
 const HOW = "To lift it: make dev-lift in neon1-aws-core.";
 
 
@@ -275,14 +256,10 @@ export async function handler(event = {}) {
     return state;
   }
 
-  if (event.do === "status") return { ...(await measure(day, now, state)), state, pools: await pools(day.slice(0, 7), now) };
+  if (event.do === "status") return { ...(await measure(day, now, state)), state };
 
-  // Neither alert waits on the other: what went wrong with the pools is thrown once dev's own spend is handled
-  const failed = state.stopped ? undefined : await watchPools(day.slice(0, 7), now).then(() => undefined, (error) => error);
   const { spent, limits } = await measure(day, now, state);
-  const done = state.stopped ? { stopped: true } : await watchSpend(day, spent, limits);
-  if (failed) throw failed;
-  return done;
+  return state.stopped ? { stopped: true } : watchSpend(day, spent, limits);
 }
 
 // What dev has spent and the amounts that alert; the total goes to the log and to admin. The estimate counts six kinds of

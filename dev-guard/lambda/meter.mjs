@@ -27,7 +27,7 @@ export function alertOf(name, need, left, limit) {
 // --- The month's row and its log ---
 
 
-// `io` is what touches AWS: get, put (false when the row changed), log, logs, pool, setPool, tell, bill
+// `io` is what touches AWS: get, put (false when the row changed), log, logs, tell, bill
 export function meter(io, cfg = config, clock = () => new Date()) {
   const ids = Object.keys(cfg.budgets);
   const base = (id, month) => baseOf(cfg.budgets[id], month);
@@ -47,7 +47,7 @@ export function meter(io, cfg = config, clock = () => new Date()) {
 
   const bad = (error) => ({ ok: false, reason: "bad_request", error });
   const amount = (micro) => Number.isInteger(micro) && micro >= 0 && micro <= 100e6;
-  const known = (id) => ids.includes(id) && !cfg.budgets[id].pool;
+  const known = (id) => ids.includes(id);
 
   // Alerts the phone the first time a budget refuses work each day; a failed alert never changes the answer. A job marked
   // `test` never alerts, and leaves the day's one alert for a real job
@@ -124,15 +124,12 @@ export function meter(io, cfg = config, clock = () => new Date()) {
   // --- What only the owner may ask ---
 
 
-  // The month as admin shows it. A pool budget is spent elsewhere (free AI use, in the credit ledger), so its count is read from there
+  // The month as admin shows it
   async function read(month, now) {
     const [stored, dev] = await Promise.all([io.get(month), io.dev?.(month)]);
     const state = stored ?? fresh(month);
     const parts = {};
-    for (const id of ids) {
-      const b = closeStale(part(state, id), now);
-      parts[id] = cfg.budgets[id].pool ? { ...b, spent: await io.pool(month) } : b;
-    }
+    for (const id of ids) parts[id] = closeStale(part(state, id), now);
     return { state, parts, dev };
   }
   const added = (parts, month, now) => ids.reduce((sum, id) => sum + totals(parts[id], base(id, month), now).counted, 0);
@@ -146,11 +143,9 @@ export function meter(io, cfg = config, clock = () => new Date()) {
     const budgets = ids.map((id) => {
       const b = parts[id];
       const t = totals(b, base(id, month), now);
-      // A pool has no refused job to remember: it is stopped when nothing is left
-      const stopped = b.blocked !== null || t.left === 0;
       return {
         id, name: cfg.budgets[id].name, stops: cfg.budgets[id].stops, base: t.base, added: t.counted, until: t.active ? b.until : null, spent: t.spent, held: t.held, left: t.left,
-        forecast: forecast(t.spent, cfg.budgets[id].pool ? `${month}-01T00:00:00Z` : state.since, month, now), stopped, blocked: b.blocked, suggested: suggest(b.blocked, t.left, room), billed: b.billed ?? null,
+        forecast: forecast(t.spent, state.since, month, now), stopped: b.blocked !== null || t.left === 0, blocked: b.blocked, suggested: suggest(b.blocked, t.left, room), billed: b.billed ?? null,
       };
     });
     const devAdded = budgets.filter((b) => cfg.budgets[b.id].dev).reduce((sum, b) => sum + b.added, 0);
@@ -168,10 +163,8 @@ export function meter(io, cfg = config, clock = () => new Date()) {
       const month = monthOf(now);
       const id = event.budget;
       if (!ids.includes(id)) return bad("Unknown budget");
-      const pooled = cfg.budgets[id].pool ? await io.pool(month) : 0;
-      const poolSpent = Object.fromEntries(await Promise.all(ids.filter((x) => cfg.budgets[x].pool).map(async (x) => [x, x === id ? pooled : await io.pool(month)])));
       const out = await edit(month, (state) => {
-        const parts = Object.fromEntries(ids.map((x) => [x, { ...closeStale(part(state, x), now), ...(x in poolSpent ? { spent: poolSpent[x] } : {}) }]));
+        const parts = Object.fromEntries(ids.map((x) => [x, closeStale(part(state, x), now)]));
         // The same confirmed request adds once
         if (state.adds?.includes(event.request)) return { again: true };
         const error = refuseAdd(event, { room: Math.max(0, cfg.ceiling - added(parts, month, now)), month }, now);
@@ -181,11 +174,6 @@ export function meter(io, cfg = config, clock = () => new Date()) {
       });
       if (out.error) return bad(out.error);
       if (!out.again) await io.log({ at: now.toISOString(), month, kind: "added", budget: id, micro: event.micro, what: event.reason.trim(), until: out.next.until, by: event.by });
-      // The apps read the pool's addition beside the pool itself; a retry of the same request writes it again
-      if (cfg.budgets[id].pool) {
-        const b = part((await io.get(month)) ?? fresh(month), id);
-        await io.setPool(month, { carried: b.carried, added: b.added, until: b.until });
-      }
       return view();
     }
     if (event.do === "reconcile") return compare();

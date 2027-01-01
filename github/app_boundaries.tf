@@ -23,15 +23,11 @@ data "aws_iam_policy_document" "boundary_bright" {
     resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/bright-${each.key}", "arn:aws:dynamodb:us-east-1:${local.account}:table/bright-${each.key}/index/*"]
   }
 
-  # Who may not sign up, and the AI credit ledger every portal shares: entries are added, never changed or removed
+  # Who may not sign up: rows are added, never changed or removed
   statement {
-    sid     = "SharedTables"
-    actions = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:Query"]
-    resources = [
-      "arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-signup-guard-${each.key}",
-      "arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-credits-${each.key}",
-      "arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-credits-${each.key}/index/*",
-    ]
+    sid       = "SharedTables"
+    actions   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:Query"]
+    resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-signup-guard-${each.key}"]
   }
 
   # What learners and tutors upload. The tag is the malware scan's verdict, so the API may read it and never write it
@@ -53,15 +49,7 @@ data "aws_iam_policy_document" "boundary_bright" {
     resources = [for name in ["origin_secret", "doc_token_secret", "signing_key", "livekit_url", "livekit_api_key", "livekit_api_secret", "request_signs"] : "arn:aws:ssm:us-east-1:${local.account}:parameter/bright/${each.key}/${name}"]
   }
 
-  # Stripe: bright's own keys in production, 1NEON's test keys on dev
-  statement {
-    sid     = "StripeKeys"
-    actions = ["ssm:GetParameter"]
-    resources = [for name in {
-      dev  = ["/1neon/dev/stripe/secret-key", "/1neon/dev/stripe/bright-webhook-secret"]
-      prod = ["/bright/prod/stripe/secret-key", "/bright/prod/stripe/webhook-secret"]
-    }[each.key] : "arn:aws:ssm:us-east-1:${local.account}:parameter${name}"]
-  }
+  # Those are encrypted
   statement {
     sid       = "SecretsKey"
     actions   = ["kms:Decrypt"]

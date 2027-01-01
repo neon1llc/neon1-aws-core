@@ -9,7 +9,6 @@ import { meter } from "./meter.mjs";
 
 const db = DynamoDBDocumentClient.from(new DynamoDBClient({}), { marshallOptions: { removeUndefinedValues: true } });
 const table = process.env.METER_TABLE;
-const credits = process.env.CREDITS_TABLE;
 
 const read = async (TableName, pk, sk) => (await db.send(new GetCommand({ TableName, Key: { pk, sk }, ConsistentRead: true }))).Item;
 
@@ -41,9 +40,6 @@ const io = {
     return out.map(({ pk: _pk, sk: _sk, month: _month, ...entry }) => entry);
   },
   dev: (month) => read(table, "DEV", month),
-  // Free AI use across all accounts, and the owner's addition to it, both in the credit ledger's table
-  pool: async (month) => Number((await read(credits, "CPOOL", month))?.micro ?? 0),
-  setPool: (month, addition) => db.send(new PutCommand({ TableName: credits, Item: { pk: "CPOOL", sk: `${month}#added`, ...addition } })),
   tell: async (title, text, dedupeKey) => {
     const out = await new LambdaClient({}).send(new InvokeCommand({ FunctionName: process.env.NOTIFY, Payload: Buffer.from(JSON.stringify({ severity: "important", source: "budgets", title, text, url: process.env.ADMIN_LINK, dedupeKey })) }));
     const reply = out.Payload ? JSON.parse(Buffer.from(out.Payload).toString() || "null") : null;

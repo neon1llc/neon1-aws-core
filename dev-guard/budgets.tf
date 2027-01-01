@@ -1,5 +1,5 @@
 # dev-guard/budgets.tf - The spending meter: one budget for each kind of work that can run up a cost. A job asks for
-# room before it runs; at a budget's limit only that kind of work stops. Dev, production, and paid AI credit never do.
+# room before it runs; at a budget's limit only that kind of work stops. Dev and production never do.
 
 
 locals {
@@ -70,16 +70,6 @@ data "aws_iam_policy_document" "budgets" {
     actions   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:Query"]
     resources = [aws_dynamodb_table.budgets.arn]
   }
-  # Free AI use is counted in the credit ledger
-  statement {
-    actions   = ["dynamodb:GetItem"]
-    resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-credits-dev"]
-    condition {
-      test     = "ForAllValues:StringEquals"
-      variable = "dynamodb:LeadingKeys"
-      values   = ["CPOOL"]
-    }
-  }
   statement {
     actions   = ["lambda:InvokeFunction"]
     resources = ["arn:aws:lambda:us-east-1:${local.account}:function:${local.notify}"]
@@ -89,19 +79,7 @@ data "aws_iam_policy_document" "budgets" {
     resources = ["${aws_cloudwatch_log_group.budgets[each.key].arn}:*"]
   }
 
-  # The free pool's addition goes in the ledger's own pool rows, never an account's; the bill is read once a week
-  dynamic "statement" {
-    for_each = each.key == "owner" ? [1] : []
-    content {
-      actions   = ["dynamodb:PutItem"]
-      resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-credits-dev"]
-      condition {
-        test     = "ForAllValues:StringEquals"
-        variable = "dynamodb:LeadingKeys"
-        values   = ["CPOOL"]
-      }
-    }
-  }
+  # The bill is read once a week
   dynamic "statement" {
     for_each = each.key == "owner" ? [1] : []
     content {
@@ -133,10 +111,9 @@ resource "aws_lambda_function" "budgets" {
 
   environment {
     variables = {
-      METER_TABLE   = aws_dynamodb_table.budgets.name
-      CREDITS_TABLE = "neon1-credits-dev"
-      NOTIFY        = local.notify
-      ADMIN_LINK    = "https://admin-dev.neon1.tech/#financials"
+      METER_TABLE = aws_dynamodb_table.budgets.name
+      NOTIFY      = local.notify
+      ADMIN_LINK  = "https://admin-dev.neon1.tech/#financials"
       BUDGETS = jsonencode({
         budgets  = local.budgets
         ceiling  = floor(var.additions_ceiling_usd * 1000000 + 0.5)

@@ -12,17 +12,15 @@ const cfg = {
     replays: { name: "Test replays", limit: { default: 1 * D }, dev: true },
     evals: { name: "AI evals", limit: { default: 3 * D } },
     deploys: { name: "Dev deploys", limit: { default: 2 * D }, dev: true, urgent: true },
-    "free-ai": { name: "Free AI", limit: { default: 15 * D }, pool: true },
   },
 };
 
 function setup(at = "2026-12-10T00:00:00.000Z", over = {}) {
-  const s = { rows: new Map(), lines: [], pool: 0, added: undefined, told: [], bill: [], now: new Date(at) };
+  const s = { rows: new Map(), lines: [], told: [], bill: [], now: new Date(at) };
   const io = {
     get: async (month) => structuredClone(s.rows.get(month)),
     put: async (row, seen) => { await null; if ((s.rows.get(row.month)?.version ?? 0) !== seen) return false; s.rows.set(row.month, structuredClone(row)); return true; },
     log: async (e) => { s.lines.push(e); }, logs: async (month) => s.lines.filter((e) => e.month === month).reverse(),
-    pool: async () => s.pool, setPool: async (_m, a) => { s.added = a; },
     tell: async (...x) => { s.told.push(x); }, bill: async () => s.bill, ...over,
   };
   const m = meter(io, cfg, () => s.now);
@@ -148,7 +146,7 @@ test("an addition needs an amount, a reason, and an end this month", async () =>
   assert.ok((await grant("evals", -5, 24)).error);
 });
 
-test("a job can't add to a budget, spend a pool, or call itself urgent where that isn't allowed", async () => {
+test("a job can't add to a budget, spend from an unknown one, or call itself urgent where that isn't allowed", async () => {
   const { m, one } = setup();
   assert.equal((await m.job({ do: "add", budget: "replays", micro: D })).reason, "bad_request");
   assert.equal((await m.job(ask("free-ai", 1))).reason, "bad_request");
@@ -156,15 +154,6 @@ test("a job can't add to a budget, spend a pool, or call itself urgent where tha
   assert.equal((await m.job(ask("deploys", 2.5, { do: "spend", urgent: true }))).ok, true);
   assert.equal((await one("deploys")).spent, 2.5 * D);
   assert.equal((await m.job(ask("deploys", 0.01, { do: "spend" }))).ok, false);
-});
-
-test("free AI is counted in the credit ledger, and its addition is written there", async () => {
-  const { s, one, grant } = setup();
-  s.pool = 15 * D;
-  assert.equal((await one("free-ai")).stopped, true);
-  await grant("free-ai", 2, 24);
-  assert.deepEqual([s.added.carried, s.added.added], [0, 2 * D]);
-  assert.equal((await one("free-ai")).left, 2 * D);
 });
 
 test("dev's limit shows the additions to dev's own budgets", async () => {

@@ -4,6 +4,7 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 ## v0.21.1 - 2027-01-02
 
+- `github/`, `dev-guard/`: 1NEON, bright, and Neo no longer use AI credit, so none of their roles may touch its ledger, bright's may not read Stripe keys, and the free AI budget is no longer counted. The dev table and its rows stay.
 - `edge-dev/`: the dev gate lets only 1NEON's Stripe webhook past without the cookie. bright's is gone with its AI credit.
 
 ## v0.21.0 - 2027-01-01
