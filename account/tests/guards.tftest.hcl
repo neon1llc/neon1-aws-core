@@ -280,6 +280,17 @@ run "new_ways_in_and_missing_backups_are_emailed" {
     error_message = "Each security rule must fit EventBridge's 2,048 characters. Split one that doesn't."
   }
 
+  # Nor does a plan say when a pattern is too complex. AWS took two that begin with a star in one rule, and refused three
+  assert {
+    condition     = alltrue([for rule in concat(values(local.security_rules), [local.keeper_watch]) : length(regexall("\"wildcard\":\"\\*", jsonencode(rule))) <= 2])
+    error_message = "A security rule may hold at most two patterns that begin with a star. Match from the start, or give one a rule of its own."
+  }
+
+  assert {
+    condition     = toset(flatten([for name in ["anyone", "machines"] : [for trust in local.security_rules[name].detail.requestParameters.assumeRolePolicyDocument : trust.wildcard]])) == toset(concat([local.everyone_trust], local.machine_trusts))
+    error_message = "A new role that everyone or machines outside AWS may use must be emailed."
+  }
+
   assert {
     condition = alltrue([
       aws_cloudwatch_metric_alarm.backup_missing.namespace == "AWS/Backup",
