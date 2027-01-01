@@ -73,6 +73,14 @@ data "aws_iam_policy_document" "plan" {
     not_resources = flatten([for stack in local.plan_stacks : ["${local.state_arn}/${stack}/terraform.tfstate", "${local.state_arn}/${stack}/terraform.tfstate.tflock"]])
   }
 
+  # A function's settings can hold keys, so only the functions these stacks own can be read. Listing every function shows them all
+  statement {
+    sid           = "NoOtherFunctions"
+    effect        = "Deny"
+    actions       = ["lambda:GetFunction", "lambda:GetFunctionConfiguration", "lambda:ListFunctions", "lambda:ListVersionsByFunction"]
+    not_resources = flatten([for name in local.plan_functions : ["arn:aws:lambda:us-east-1:${local.account}:function:${name}", "arn:aws:lambda:us-east-1:${local.account}:function:${name}:*"]])
+  }
+
   # Records, secrets, logs, messages, and people, which no plan reads
   statement {
     sid    = "NoData"
@@ -86,8 +94,25 @@ data "aws_iam_policy_document" "plan" {
       "sqs:ReceiveMessage", "kinesis:GetRecords",
       # Edge stores hold the dev gate's cookie-signing key; Terraform owns the stores, never their keys
       "cloudfront-keyvaluestore:GetKey", "cloudfront-keyvaluestore:ListKeys",
+      # These answer with settings: a pool's outside sign-in, a list of distributions, a server's start-up script
+      "cognito-idp:DescribeIdentityProvider", "cloudfront:ListDistributions", "cloudfront:ListDistributionsBy*",
+      "ec2:DescribeInstanceAttribute", "ec2:DescribeLaunchTemplateVersions", "ec2:GetConsoleOutput",
     ]
     resources = ["*"]
+  }
+
+  # A distribution's settings hold the headers it sends its origins. The three these stacks own carry the site's
+  # Project tag; an app's own distribution carries the app's
+  statement {
+    sid       = "NoOtherDistributions"
+    effect    = "Deny"
+    actions   = ["cloudfront:GetDistribution", "cloudfront:GetDistributionConfig"]
+    resources = ["*"]
+    condition {
+      test     = "StringNotEquals"
+      variable = "aws:ResourceTag/Project"
+      values   = ["neon1-site"]
+    }
   }
 }
 
@@ -99,6 +124,11 @@ locals {
   plan_stacks = [
     "access-logs", "account", "catchall", "credits/dev", "dev-guard", "dns", "edge-dev", "github",
     "signup-guard/dev", "signup-guard/prod", "site", "tally", "tools",
+  ]
+  # The functions these stacks make: account, dev-guard, site, and edge-dev. A new one is added here first, or that
+  # stack's plan is refused
+  plan_functions = [
+    "neon1-cost-alert", "neon1-uptime-alert", "neon1-dev-guard", "neon1-dev-budgets-*", "neon1-site-not-found", "neon1-dev-auth", "neon1-dev-not-found",
   ]
   plan_parameters = concat(
     [for name in ["bucket", "store_arn", "distribution_id", "distribution_arn", "gate_client_id"] : "/neon1-site/dev/${name}"],

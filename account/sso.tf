@@ -83,7 +83,7 @@ resource "aws_ssoadmin_permission_set_inline_policy" "connector" {
 # daily-operator, an ordinary role the Bedrock and dev spend stops can reach (bedrock-guard.tf, dev-guard/)
 resource "aws_ssoadmin_permission_set" "operator" {
   name             = "neon1-operator"
-  description      = "Daily CLI: steps into the daily-operator role and nothing else"
+  description      = "Daily CLI: steps into the daily-operator role, or the records-keeper role for a named job"
   instance_arn     = local.sso_instance
   session_duration = "PT8H"
 }
@@ -205,10 +205,26 @@ data "aws_iam_policy_document" "operator" {
     resources = ["arn:aws:events:*:${data.aws_caller_identity.current.account_id}:rule/neon1-account-security-*"]
   }
   statement {
-    sid       = "SecurityTopicStays"
-    effect    = "Deny"
-    actions   = ["sns:DeleteTopic", "sns:SetTopicAttributes", "sns:Unsubscribe", "sns:RemovePermission", "sns:AddPermission"]
+    sid    = "SecurityTopicStays"
+    effect = "Deny"
+    actions = [
+      "sns:DeleteTopic", "sns:SetTopicAttributes", "sns:Unsubscribe", "sns:RemovePermission", "sns:AddPermission",
+      "sns:SetSubscriptionAttributes", "sns:PutDataProtectionPolicy",
+    ]
     resources = ["arn:aws:sns:*:${data.aws_caller_identity.current.account_id}:neon1-account-security"]
+  }
+  # Nor can the key the alert topics are encrypted with
+  statement {
+    sid       = "AlertKeyStays"
+    effect    = "Deny"
+    actions   = ["kms:PutKeyPolicy", "kms:DisableKey", "kms:ScheduleKeyDeletion", "kms:CreateGrant"]
+    resources = [aws_kms_key.cost_alerts.arn]
+  }
+  statement {
+    sid       = "AlertKeyNameStays"
+    effect    = "Deny"
+    actions   = ["kms:UpdateAlias", "kms:DeleteAlias"]
+    resources = ["arn:aws:kms:*:${data.aws_caller_identity.current.account_id}:alias/neon1-cost-alerts"]
   }
   # The audit trail's own bucket can be read and never changed
   statement {
@@ -217,15 +233,43 @@ data "aws_iam_policy_document" "operator" {
     actions   = ["s3:Delete*", "s3:Put*", "s3:BypassGovernanceRetention"]
     resources = ["arn:aws:s3:::neon1-audit-trail", "arn:aws:s3:::neon1-audit-trail/*"]
   }
-  # Deleting a backup, or lifting the lock that protects it, takes full admin
+  # Locked records anywhere stay locked: lifting a lock is the records-keeper role's job (records_keeper.tf)
+  statement {
+    sid       = "RecordLocksStay"
+    effect    = "Deny"
+    actions   = ["s3:BypassGovernanceRetention"]
+    resources = ["*"]
+  }
+  # Deleting a backup, or lifting the lock that protects it, takes full admin. Changing what is backed up and when
+  # is the records-keeper role's job
   statement {
     sid    = "BackupsStay"
     effect = "Deny"
     actions = [
       "backup:DeleteBackupVaultLockConfiguration", "backup:PutBackupVaultLockConfiguration", "backup:DeleteRecoveryPoint",
       "backup:UpdateRecoveryPointLifecycle", "backup:DisassociateRecoveryPoint", "backup:DeleteBackupVault",
+      "backup:DeleteBackupPlan", "backup:UpdateBackupPlan", "backup:DeleteBackupSelection", "backup:StopBackupJob",
+      "backup:PutBackupVaultAccessPolicy", "backup:DeleteBackupVaultAccessPolicy", "backup:UpdateRegionSettings",
     ]
     resources = ["*"]
+  }
+  # Every function is reached through CloudFront or a named AWS service, never by its own public address
+  statement {
+    sid       = "NoFunctionAddresses"
+    effect    = "Deny"
+    actions   = ["lambda:CreateFunctionUrlConfig", "lambda:UpdateFunctionUrlConfig"]
+    resources = ["*"]
+  }
+  statement {
+    sid       = "NoOpenInvoke"
+    effect    = "Deny"
+    actions   = ["lambda:AddPermission"]
+    resources = ["*"]
+    condition {
+      test     = "StringEquals"
+      variable = "lambda:Principal"
+      values   = ["*"]
+    }
   }
   # The ceilings, the people, the audit trail, and the account itself need full admin
   statement {
@@ -250,7 +294,7 @@ data "aws_iam_policy_document" "operator" {
 data "aws_iam_policy_document" "operator_step" {
   statement {
     actions   = ["sts:AssumeRole"]
-    resources = [aws_iam_role.daily.arn]
+    resources = [aws_iam_role.daily.arn, aws_iam_role.records_keeper.arn]
   }
 }
 

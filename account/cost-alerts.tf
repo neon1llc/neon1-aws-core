@@ -40,14 +40,15 @@ resource "aws_kms_key" "cost_alerts" {
         Resource  = "*"
         Condition = { StringEquals = { "aws:SourceAccount" = local.account } }
       },
-      # The security alert topic (security-alerts.tf) shares this key
+      # The security alert topic (security-alerts.tf) shares this key. EventBridge can't be held to a source
+      # account or rule here (AWS doesn't support those conditions for encrypted topics), so the topic's own
+      # policy does that
       {
         Sid       = "EventsPublish"
         Effect    = "Allow"
         Principal = { Service = "events.amazonaws.com" }
         Action    = ["kms:Decrypt", "kms:GenerateDataKey*"]
         Resource  = "*"
-        Condition = { StringEquals = { "aws:SourceAccount" = local.account } }
       },
     ]
   })

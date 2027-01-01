@@ -50,10 +50,10 @@ test("the phone alert says what paused, how much is used, that dev is up, and wh
   const { s, m } = setup();
   await m.job(ask("deploys", 1.996, { do: "spend" }));
   await m.job(ask("deploys", 0.005, { what: "site dev 1cf44b8" }));
-  assert.deepEqual(s.told[0].slice(0, 2), ["Dev deploys paused: $2.00 of $2.00 used this month", "site dev 1cf44b8 needs about $0.005. Dev is still up. Add budget in admin."]);
+  assert.deepEqual(s.told[0].slice(0, 2), ["Dev deploys paused: $2.00 of $2.00 used this month", "A job needs about $0.005. Dev is still up. Which one, and more budget, in admin."]);
   // One job too big for a budget that has room doesn't read as an empty budget
   await m.job(ask("evals", 3.5, { what: "full eval" }));
-  assert.deepEqual(s.told[1].slice(0, 2), ["AI evals: one large job paused", "full eval needs about $3.50, and $3.00 of $3.00 is left this month. Dev is still up. Add budget in admin."]);
+  assert.deepEqual(s.told[1].slice(0, 2), ["AI evals: one large job paused", "A job needs about $3.50, and $3.00 of $3.00 is left this month. Dev is still up. Which one, and more budget, in admin."]);
 });
 
 test("a test job never reaches the phone, and leaves the day's alert for a real one", async () => {

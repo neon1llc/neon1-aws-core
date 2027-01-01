@@ -44,7 +44,7 @@ make apply STACK=site      # applies exactly that plan
 
 `make check` uses tflint, trivy, and gitleaks when installed, and their pinned Docker images when not. Without tflint or Docker, lint is skipped locally. Accepted trivy findings and their reasons are in `.trivyignore`.
 
-The `release` workflow, started by hand (`gh workflow run release.yml -f version=vX.Y.Z`), tags `main` and starts the run that checks, plans, and applies `site` and `dns` with the role from the repository variable `AWS_TERRAFORM_ROLE_ARN`. The version must be the changelog's newest, tagged on `main`'s newest commit. A push to `main` only plans. Pushing a tag does nothing, because anyone who can push a branch can push a tag, and only `main` is protected. CI only plans the other stacks, with a read-only role, and doesn't plan `backup-account`, which needs the full administrator. Apply `github` by hand, as [github/README.md](github/README.md) describes. A new stack needs a line in the workflow matrix and its state path in `plan_stacks` (`github/plan.tf`).
+The `deploy` workflow applies `site` and `dns`. It is started by hand on `main`, twice. `gh workflow run deploy.yml --ref main` runs the checks, plans both stacks, changes nothing, and prints an approval. The same command with `-f approve=<approval>` applies exactly that plan, `site` first, and stops if the commit or anything in AWS differs. It uses the role in the repository variable `AWS_TERRAFORM_ROLE_ARN`. The changelog's newest entry must be a dated version that no other commit was released as, and it's tagged once the apply and the header check pass. Deleting a kind that `deploy.json` lists under `keep` is done by hand. A push to `main` only plans. Pushing a tag does nothing, because anyone who can push a branch can push a tag, and only `main` is protected. CI only plans the other stacks, with a read-only role, and doesn't plan `backup-account`, which needs the full administrator. Apply `github` by hand, as [github/README.md](github/README.md) describes. A new stack needs a line in the workflow matrix and its state path in `plan_stacks` (`github/plan.tf`).
 
 Changes move through neon1's four [release levels](https://github.com/neon1llc/neon1-corpus/blob/main/corpus/standards/versioning.md#release-levels): Implemented, Verified, Released, and Qualified. Every stack's plan or apply passing and the tag mark Released. I read any plan that replaces or destroys a resource before applying it. Qualified needs a tested recovery, such as restoring neon1.tech from this repository.
 
@@ -52,15 +52,17 @@ Changes move through neon1's four [release levels](https://github.com/neon1llc/n
 
 | Repository | Owns | Reads from others | Deploys |
 |---|---|---|---|
-| neon1-aws-core | The neon1.tech distribution, certificate, and apex and `www` records (`site/`); the SOA, CAA, and apex mail records (`dns/`); every GitHub role and boundary (`github/`); the account's guardrails and backups | The address and origin secret that 1NEON, the assistant, bright, and Amplify publish in SSM | `site` and `dns` when a version is released; the rest by hand |
+| neon1-aws-core | The neon1.tech distribution, certificate, and apex and `www` records (`site/`); the SOA, CAA, and apex mail records (`dns/`); every GitHub role and boundary (`github/`); the account's guardrails and backups | The address and origin secret that 1NEON, the assistant, bright, and Amplify publish in SSM | `site` and `dns` from GitHub; the rest by hand |
 | neon1-app-core | Shared app code: `@neon1llc/tokens`, `@neon1llc/ui`, `@neon1llc/portal`, `@neon1llc/credits`, `@neon1llc/signup-guard` | Nothing | Packages to GitHub Packages |
-| neon1-site | The website, Knowledge Center, and blog | neon1-corpus | A whole new release on push to main, or on a corpus release |
-| neon1-1NEON | The portal's buckets, table, functions, user pool, HTTP API, and alarms | neon1-corpus, and neon1-notify for alerts | Terraform and app deploys on push to main |
-| neon1-chat | The assistant's table, function, HTTP API, and alarms | neon1-corpus | Terraform (which ships the code) on push to main |
-| neon1-notify | The notice and reply functions, the reply bucket, the SES receipt rule, and the `notify.neon1.tech` mail records | Nothing | Terraform by hand, dev and prod |
-| neon1-admin | The owner console, and the account's external-access analyzer | Views of the others | Terraform and app by hand, dev and prod |
-| neon1-bright | bright's table, function, HTTP API, sign-in client, materials bucket, and alarms | 1NEON's user pool | Terraform and app by hand, dev and prod |
-| neon1-amplify | Visit monitoring: its HTTP API, functions, table, and pipeline | The viewer details CloudFront passes on | Terraform by hand, dev and prod |
+| neon1-site | The website, Knowledge Center, and blog | neon1-corpus | A whole new release from GitHub, and the words of each corpus release |
+| neon1-1NEON | The portal's buckets, table, functions, user pool, HTTP API, and alarms | neon1-corpus, and neon1-notify for alerts | Terraform and app from GitHub |
+| neon1-chat | The assistant's table, function, HTTP API, and alarms | neon1-corpus | Terraform (which ships the code) from GitHub, dev and prod |
+| neon1-notify | The notice and reply functions, the reply bucket, the SES receipt rule, and the `notify.neon1.tech` mail records | Nothing | Terraform from GitHub, dev and prod |
+| neon1-admin | The owner console, and the account's external-access analyzer | Views of the others | Terraform and app from GitHub, dev and prod |
+| neon1-bright | bright's table, function, HTTP API, sign-in client, materials bucket, and alarms | 1NEON's user pool | Terraform and app from GitHub, dev and prod |
+| neon1-amplify | Visit monitoring: its HTTP API, functions, table, and pipeline | The viewer details CloudFront passes on | Terraform from GitHub, dev and prod |
+
+Every repository deploys the same way: a push to `dev` deploys dev, a push to `main` deploys nothing, and production takes two runs of the `deploy` workflow on `main`, a plan and then the run that ships exactly that plan.
 
 The SSM parameters are the shared contract. 1NEON publishes `app_bucket_domain` and `api_domain`, and the assistant, bright, and Amplify each publish an `api_domain` and an origin secret. The `site` stack reads them on each apply, so a first bootstrap goes in this order: the `github` stack by hand, then 1NEON's Terraform, the assistant's, bright's, and Amplify's, then `site`.
 
@@ -71,7 +73,7 @@ Manual steps:
 
 Everything here is production-specific: one account, `us-east-1`, and the names above. A staging account would need its own state bucket, `EXPECTED_ACCOUNT`, and variable values.
 
-To roll back, revert the commit on main under a new patch version and release it, or apply `github` by hand. The standby screen needs none of this: `scripts/standby.sh on` takes seconds. State is versioned in `neon1-tfstate`, so a bad state write can be restored from an earlier object version.
+To roll back, revert the commit on main under a new patch version and deploy it, or apply `github` by hand. The standby screen needs none of this: `scripts/standby.sh on` takes seconds. State is versioned in `neon1-tfstate`, so a bad state write can be restored from an earlier object version.
 
 ## Branch rules
 

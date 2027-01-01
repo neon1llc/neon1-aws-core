@@ -1,0 +1,128 @@
+# .github/workflows/deploy.yml - Deploys the site and dns stacks, started by hand on main. Every other stack is applied by hand (README).
+# Production is two runs. The first checks and plans, changes nothing, and prints an approval. The second takes that approval and applies
+# that plan, site first and then dns, or stops; then the version is tagged. A push to main only plans (terraform.yml).
+# Start it only on the owner's "deploy". It works from a phone or a cloud session, with no Mac.
+
+name: deploy
+run-name: ${{ inputs.approve != '' && 'prod, apply' || 'prod, plan' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      approve:
+        description: "Empty plans. To apply, paste the approval that run printed"
+        type: string
+        default: ""
+      rollback:
+        description: "Going back on purpose: the release tag whose files were restored on main"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+# A started one is never cancelled halfway, and the newest waiting one goes next
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # The same checks people run locally. No AWS here
+  build:
+    if: inputs.approve == ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      # Full history so gitleaks scans every commit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESTORED: ${{ inputs.rollback }}
+        run: .github/release.sh version "$RESTORED"
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.16.0
+          terraform_wrapper: false
+      - run: make check
+
+  ship:
+    needs: build
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (needs.build.result == 'success' || inputs.approve != '') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: approved
+        if: inputs.approve != ''
+        env:
+          APPROVE: ${{ inputs.approve }}
+          GH_TOKEN: ${{ github.token }}
+        run: .github/release.sh approved "$APPROVE"
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.16.0
+          terraform_wrapper: false
+      # Short-lived credentials through GitHub OIDC. The role trusts nothing but main (github/main.tf), so a tag or a branch can't reach it
+      - uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
+        with:
+          role-to-assume: ${{ secrets.AWS_TERRAFORM_ROLE_ARN || vars.AWS_TERRAFORM_ROLE_ARN }}
+          mask-aws-account-id: true
+          aws-region: us-east-1
+      - name: Plan or apply production
+        id: prod
+        env:
+          CODE: ${{ steps.approved.outputs.code }}
+        run: |
+          if [ -n "$CODE" ]; then node scripts/apply-stack.mjs prod --approve "$CODE"; else node scripts/apply-stack.mjs prod --plan-only; fi
+      - name: Offer the approval
+        if: steps.prod.outputs.code != ''
+        env:
+          CODE: ${{ steps.prod.outputs.code }}
+          CHANGES: ${{ steps.prod.outputs.changes }}
+        run: .github/release.sh offer "$CODE" "$CHANGES"
+
+  # The live site still sends its security headers
+  headers:
+    needs: ship
+    if: ${{ !cancelled() && needs.ship.result == 'success' && inputs.approve != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/check-headers.sh
+
+  # Only what is live gets a tag. This job holds no AWS right
+  publish:
+    needs: [ship, headers]
+    if: ${{ !cancelled() && needs.ship.result == 'success' && needs.headers.result == 'success' && inputs.approve != '' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tag the release and publish its notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/release.sh publish
+      # Production is live by now, so a conflict with dev is reported and nothing else
+      - name: Merge main into dev
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/release.sh sync

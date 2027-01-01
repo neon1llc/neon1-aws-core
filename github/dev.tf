@@ -300,6 +300,17 @@ data "aws_iam_policy_document" "boundary_portal_dev" {
     sid       = "Mail"
     actions   = ["ses:SendEmail", "ses:SendRawEmail"]
     resources = ["arn:aws:ses:us-east-1:${local.account}:identity/notify.neon1.tech", "arn:aws:ses:us-east-1:${local.account}:identity/neon1.tech", "arn:aws:ses:us-east-1:${local.account}:identity/*@neon1.tech", "arn:aws:ses:us-east-1:${local.account}:configuration-set/${local.portal_dev}"]
+    condition {
+      test     = "StringLike"
+      variable = "ses:FromAddress"
+      values   = ["*@notify.neon1.tech"]
+    }
+    # Development sends from production's domain, so its name on every message must say so
+    condition {
+      test     = "StringLike"
+      variable = "ses:FromDisplayName"
+      values   = ["[DEV] *"]
+    }
   }
 
   statement {

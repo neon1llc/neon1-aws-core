@@ -169,3 +169,113 @@ override_resource {
   target = aws_ce_anomaly_subscription.services
   values = { id = "neon1-anomaly-subscription" }
 }
+
+
+# Daily work can't lift a record lock, change the backups, or open a function to the public; the keeper role can do the first two.
+run "daily_role_leaves_records_and_backups_alone" {
+  command = plan
+
+  variables {
+    expected_account_id = "000000000000"
+  }
+
+  assert {
+    condition = alltrue([
+      for sid, actions in {
+        RecordLocksStay     = ["s3:BypassGovernanceRetention"]
+        BackupsStay         = ["backup:DeleteBackupPlan", "backup:UpdateBackupPlan", "backup:DeleteBackupSelection", "backup:DeleteRecoveryPoint"]
+        NoFunctionAddresses = ["lambda:CreateFunctionUrlConfig"]
+        NoOpenInvoke        = ["lambda:AddPermission"]
+        } : alltrue([for a in actions : anytrue([
+          for s in data.aws_iam_policy_document.operator.statement :
+          s.sid == sid && s.effect == "Deny" && contains(s.actions, a) && contains(s.resources, "*")
+      ])])
+    ])
+    error_message = "The daily role must be denied lock bypass, backup plan changes, function URLs, and open invoke permissions on every resource."
+  }
+
+  assert {
+    condition = alltrue([
+      anytrue([for s in data.aws_iam_policy_document.records_keeper.statement : s.effect == "Deny" && contains(s.actions, "s3:BypassGovernanceRetention") && contains(s.resources, "arn:aws:s3:::neon1-audit-trail/*")]),
+      aws_iam_role.records_keeper.max_session_duration == 3600,
+      !startswith(aws_iam_role.records_keeper.name, "neon1-"),
+    ])
+    error_message = "The keeper role must leave the audit trail alone, last an hour, and sit outside the names daily work can edit."
+  }
+}
+
+# The security emails must be deliverable, and daily work must not be able to quiet them.
+run "security_emails_arrive_and_stay_on" {
+  command = plan
+
+  variables {
+    expected_account_id = "000000000000"
+  }
+
+  assert {
+    condition = alltrue([
+      for s in jsondecode(aws_kms_key.cost_alerts.policy).Statement :
+      !can(s.Condition) if s.Sid == "EventsPublish"
+    ])
+    error_message = "EventBridge's use of the alert key must carry no condition: AWS doesn't support one for encrypted topics, and events would be dropped."
+  }
+
+  assert {
+    condition = alltrue([
+      for sid, actions in {
+        SecurityTopicStays = ["sns:Unsubscribe", "sns:SetSubscriptionAttributes", "sns:SetTopicAttributes", "sns:PutDataProtectionPolicy"]
+        AlertKeyStays      = ["kms:PutKeyPolicy", "kms:DisableKey", "kms:ScheduleKeyDeletion"]
+        AlertKeyNameStays  = ["kms:UpdateAlias", "kms:DeleteAlias"]
+        } : alltrue([for a in actions : anytrue([
+          for s in data.aws_iam_policy_document.operator.statement : s.sid == sid && s.effect == "Deny" && contains(s.actions, a)
+      ])])
+    ])
+    error_message = "The daily role must be denied changes to the security topic, its subscriptions, and the key behind it."
+  }
+
+  assert {
+    condition = alltrue([
+      for name in ["access", "anyone", "records", "keeper"] :
+      aws_cloudwatch_metric_alarm.rule_undelivered[name].metric_name == "FailedInvocations" &&
+      startswith(aws_cloudwatch_metric_alarm.rule_undelivered[name].alarm_name, "neon1-") &&
+      endswith(aws_cloudwatch_metric_alarm.rule_undelivered[name].alarm_name, "-alert-failing")
+    ])
+    error_message = "Each security rule needs an alarm on undelivered events, named so the topic accepts it."
+  }
+}
+
+# A new role that anyone outside this account's own services may use is emailed, however its trust names them, and so is a
+# night with no backup at all, which no failed job would ever report.
+run "new_ways_in_and_missing_backups_are_emailed" {
+  command = plan
+
+  variables {
+    expected_account_id = "000000000000"
+  }
+
+  assert {
+    condition     = toset(concat(local.open_trusts, [local.everyone_trust])) == toset(["*\"AWS\"*", "*\"Federated\"*", "*\"\\*\"*"])
+    error_message = "A role trusted by another AWS identity, by an outside sign-in provider, or by everyone must be emailed."
+  }
+
+  assert {
+    condition = alltrue([
+      aws_cloudwatch_metric_alarm.backup_missing.namespace == "AWS/Backup",
+      aws_cloudwatch_metric_alarm.backup_missing.metric_name == "NumberOfBackupJobsCompleted",
+      aws_cloudwatch_metric_alarm.backup_missing.dimensions == tomap({ BackupVaultName = "neon1-backup" }),
+      aws_cloudwatch_metric_alarm.backup_missing.treat_missing_data == "breaching",
+      aws_cloudwatch_metric_alarm.backup_missing.period * aws_cloudwatch_metric_alarm.backup_missing.evaluation_periods > 86400,
+    ])
+    error_message = "A day with no finished backup must set off an alarm, whether the count is zero or never arrives."
+  }
+
+  # The app itself makes, reads, and signs out people, so only what it never does is listed
+  assert {
+    condition = alltrue([
+      alltrue([for e in ["UpdateUserPool", "UpdateUserPoolClient", "SetUserPoolMfaConfig", "AdminSetUserPassword", "AdminUpdateUserAttributes"] : contains(local.signin_changes, e)]),
+      length(setintersection(local.signin_changes, ["AdminCreateUser", "AdminDeleteUser", "AdminSetUserMFAPreference", "AdminUserGlobalSignOut", "AdminAddUserToGroup"])) == 0,
+      data.aws_cognito_user_pools.portal_prod.name == "1neon-prod",
+    ])
+    error_message = "A change to how people sign in to the production portals must be emailed, and the app's own daily calls must not."
+  }
+}

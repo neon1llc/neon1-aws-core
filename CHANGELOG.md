@@ -2,21 +2,38 @@
 
 neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH` until the first complete release, v1.0.0 (see neon1's [versioning standard](https://neon1.tech/knowledge/standards/versioning/)). Each release is tagged on the commit that was applied, once every stack's run has passed.
 
-## Unreleased
+## v0.19.0 - 2026-12-31
 
+- `account/`: a new role that an outside sign-in provider or anyone at all may use is emailed, as one for another AWS identity already is. So is a change to how people sign in to 1NEON and bright in production. An alarm emails when no backup has finished for more than a day.
+- This page no longer says "Not applied" beside changes that went live with their release.
 - `edge-dev/`, `dev-guard/`: development may spend $30 in January 2027, $15 of it on deploys. February goes back to $5 and $2.50.
 - `site/`, `edge-dev/`: any of the site, 1NEON, Neo, and bright can be put under maintenance with no deploy: `scripts/maintenance.sh dev|prod PRODUCT on until=…` sends its pages to /maintenance/PRODUCT/ and answers its API with 503, and `off` opens it. Every router function now leaves comments out, to stay under CloudFront's 10 KB. Not applied.
 - The daily live header check reads bright's pages too, and checks more of each policy.
 - `dev-guard/`: AI evals may spend $5.54 in December 2026, for one full test of Neo's next version capped at $3. January goes back to $3.
 - `LICENSE` is the exact license text, and `NOTICE` says what each license covers. No terms changed. Names and logos, and security reports, follow neon1's [shared pages](https://github.com/neon1llc/.github).
-- `site/`, `edge-dev/`: `/knowledge/products/deploy-ops/` opens the DeployOps repository on GitHub, which is archived. Not applied.
-- `site/`: bright's pages may connect to one LiveKit project, named in `bright_rooms_host`, and to none while rooms are off. Not applied.
-- `site/`, `edge-dev/`: Neo's route forwards the two cookies that say a browser proved an email address, for the human check's emailed code. Not applied to the live site.
+- `site/`, `edge-dev/`: `/knowledge/products/deploy-ops/` opens the DeployOps repository on GitHub, which is archived.
+- `github/`: bright's and Amplify's functions may read the parameters their next releases name.
+- `account/`: each rule behind the account's security emails has an alarm for an event it could not deliver, the alert key's policy follows AWS's guidance for EventBridge and encrypted topics, and the daily role's limits cover the topic's subscriptions and that key.
+- `github/`: admin's, notify's, and neon1-verify's dev deploy roles may ask the function they just shipped for an answer, as production's may.
+- `github/`: bright's uploads can be scanned for malware. The scan's role has its own permission ceiling, and bright's API may read a file's verdict and never write one.
+- `github/`: neon1-site's deploy role leaves bright's files under `bright/` alone; bright's own release writes them.
+- `account/`: lifting a lock on a stored record and changing the backup plan move from daily work to a `records-keeper` role, taken by name for an hour, with an email each time. Daily work also can't give a function a public address. New roles that other AWS identities may use, and changes to point-in-time recovery, are emailed.
+- `github/`: neon1-verify's function role has a permission ceiling to attach, like the other products'.
+- `github/`: development's function ceilings name only development's resources, and mail from development carries `[DEV]` in the sender's name. Applied December 29, 2026.
+- `dev-guard/`: the stop covers the new dev deploy roles, and a paused job's alert no longer quotes the job. Applied December 29, 2026.
+- The `deploy` workflow replaces `release`. Production takes two runs on `main`: one plans `site` and `dns` and prints an approval, and one applies exactly that plan and then tags the version. Before, the apply made its own plan that nobody had seen, and the tag came first.
+- `github/`: the role that plans pull requests reads only the functions and distributions its own stacks make.
+- `github/`: Neo gets a dev deploy role, and neon1-verify one for dev and one for production. Production's app roles and ceilings arrive with this release, now that `app_envs` names `prod`. Dev's are applied.
+- `github/`: bright, admin, Amplify, and notify each get a deploy role for dev and one for production, so their workflows can deploy without the Mac. A role ships code, routes, and web files, and for all but admin also new functions, function permissions under a boundary, and in production schedules and alarms. Nothing it can do deletes data or changes sign-in, DNS, mail, or a bucket's rules. bright's and notify's functions get permission boundaries, as 1NEON's and Amplify's have. Apply before the releases of bright and notify that attach them. Dev's part was applied December 29, 2026.
+- `account/`: the two functions that send alerts have an alarm of their own, emailed without them, and neon1-notify's production alarms may use the same topic.
+- The daily check fails, so GitHub emails, when a stack in AWS differs from the code on main. Before, it only noted the difference in the run's summary.
+- `site/`: bright's pages may connect to one LiveKit project, named in `bright_rooms_host`, and to none while rooms are off.
+- `site/`, `edge-dev/`: Neo's route forwards the two cookies that say a browser proved an email address, for the human check's emailed code.
 - `backup-account/`: a console sign-in is emailed too, with the address it came from. Applied December 29, 2026.
 - `backup-account/`: a role opened by one Google Workspace account can restore a copy and read it, for an hour at a time, with no stored key. Each sign-in and restore is emailed. Applied December 29, 2026.
-- `account/`: both alert topics share one encryption key, and one alarm watches every function for refused calls. The uptime topic's old key stays until Pradeep agrees to delete it. Not applied.
-- `account/`: the daily operator role works only in us-east-1 and us-east-2. Elsewhere it may tend Lambda@Edge log groups, look without changing anything, and reach Bedrock's US inference regions. Not applied.
-- `account/`: root in use, new users, keys, and sign-in sources, lost second factors, lifted boundaries, organization changes, and changes to the audit trail, its bucket, the state bucket, backups, keys, and the stop policies email the owner directly from topic `neon1-account-security`. The daily operator role can't switch the rules or the topic off. Each address confirms once by email. Not applied.
+- `account/`: both alert topics share one encryption key, and one alarm watches every function for refused calls. The uptime topic's old key stays until the owner agrees to delete it.
+- `account/`: the daily operator role works only in us-east-1 and us-east-2. Elsewhere it may tend Lambda@Edge log groups, look without changing anything, and reach Bedrock's US inference regions.
+- `account/`: root in use, new users, keys, and sign-in sources, lost second factors, lifted boundaries, organization changes, and changes to the audit trail, its bucket, the state bucket, backups, keys, and the stop policies email the owner directly from topic `neon1-account-security`. The daily operator role can't switch the rules or the topic off. Each address confirms once by email.
 - `site/`, `edge-dev/`: admin's own address may load the site's fonts, so its replay of a recorded visit draws in the page's font. No other origin is named. Apply `edge-dev/` for dev; `site/` goes with a production deploy.
 
 ## v0.18.0 - 2026-12-29
@@ -36,35 +53,35 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 - CI applies `site` and `dns` only when a version is released: `release.yml`, started by hand on `main`, tags the changelog's newest version and starts the run that applies it. A push to `main` only plans, and a tag starts nothing. An old release can't be run again over a newer one. No Mac is needed, and the roles' trust doesn't change.
 - `account/`: an alarm that goes off, clears, and goes off again within ten minutes sends every notice. The second one was dropped as a repeat.
-- `account/`: bright production's table joins the daily backups, and the backup vault takes copies sent back from the backup account. Not applied.
-- `backup-account/`: its restore role may send a copy back to the main account's vault. Not applied.
+- `account/`: bright production's table joins the daily backups, and the backup vault takes copies sent back from the backup account.
+- `backup-account/`: its restore role may send a copy back to the main account's vault.
 - `docs/runbooks/recovery-targets.md`: how long a restore from an AWS Backup took.
 - `site/`, `edge-dev/`: /bright/live opens bright's walkthroughs. Apply it before the bright release that adds the page.
 - `site/`, `edge-dev/`, `github/`: each large `main.tf` is split into files named for their purpose, with every block unchanged. Plans are the same as before.
 - `credits-dev/`, `signup-guard-dev/`: they take the expected account like every other stack, so `make plan` works on them. It refused their missing variable before.
-- CI plans every stack but `backup-account`, six more than before, with the read-only role. Apply `github/` before this reaches `main`, or those six plans are refused. Not applied.
+- CI plans every stack but `backup-account`, six more than before, with the read-only role. Apply `github/` before this reaches `main`, or those six plans are refused.
 - `make test` fails when the two sign-up guard stacks differ by more than their environment.
-- `github/`: the site's production deploy role can switch the live release store and no other edge store, and the dev deploy roles refuse Dependabot's branches, whose new action versions nobody has read yet. Dev Neo's permission ceiling allows one write to dev's credit ledger. Not applied.
-- `site/` and `edge-dev/`: the 1NEON API receives `origin`, `sec-fetch-site`, and the viewer's rough place in production as well as on dev, so its check on forms sent from another site works, and a sign-in notice can name a place. Neo's API receives `sec-fetch-site`. Not applied.
-- `account/`: another stack's alarm sent to the uptime topic is emailed under its own name. Before, any alarm but the API's said "neon1.tech is down". Not applied.
+- `github/`: the site's production deploy role can switch the live release store and no other edge store, and the dev deploy roles refuse Dependabot's branches, whose new action versions nobody has read yet. Dev Neo's permission ceiling allows one write to dev's credit ledger.
+- `site/` and `edge-dev/`: the 1NEON API receives `origin`, `sec-fetch-site`, and the viewer's rough place in production as well as on dev, so its check on forms sent from another site works, and a sign-in notice can name a place. Neo's API receives `sec-fetch-site`.
+- `account/`: another stack's alarm sent to the uptime topic is emailed under its own name. Before, any alarm but the API's said "neon1.tech is down".
 
 ## v0.16.0 - 2026-12-28
 
 - `edge-dev/`: signed-out dev pages load `/shared/pause-banner.mjs` and any module in `/shared/ui/`, so settings open before sign-in and a new module there needs no change here.
-- `dev-guard/`: the dev stop and the spend estimate cover every dev role, schedule, table, and function in the account, 18 roles more than before (Neo, the human check, Amplify's pipeline, admin's keys and lock). A listed role that no longer exists doesn't stop the rest from being stopped. Not applied.
-- `account/`: the monthly Bedrock limit's description says whom it stops and that the apps have their own caps. Not applied.
+- `dev-guard/`: the dev stop and the spend estimate cover every dev role, schedule, table, and function in the account, 18 roles more than before (Neo, the human check, Amplify's pipeline, admin's keys and lock). A listed role that no longer exists doesn't stop the rest from being stopped.
+- `account/`: the monthly Bedrock limit's description says whom it stops and that the apps have their own caps.
 - `account/`: the $15 account budget leaves development out. Spend tagged `Environment=dev` has its own value in the cost category and its own budget.
-- `account/`, `dev-guard/`: the operator sign-in now steps into an ordinary role, `daily-operator`, with the same limits, so the monthly Bedrock stop and the dev spend stop reach daily work and not only `break-glass-admin`. That role can't detach the Bedrock stop, change its budget, or change `neon1-eval` or the role that attaches the stop, and can't rewrite the tools boundaries. `neon1-eval` trusts it. A stop now denies the admin user and the daily role even when a dev role refuses. A new user, `neon1-mac-jobs`, can write Tally's rows and metrics and read job machine state, for the Mac's unattended jobs. Alarms email when the operator sign-in has a day left, has lapsed, or has sent no count for three days. Apply `account` before `dev-guard`. Not applied.
-- `account/`: the look-only role can no longer list files in buckets, read queued messages, or read CloudFront's key-value stores. Not applied.
+- `account/`, `dev-guard/`: the operator sign-in now steps into an ordinary role, `daily-operator`, with the same limits, so the monthly Bedrock stop and the dev spend stop reach daily work and not only `break-glass-admin`. That role can't detach the Bedrock stop, change its budget, or change `neon1-eval` or the role that attaches the stop, and can't rewrite the tools boundaries. `neon1-eval` trusts it. A stop now denies the admin user and the daily role even when a dev role refuses. A new user, `neon1-mac-jobs`, can write Tally's rows and metrics and read job machine state, for the Mac's unattended jobs. Alarms email when the operator sign-in has a day left, has lapsed, or has sent no count for three days. Apply `account` before `dev-guard`.
+- `account/`: the look-only role can no longer list files in buckets, read queued messages, or read CloudFront's key-value stores.
 - CI checks the live security headers every day and after each apply (`scripts/check-headers.sh`), audits the build tools, and limits every job in time. `make apply` writes the stack and commit to a local log.
 - CI: a newer push to a pull request replaces its older checks. Pushes to main and manual runs are never cancelled.
-- `dev-guard/`: the monthly total and its alert follow AWS's bill for dev once that is higher than the estimate, which counts six kinds of use and missed about a quarter of December's bill. Not applied.
-- `github/`: Amplify's production ceiling allows asking admin's gate function about owner requests. Apply once admin's production stack has passkey sign-in. Not applied.
+- `dev-guard/`: the monthly total and its alert follow AWS's bill for dev once that is higher than the estimate, which counts six kinds of use and missed about a quarter of December's bill.
+- `github/`: Amplify's production ceiling allows asking admin's gate function about owner requests. Apply once admin's production stack has passkey sign-in.
 - `docs/runbooks/recovery-targets.md`: how soon each service should be back, how much data a failure could cost, and what the drills measured.
-- `account/`: a failed backup or copy job emails the alert addresses. Apply by hand. Not applied.
+- `account/`: a failed backup or copy job emails the alert addresses. Apply by hand.
 - `site/functions/`: with the standby switch off, standby.neon1.tech's not-found page loads its own styles instead of showing as plain text.
-- `site/`, `edge-dev/`: bright's simulations run sandboxed with an origin of their own, framed or opened directly, so a script in one has no cookies, no storage, and no way to call 1NEON or bright as the person signed in. The dev gate passes their script files without its cookie, which a sandboxed page can't send. Not applied.
-- `site/`: bright at neon1.tech/bright, behind a `bright` switch that is off by default. Its API at `/bright/api/*` with its secret header and the standby guard, and its app and sims from `bright/` in the site bucket with `functions/bright-router.js` and their own headers, as on dev without the gate. `github/` lets the CI roles read bright's two production parameters by name. Not applied.
+- `site/`, `edge-dev/`: bright's simulations run sandboxed with an origin of their own, framed or opened directly, so a script in one has no cookies, no storage, and no way to call 1NEON or bright as the person signed in. The dev gate passes their script files without its cookie, which a sandboxed page can't send.
+- `site/`: bright at neon1.tech/bright, behind a `bright` switch that is off by default. Its API at `/bright/api/*` with its secret header and the standby guard, and its app and sims from `bright/` in the site bucket with `functions/bright-router.js` and their own headers, as on dev without the gate. `github/` lets the CI roles read bright's two production parameters by name.
 - `access-logs/`: its own private bucket for log lines that show an attack, expiring after a year. The runbook copies them there, not to a bucket the dev role can read.
 - Amplify's paths receive the cookie that counts how many codes one browser asked for, and its dev functions may queue failed summary rebuilds.
 - `tally/`: an email when Tally has not reported for 12 hours.
@@ -87,13 +104,13 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 - `access-logs/`: CloudFront access logs for both production distributions, kept 90 days in a private bucket, without query strings or cookies.
 - `github/`: a permission ceiling for Amplify's production roles, and the CI roles read its two edge parameters.
 - `account/`: daily AWS Backup of 1NEON production's table and both document buckets, kept 35 days in a vault locked in governance mode, so no backup is deleted early. The daily operator role can't lift the lock. Each backup is copied to the backup account. On since December 28, 2026.
-- `account/`: an outside check of the 1NEON API (`/1NEON/api/health`), alerting by email like the home page's. Apply by hand with the next release. Not applied.
-- `signup-guard-prod/`: the production table of who may not sign up, applied by hand before 1NEON. Not applied.
-- `github/`: CI may change the not-found function's settings, so the release can move it to Node 24 instead of stopping partway through `site/`. Apply `github/` before the merge. Not applied.
+- `account/`: an outside check of the 1NEON API (`/1NEON/api/health`), alerting by email like the home page's. Apply by hand with the next release.
+- `signup-guard-prod/`: the production table of who may not sign up, applied by hand before 1NEON.
+- `github/`: CI may change the not-found function's settings, so the release can move it to Node 24 instead of stopping partway through `site/`. Apply `github/` before the merge.
 - neon1.tech serves visit counting at `/amplify/v1/*`: only the consent and events routes, under the collector's own path, never cached, with the consent cookie, content type, and origin forwarded and a secret header added at the edge. Amplify prod functions get their own permissions boundary.
-- `account/`: the daily operator role can no longer edit the dev-stop or Bedrock-ceiling policies, which are attached to identities with no boundary, or change the audit-trail bucket, and the look-only connector can no longer read CloudFront's configuration, which returns origin secrets. Not applied.
-- `catchall/`: the not-found page's links go to neon1.tech instead of back to itself. Not applied.
-- `dev-guard/`: a refusal alert the phone never got is sent on the next refusal, a cut-short weekly bill check can't lower the spend twice, and `make dev-guard-check` fails when it can't list the roles. Not applied.
+- `account/`: the daily operator role can no longer edit the dev-stop or Bedrock-ceiling policies, which are attached to identities with no boundary, or change the audit-trail bucket, and the look-only connector can no longer read CloudFront's configuration, which returns origin secrets.
+- `catchall/`: the not-found page's links go to neon1.tech instead of back to itself.
+- `dev-guard/`: a refusal alert the phone never got is sent on the next refusal, a cut-short weekly bill check can't lower the spend twice, and `make dev-guard-check` fails when it can't list the roles.
 - `dev-guard/`: a spending meter with four monthly budgets: test replays $1.50, AI evals $3, free AI use $15, and dev deploys $2.50. Work asks for room first, and at a limit only that kind pauses; dev, production, and paid AI credit never do. An urgent deploy goes past the limit and still counts. The owner can add up to $10 a month in neon1-admin, each addition for a set time and signed with a passkey. `n1 budget` shows what's left. Free AI use alerts the phone at 80% and when it runs out. Applied.
 - `dev-guard/`: `make dev-stop` saves which schedules are on before it pauses them, so `make dev-lift` restores them after a stop that failed partway. Applied.
 - `dev-guard/` (new): a function estimates dev's spend from usage counts every five minutes and alerts the phone at $0.25, $0.50, and $1.00 in a day, and at the monthly limit. It never stops dev by itself; `make dev-stop` and `make dev-lift` do that by hand. Applied.

@@ -14,12 +14,12 @@ const pause = (attempt) => new Promise((done) => setTimeout(done, Math.random() 
 const usd = (micro) => `$${(micro / 1e6).toFixed(micro > 0 && micro < 10_000 ? 3 : 2)}`;
 
 // What the phone shows: what paused, how much of the month is used, and what to do. A job too big for a budget with plenty
-// left pauses alone, and says so
-export function alertOf(name, what, need, left, limit) {
+// left pauses alone, and says so. The job's own words stay in the log
+export function alertOf(name, need, left, limit) {
   const nearlyOut = left < limit * 0.1;
   return {
     title: nearlyOut ? `${name} paused: ${usd(limit - left)} of ${usd(limit)} used this month` : `${name}: one large job paused`,
-    text: `${what} needs about ${usd(need)}${nearlyOut ? "" : `, and ${usd(left)} of ${usd(limit)} is left this month`}. Dev is still up. Add budget in admin.`,
+    text: `A job needs about ${usd(need)}${nearlyOut ? "" : `, and ${usd(left)} of ${usd(limit)} is left this month`}. Dev is still up. Which one, and more budget, in admin.`,
   };
 }
 
@@ -61,7 +61,7 @@ export function meter(io, cfg = config, clock = () => new Date()) {
       first = state.told?.[id] !== day;
       return first ? { state: { ...state, told: { ...state.told, [id]: day } } } : {};
     });
-    const { title, text } = alertOf(cfg.budgets[id].name, what, need, out.left, totals(out.b, base(id, month), now).limit);
+    const { title, text } = alertOf(cfg.budgets[id].name, need, out.left, totals(out.b, base(id, month), now).limit);
     // An alert that wasn't taken gives the day's one back, so the next refusal tries again
     if (first) await io.tell(title, text, `budget-${id}-${day}`).catch(async (error) => {
       console.error("Alert failed", error?.name);

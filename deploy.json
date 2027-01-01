@@ -1,0 +1,19 @@
+{
+  "about": "What a production deploy from GitHub (.github/workflows/deploy.yml) covers: the site stack, then dns, once their plan is approved. Deleting a kind in keep is done by hand, and so is every other stack.",
+  "stack": "neon1-aws-core",
+  "names": true,
+  "built": [],
+  "prod": {
+    "folders": ["site", "dns"],
+    "cloud": "any",
+    "keep": [
+      "aws_acm_certificate",
+      "aws_cloudfront_distribution",
+      "aws_cloudfront_key_value_store",
+      "aws_route53_hosted_zone_dnssec",
+      "aws_route53_key_signing_key",
+      "aws_route53_zone",
+      "aws_s3_bucket"
+    ]
+  }
+}
