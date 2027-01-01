@@ -345,7 +345,7 @@ run "state_is_versioned_and_backed_up" {
   }
 
   assert {
-    condition     = length(local.backed_up) == 5 && contains(local.backed_up, "arn:aws:s3:::neon1-tfstate")
-    error_message = "The daily backup must hold the state bucket and the four production stores."
+    condition     = length(local.backed_up) == 4 && length(local.backed_up_more) == 5 && contains(local.backed_up_more, "arn:aws:s3:::neon1-tfstate")
+    error_message = "The daily backup must hold the state bucket and the eight production stores."
   }
 }

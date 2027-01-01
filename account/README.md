@@ -17,7 +17,7 @@ make apply STACK=account
 
 ## Backups
 
-`backups.tf` backs 1NEON production, bright production's records, and Terraform's state bucket (`neon1-tfstate`) up daily into the `neon1-backup` vault and keeps each backup 35 days. The vault is locked in governance mode: early deletion is refused. A full administrator can remove the lock (`aws backup delete-backup-vault-lock-configuration --backup-vault-name neon1-backup`); the daily operator role can't. Each one is copied to the `neon1-backup` account (`backup-account/`).
+`backups.tf` backs 1NEON production, the production records of bright, admin, Amplify, and the shared sign-up guard, and Terraform's state bucket (`neon1-tfstate`) up daily into the `neon1-backup` vault and keeps each backup 35 days. The vault is locked in governance mode: early deletion is refused. A full administrator can remove the lock (`aws backup delete-backup-vault-lock-configuration --backup-vault-name neon1-backup`); the daily operator role can't. Each one is copied to the `neon1-backup` account (`backup-account/`).
 
 To restore from a copy: assume `OrganizationAccountAccessRole` in the backup account as `break-glass-admin`, then copy the recovery point back to this account with the `neon1-restore` role, kept at least 35 days or the vault's lock refuses it, and restore it here. Copying back hasn't been tried on production's vaults yet.
 
