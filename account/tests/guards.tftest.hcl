@@ -330,3 +330,22 @@ run "hourly_check_takes_the_alarms_road" {
     error_message = "Every hour a check must be published to the uptime topic, which hands it to the uptime function."
   }
 }
+
+# Terraform's state keeps its earlier versions and is in the daily backup, with what was there before
+run "state_is_versioned_and_backed_up" {
+  command = plan
+
+  variables {
+    expected_account_id = "000000000000"
+  }
+
+  assert {
+    condition     = one(aws_s3_bucket_versioning.tfstate.versioning_configuration).status == "Enabled" && aws_s3_bucket_versioning.tfstate.bucket == "neon1-tfstate"
+    error_message = "The state bucket must keep earlier versions."
+  }
+
+  assert {
+    condition     = length(local.backed_up) == 5 && contains(local.backed_up, "arn:aws:s3:::neon1-tfstate")
+    error_message = "The daily backup must hold the state bucket and the four production stores."
+  }
+}

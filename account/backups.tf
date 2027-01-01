@@ -1,11 +1,22 @@
-# account/backups.tf - Daily backups of 1NEON's and bright's production data, in a vault that refuses early deletion, each copied
-# to the backup account (made by backup-account/, which applies first).
+# account/backups.tf - Daily backups of 1NEON's and bright's production data and of Terraform's state, in a vault that refuses
+# early deletion, each copied to the backup account (made by backup-account/, which applies first).
 
 
 data "aws_organizations_organization" "this" {}
 
 locals {
   backup_account = one([for a in data.aws_organizations_organization.this.accounts : a.id if a.name == "neon1-backup"])
+
+  backed_up = [
+    "arn:aws:dynamodb:us-east-1:${local.account}:table/1neon-prod",
+    "arn:aws:s3:::neon1-1neon-docs-prod",
+    "arn:aws:s3:::neon1-1neon-records-prod",
+    # Its records only: bright's file bucket has no versions, which AWS Backup needs, so an erased file really goes
+    "arn:aws:dynamodb:us-east-1:${local.account}:table/bright-prod",
+    # State holds secrets, so who may restore a copy matters as much as who may read the bucket. Named through the
+    # versioning, which is then on before the first backup
+    "arn:aws:s3:::${aws_s3_bucket_versioning.tfstate.bucket}",
+  ]
 }
 
 
@@ -15,13 +26,7 @@ module "backup" {
 
   copy_vault_arn = "arn:aws:backup:us-east-1:${local.backup_account}:backup-vault:neon1-backup-copies"
 
-  resources = [
-    "arn:aws:dynamodb:us-east-1:${local.account}:table/1neon-prod",
-    "arn:aws:s3:::neon1-1neon-docs-prod",
-    "arn:aws:s3:::neon1-1neon-records-prod",
-    # Its records only: bright's file bucket has no versions, which AWS Backup needs, so an erased file really goes
-    "arn:aws:dynamodb:us-east-1:${local.account}:table/bright-prod",
-  ]
+  resources = local.backed_up
 }
 
 
