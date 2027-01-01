@@ -5,6 +5,9 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 ## v0.21.0 - 2027-01-02
 
 - `account/`: the daily backup and its copy to the backup account also take Terraform's state bucket, whose versioning is now set here, and the production tables of admin, Amplify, and the shared sign-up guard.
+- `account/`: every five minutes, 1NEON, bright, Neo, admin, and the sign-in domain are asked whether they answer, and an alarm emails when one stops or the check does.
+- `account/`: once a day, each product's settings in production are compared with its last apply, and what changed since is emailed by name, never with a value.
+- `github/`: the plan role may read the settings of those two checks.
 - `github/`: 1NEON's boundaries let its API invoke its own `1neon-<env>-worker`, list the people in its own pool, and take someone out of a sign-in group there.
 - `github/`: bright's boundaries let it write rows in batches to its own table and invoke `1neon-<env>-erased`, the 1NEON function that ends a sign-in, and no other 1NEON function.
 - `github/`: admin's dev deploy role may list the clients of admin's dev sign-in pool, which the AWS provider now asks for in a plan.
