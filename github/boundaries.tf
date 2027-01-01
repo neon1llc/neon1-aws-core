@@ -106,6 +106,14 @@ data "aws_iam_policy_document" "boundary_portal" {
     resources = ["arn:aws:lambda:us-east-1:${local.account}:function:neon1-verify-prod"]
   }
 
+  # After "This wasn't me": the function that cleans the account at Cognito (its own ceiling is below), and bright's
+  # API function, which ends the account's sign-ins there
+  statement {
+    sid       = "AfterReport"
+    actions   = ["lambda:InvokeFunction"]
+    resources = ["arn:aws:lambda:us-east-1:${local.account}:function:${local.portal_prefix}-after-report", "arn:aws:lambda:us-east-1:${local.account}:function:bright-prod-api"]
+  }
+
   # Mail from notify.neon1.tech only. SES also checks a recipient's identity when it's verified here,
   # so mail to @neon1.tech (the operators) needs neon1.tech and its address identities as well
   statement {
@@ -155,7 +163,7 @@ resource "aws_iam_policy" "boundary_portal" {
 # --- 1NEON's after-report function: it alone may set a password and sign in as an account, to take what an intruder added ---
 
 data "aws_iam_policy_document" "boundary_portal_after_report" {
-  for_each = { dev = local.portal_dev }
+  for_each = { prod = local.portal_prefix, dev = local.portal_dev }
 
   statement {
     sid       = "Logs"
