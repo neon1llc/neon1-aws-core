@@ -9,16 +9,17 @@ locals {
 
   # Every dev role: apps, deployers, and the machine sign-in the test replayer uses. make dev-guard-check
   # fails when a dev role is missing. The guard's own roles and the spending meter's are left out, or a stop
-  # couldn't be lifted. Checked against the account on 2026-12-28
+  # couldn't be lifted. Last checked against the account on 2026-12-31
   roles = [
-    "1neon-dev-api", "1neon-dev-auth-trigger", "1neon-dev-machine-auth",
-    "bright-dev-api",
+    "1neon-dev-after-report", "1neon-dev-api", "1neon-dev-audit-copy", "1neon-dev-auth-trigger", "1neon-dev-machine-auth",
+    "bright-dev-api", "bright-dev-malware-scan",
     "neon1-admin-dev-gate", "neon1-admin-dev-keys", "neon1-admin-dev-lambda", "neon1-admin-dev-lock",
     "neon1-admin-dev-not-found", "neon1-admin-dev-signin-forward",
     "neon1-amplify-dev-analyze", "neon1-amplify-dev-api", "neon1-amplify-dev-enrich-bot", "neon1-amplify-dev-enrich-device",
     "neon1-amplify-dev-enrich-network", "neon1-amplify-dev-enrich-tor", "neon1-amplify-dev-insights", "neon1-amplify-dev-lifecycle",
     "neon1-amplify-dev-lineage", "neon1-amplify-dev-lists", "neon1-amplify-dev-merge", "neon1-amplify-dev-pending",
     "neon1-amplify-dev-pipeline", "neon1-amplify-dev-pipeline-schedule", "neon1-amplify-dev-security",
+    "neon1-azure-copy-dev", "neon1-azure-copy-dev-schedule",
     "neon1-chat-dev",
     "neon1-dev-auth", "neon1-dev-not-found",
     "neon1-notify-dev", "neon1-notify-dev-inbound",
@@ -51,10 +52,11 @@ locals {
     "neon1-credits-dev" = ["gsi1"]
   }
 
-  # Function memory in MB, for its compute cost. Each function is two metric reads every five minutes and each table
-  # two: about 800,000 a month in all, inside CloudWatch's free million
+  # Function memory in MB, for its compute cost. Each function, table, and index is two metric reads
+  # every five minutes: about 970,000 a month in all, just inside CloudWatch's free million
   functions = {
     "1neon-dev-api"                   = 1024, "1neon-dev-auth-trigger" = 512, "1neon-dev-machine-auth" = 256
+    "1neon-dev-after-report"          = 512, "1neon-dev-audit-copy" = 256
     "1neon-dev-worker"                = 1024, "1neon-dev-erased" = 1024, "bright-dev-api" = 1024, "bright-dev-worker" = 1024
     "neon1-admin-dev"                 = 1024, "neon1-admin-dev-gate" = 1024, "neon1-admin-dev-keys" = 1024, "neon1-admin-dev-lock" = 512
     "neon1-admin-dev-not-found"       = 128
@@ -62,6 +64,7 @@ locals {
     "neon1-amplify-dev-enrich-device" = 256, "neon1-amplify-dev-enrich-network" = 512, "neon1-amplify-dev-enrich-tor" = 256
     "neon1-amplify-dev-insights"      = 512, "neon1-amplify-dev-lifecycle" = 128, "neon1-amplify-dev-lineage" = 256
     "neon1-amplify-dev-lists"         = 512, "neon1-amplify-dev-merge" = 256, "neon1-amplify-dev-pending" = 256, "neon1-amplify-dev-security" = 512
+    "neon1-azure-copy-dev"            = 3008
     "neon1-chat-dev"                  = 256
     "neon1-dev-auth"                  = 512, "neon1-dev-not-found" = 128
     "neon1-notify-dev"                = 256, "neon1-notify-dev-inbound" = 256

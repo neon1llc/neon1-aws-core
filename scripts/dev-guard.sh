@@ -58,7 +58,8 @@ case "${1:-status}" in
     listed=$(aws lambda get-function-configuration --function-name neon1-dev-guard --query Environment.Variables.CONFIG --output text)
     # Listed first, on their own lines, so a failed call stops the check instead of passing it
     tagged=$(aws resourcegroupstaggingapi get-resources --resource-type-filters iam:role --tag-filters Key=Environment,Values=dev --query 'ResourceTagMappingList[].ResourceARN' --output text)
-    named=$(aws iam list-roles --query 'Roles[?contains(RoleName,`-dev`)].Arn' --output text)
+    # "-dev" as a whole word: production's enrich-device role isn't one
+    named=$(aws iam list-roles --query 'Roles[?contains(RoleName,`-dev-`) || ends_with(RoleName,`-dev`)].Arn' --output text)
     missing=0
     for role in $tagged $named; do
       name=${role##*/}
