@@ -2,6 +2,10 @@
 
 neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH` until the first complete release, v1.0.0 (see neon1's [versioning standard](https://neon1.tech/knowledge/standards/versioning/)). Each release is tagged on the commit that was applied, once every stack's run has passed.
 
+## v0.20.1 - 2027-01-01
+
+- `github/`: on dev, 1NEON's after-report function gets a permission ceiling of its own, and 1NEON's API may call it and bright's API.
+
 ## v0.20.0 - 2027-01-01
 
 - Going back to a release is no longer stopped by a new advisory about the build tools: it warns and goes on (`scripts/audit.sh`). Any other deploy still stops, and every other check still applies.

@@ -152,6 +152,41 @@ resource "aws_iam_policy" "boundary_portal" {
 }
 
 
+# --- 1NEON's after-report function: it alone may set a password and sign in as an account, to take what an intruder added ---
+
+data "aws_iam_policy_document" "boundary_portal_after_report" {
+  for_each = { dev = local.portal_dev }
+
+  statement {
+    sid       = "Logs"
+    actions   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+    resources = ["arn:aws:logs:us-east-1:${local.account}:log-group:/aws/lambda/${each.value}-after-report*"]
+  }
+
+  # Production's pool by its ID; dev's by its tag, as in dev.tf
+  statement {
+    sid       = "Account"
+    actions   = ["cognito-idp:AdminSetUserPassword", "cognito-idp:AdminInitiateAuth", "cognito-idp:AdminUserGlobalSignOut", "cognito-idp:AdminSetUserMFAPreference"]
+    resources = ["arn:aws:cognito-idp:us-east-1:${local.account}:userpool/${each.key == "prod" ? var.portal_user_pool_id : "*"}"]
+    dynamic "condition" {
+      for_each = each.key == "dev" ? ["dev"] : []
+      content {
+        test     = "StringEquals"
+        variable = "aws:ResourceTag/Environment"
+        values   = [condition.value]
+      }
+    }
+  }
+}
+
+resource "aws_iam_policy" "boundary_portal_after_report" {
+  for_each    = data.aws_iam_policy_document.boundary_portal_after_report
+  name        = each.key == "prod" ? "neon1-boundary-1neon-after-report" : "neon1-boundary-1neon-dev-after-report"
+  description = "Ceiling for 1NEON's after-report function role (${each.key})"
+  policy      = each.value.json
+}
+
+
 # --- neon1-chat: one function that calls one model family and counts in one table ---
 
 data "aws_iam_policy_document" "boundary_chat" {

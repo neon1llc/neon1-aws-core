@@ -288,6 +288,13 @@ data "aws_iam_policy_document" "boundary_portal_dev" {
     resources = ["arn:aws:lambda:us-east-1:${local.account}:function:neon1-verify-dev"]
   }
 
+  # After "This wasn't me": the function that cleans the account at Cognito, and bright's API function (boundaries.tf)
+  statement {
+    sid       = "AfterReport"
+    actions   = ["lambda:InvokeFunction"]
+    resources = ["arn:aws:lambda:us-east-1:${local.account}:function:${local.portal_dev}-after-report", "arn:aws:lambda:us-east-1:${local.account}:function:bright-dev-api"]
+  }
+
   # neon1's own alerts go through the neon1-notify dev function; this one function only
   statement {
     sid       = "Notify"
