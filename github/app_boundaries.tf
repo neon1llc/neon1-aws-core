@@ -80,6 +80,13 @@ data "aws_iam_policy_document" "boundary_bright" {
     resources = data.aws_cognito_user_pools.portal[each.key].arns
   }
 
+  # When someone erases their bright account, 1NEON's function decides whether the shared sign-in ends too
+  statement {
+    sid       = "Portal"
+    actions   = ["lambda:InvokeFunction"]
+    resources = ["arn:aws:lambda:us-east-1:${local.account}:function:1neon-${each.key}-api"]
+  }
+
   # Mail from the notify subdomain; the neon1.tech identities are here only as recipients
   statement {
     sid     = "Mail"
