@@ -1,6 +1,6 @@
 # Build from nothing
 
-The order for an empty AWS account. Some stacks read each other, so a few are applied twice, with stand-in values in between. **This has not been rehearsed.** It comes from reading the Terraform and deploy scripts, so expect to fix a step or two, and correct this page when you do.
+The order for an empty AWS account. Some stacks read each other, so a few are applied twice, with stand-in values in between. It comes from reading the Terraform and deploy scripts, so expect to fix a step or two, and correct this page when you do.
 
 Stacks are folders here unless a repository is named. "Dev" and "prod" are that repository's `infra/envs/` folders.
 
