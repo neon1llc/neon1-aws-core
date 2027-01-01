@@ -1,4 +1,4 @@
-# account/backups.tf - Daily backups of 1NEON's and bright's production data, in a vault that refuses early deletion, each copied
+# account/backups.tf - Daily backups of neon1's production data, in a vault that refuses early deletion, each copied
 # to the backup account (made by backup-account/, which applies first).
 
 
@@ -21,6 +21,11 @@ module "backup" {
     "arn:aws:s3:::neon1-1neon-records-prod",
     # Its records only: bright's file bucket has no versions, which AWS Backup needs, so an erased file really goes
     "arn:aws:dynamodb:us-east-1:${local.account}:table/bright-prod",
+    # Admin, the sign-up guard it shares with 1NEON and bright, and Amplify. Notify and verify hold only what expires or is fetched again
+    "arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-admin-prod-auth",
+    "arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-admin-prod-snapshots",
+    "arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-signup-guard-prod",
+    "arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-amplify-prod",
   ]
 }
 
