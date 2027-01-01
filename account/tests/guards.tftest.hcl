@@ -331,6 +331,35 @@ run "hourly_check_takes_the_alarms_road" {
   }
 }
 
+# One bad run sends nothing and isn't run again, and a check that stopped emails.
+run "product_check_stays_quiet_on_one_bad_run" {
+  command = plan
+
+  variables {
+    expected_account_id = "000000000000"
+  }
+
+  assert {
+    condition = alltrue([
+      aws_lambda_function_event_invoke_config.product_check.maximum_retry_attempts == 0,
+      aws_cloudwatch_metric_alarm.product_check.evaluation_periods == 3,
+      aws_cloudwatch_metric_alarm.product_check.datapoints_to_alarm == 2,
+      aws_cloudwatch_metric_alarm.product_check.threshold == 1,
+      aws_cloudwatch_metric_alarm.product_check.treat_missing_data == "notBreaching",
+    ])
+    error_message = "The product check alarms on two failed runs of three, with no retries."
+  }
+
+  assert {
+    condition = alltrue([
+      aws_cloudwatch_metric_alarm.product_check_missing.metric_name == "Invocations",
+      aws_cloudwatch_metric_alarm.product_check_missing.treat_missing_data == "breaching",
+      length(aws_cloudwatch_metric_alarm.product_check_missing.alarm_actions) == 1,
+    ])
+    error_message = "A product check that stopped running must set off an alarm."
+  }
+}
+
 # Terraform's state keeps its earlier versions and is in the daily backup, with what was there before
 run "state_is_versioned_and_backed_up" {
   command = plan

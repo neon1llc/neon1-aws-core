@@ -16,7 +16,7 @@ Production's website and DNS, applied by CI when a version is released:
 Applied by hand:
 
 - `access-logs/` keeps CloudFront's access logs for 90 days, and lines that show an attack for up to a year. See [access-logs/README.md](access-logs/README.md).
-- `account/` holds account-wide guardrails: the CloudTrail audit trail and its locked bucket, the recurring-spend and one-time-fee budgets, the Bedrock spend block, uptime (site and 1NEON API) and cost alerts (sent on by neon1-notify), and the cost anomaly email. See [account/README.md](account/README.md).
+- `account/` holds account-wide guardrails: the CloudTrail audit trail and its locked bucket, the recurring-spend and one-time-fee budgets, the Bedrock spend block, uptime (site and 1NEON API), a five-minute check of every product, and cost alerts (sent on by neon1-notify), and the cost anomaly email. See [account/README.md](account/README.md).
 - `backup-account/` makes the second AWS account that keeps copies of production's backups.
 - `catchall/` shows the not-found page on every other `neon1.tech` name through a wildcard record and its own small distribution.
 - `credits-dev/` holds dev's one AI-credit ledger. See [credits-dev/README.md](credits-dev/README.md).

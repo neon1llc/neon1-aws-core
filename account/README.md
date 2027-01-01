@@ -15,6 +15,10 @@ make apply STACK=account
 
 `make apply` applies the saved plan after checking the expected account. Do not remove the CloudTrail bucket's protections or weaken account guardrails to clear a failed plan. Confirm alarm email subscriptions from the intended inbox. For cost alerts, follow [the cost alarm runbook](../docs/runbooks/respond-cost-alarm.md).
 
+## Product check
+
+`product_check.tf` runs `neon1-product-check` every five minutes. It asks 1NEON, bright, Neo, admin, and the sign-in domain whether they answer, and asks a failed one again after 15 seconds. Two failed runs of three set off the `neon1-product-check` alarm, and the log `/aws/lambda/neon1-product-check` names the product. `neon1-product-check-missing` emails when the check hasn't run for half an hour, and once soon after the first apply. A product closed with the standby or maintenance switch doesn't count. It sends the user agent `neon1-uptime`.
+
 ## Backups
 
 `backups.tf` backs 1NEON production, the production records of bright, admin, Amplify, and the shared sign-up guard, and Terraform's state bucket (`neon1-tfstate`) up daily into the `neon1-backup` vault and keeps each backup 35 days. The vault is locked in governance mode: early deletion is refused. A full administrator can remove the lock (`aws backup delete-backup-vault-lock-configuration --backup-vault-name neon1-backup`); the daily operator role can't. Each one is copied to the `neon1-backup` account (`backup-account/`).
