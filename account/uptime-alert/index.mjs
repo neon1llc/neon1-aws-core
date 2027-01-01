@@ -86,7 +86,17 @@ async function send(mail) {
 }
 
 
-// Alarms arrive through the uptime topic; backup jobs arrive straight from EventBridge
+// The hourly check of the path every alarm takes: this topic, this function, and neon1-notify's own check of its table,
+// mail, and push keys, which then tells the outside watcher. Nobody is sent anything. A failure throws, so this function's
+// own alarm emails directly
+async function checkIn() {
+  const out = await lambda.send(new InvokeCommand({ FunctionName: process.env.NOTIFY_FUNCTION, Payload: Buffer.from(JSON.stringify({ checkIn: true })) }));
+  if (out.FunctionError) throw new Error("neon1-notify's check-in failed");
+  console.log(JSON.stringify({ event: "check_in" }));
+}
+
+
+// Alarms arrive through the uptime topic, and so does the hourly check; backup jobs arrive straight from EventBridge
 export async function handler(event) {
   if (event.source === "aws.backup") {
     const result = await send(backupMessage(event));
@@ -95,6 +105,7 @@ export async function handler(event) {
   }
   for (const record of event.Records) {
     const change = JSON.parse(record.Sns.Message);
+    if (change.checkIn === true) { await checkIn(); continue; }
     // The role may read the history of the uptime alarms only
     const since = change.NewStateValue === "OK" && Object.hasOwn(WATCHED, change.AlarmName) ? await wentDown(change.AlarmName) : undefined;
     const mail = message(change, since);

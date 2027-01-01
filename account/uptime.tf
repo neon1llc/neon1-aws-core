@@ -74,6 +74,52 @@ resource "aws_sns_topic" "uptime" {
   kms_master_key_id = aws_kms_key.cost_alerts.arn
 }
 
+# Who may publish: this account's alarms and services, as the policy AWS gives a new topic allows, and the hourly check
+# below. A topic policy replaces that default, so its statement is kept word for word
+resource "aws_sns_topic_policy" "uptime" {
+  arn = aws_sns_topic.uptime.arn
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid       = "__default_statement_ID"
+        Effect    = "Allow"
+        Principal = { AWS = "*" }
+        Action = [
+          "SNS:GetTopicAttributes", "SNS:SetTopicAttributes", "SNS:AddPermission", "SNS:RemovePermission",
+          "SNS:DeleteTopic", "SNS:Subscribe", "SNS:ListSubscriptionsByTopic", "SNS:Publish",
+        ]
+        Resource  = aws_sns_topic.uptime.arn
+        Condition = { StringEquals = { "AWS:SourceOwner" = local.account } }
+      },
+      {
+        Sid       = "HourlyCheckPublishes"
+        Effect    = "Allow"
+        Principal = { Service = "events.amazonaws.com" }
+        Action    = "sns:Publish"
+        Resource  = aws_sns_topic.uptime.arn
+        Condition = { ArnEquals = { "aws:SourceArn" = aws_cloudwatch_event_rule.alert_path_check.arn } }
+      },
+    ]
+  })
+}
+
+# Every hour a marked message takes the road every alarm takes: this topic, the function below, and neon1-notify, which
+# checks its own parts and tells the outside watcher. If any of them stops, the watcher stops hearing and says so. Before
+# this, neon1-notify's schedule called neon1-notify itself, which proved nothing about the topic or the function between
+resource "aws_cloudwatch_event_rule" "alert_path_check" {
+  name                = "neon1-alert-path-check"
+  description         = "Sends an hourly check down the path every alarm takes"
+  schedule_expression = "rate(1 hour)"
+}
+
+resource "aws_cloudwatch_event_target" "alert_path_check" {
+  rule  = aws_cloudwatch_event_rule.alert_path_check.name
+  arn   = aws_sns_topic.uptime.arn
+  input = jsonencode({ checkIn = true })
+}
+
 # Each alarm change goes to the function below
 resource "aws_sns_topic_subscription" "uptime_alert" {
   topic_arn = aws_sns_topic.uptime.arn
@@ -118,6 +164,7 @@ resource "aws_iam_role_policy" "uptime_alert" {
       { Effect = "Allow", Action = ["logs:CreateLogStream", "logs:PutLogEvents"], Resource = "${aws_cloudwatch_log_group.uptime_alert.arn}:*" },
       { Effect = "Allow", Action = "cloudwatch:DescribeAlarmHistory", Resource = [for name in ["neon1-site-down", "neon1-api-down"] : "arn:aws:cloudwatch:us-east-1:${local.account}:alarm:${name}"] },
       { Effect = "Allow", Action = "lambda:InvokeFunction", Resource = "arn:aws:lambda:us-east-1:${local.account}:function:neon1-notify-prod" },
+      { Effect = "Allow", Action = "sqs:SendMessage", Resource = aws_sqs_queue.alerts_unsent.arn },
     ]
   })
 }
@@ -139,7 +186,12 @@ resource "aws_lambda_function" "uptime_alert" {
     }
   }
 
-  depends_on = [aws_cloudwatch_log_group.uptime_alert]
+  # An alert it couldn't pass on after Lambda's two more tries is kept, not dropped (neon1-alerts-unsent, uptime.tf)
+  dead_letter_config {
+    target_arn = aws_sqs_queue.alerts_unsent.arn
+  }
+
+  depends_on = [aws_cloudwatch_log_group.uptime_alert, aws_iam_role_policy.uptime_alert]
 }
 
 # Only the uptime topic may invoke it
@@ -205,4 +257,15 @@ resource "aws_cloudwatch_metric_alarm" "throttles" {
   treat_missing_data  = "notBreaching"
   alarm_actions       = [aws_sns_topic.uptime.arn]
   ok_actions          = [aws_sns_topic.uptime.arn]
+}
+
+# The uptime and cost functions hand each alert to neon1-notify. When that fails three times running, the alert itself
+# used to be gone, and only the "an alert may not have been sent" email said so. Here it is kept for 14 days, encrypted,
+# with the alarm's own words in it. To read what waits:
+#   aws sqs receive-message --queue-url "$(aws sqs get-queue-url --queue-name neon1-alerts-unsent --query QueueUrl --output text)" --max-number-of-messages 10
+# No alarm of its own: each function's failure alarm already emails directly, and a queue costs nothing while empty
+resource "aws_sqs_queue" "alerts_unsent" {
+  name                      = "neon1-alerts-unsent"
+  message_retention_seconds = 1209600
+  sqs_managed_sse_enabled   = true
 }

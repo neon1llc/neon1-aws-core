@@ -107,6 +107,12 @@ mock_provider "aws" {
       identity_store_ids = ["d-0000000000"]
     }
   }
+  mock_data "aws_cognito_user_pools" {
+    defaults = {
+      ids = ["us-east-1_Example1"]
+    }
+  }
+
   mock_data "aws_caller_identity" {
     defaults = {
       account_id = "000000000000"
@@ -235,7 +241,7 @@ run "security_emails_arrive_and_stay_on" {
 
   assert {
     condition = alltrue([
-      for name in ["access", "anyone", "records", "keeper"] :
+      for name in ["access", "alerts", "anyone", "machines", "records", "keeper"] :
       aws_cloudwatch_metric_alarm.rule_undelivered[name].metric_name == "FailedInvocations" &&
       startswith(aws_cloudwatch_metric_alarm.rule_undelivered[name].alarm_name, "neon1-") &&
       endswith(aws_cloudwatch_metric_alarm.rule_undelivered[name].alarm_name, "-alert-failing")
@@ -254,8 +260,35 @@ run "new_ways_in_and_missing_backups_are_emailed" {
   }
 
   assert {
-    condition     = toset(concat(local.open_trusts, [local.everyone_trust])) == toset(["*\"AWS\"*", "*\"Federated\"*", "*\"\\*\"*"])
-    error_message = "A role trusted by another AWS identity, by an outside sign-in provider, or by everyone must be emailed."
+    condition     = length(setsubtract(["*\"AWS\"*", "*\"Federated\"*", "*\"\\*\"*", "*rolesanywhere.amazonaws.com*", "*credentials.iot.amazonaws.com*"], concat(local.open_trusts, [local.everyone_trust], local.machine_trusts))) == 0
+    error_message = "A role trusted by another AWS identity, by an outside sign-in provider, by machines outside AWS, or by everyone must be emailed."
+  }
+
+  # The lists above mean nothing unless the rule itself carries them
+  assert {
+    condition = alltrue([
+      anytrue([for part in local.keeper_watch : part.source == ["aws.cognito-idp"] && toset(part.detail.eventName) == toset(local.signin_changes)]),
+      anytrue([for part in local.keeper_watch : part.source == ["aws.iam"] && length(part.detail.requestParameters.assumeRolePolicyDocument) == length(local.open_trusts)]),
+      length(jsonencode(local.keeper_watch)) < 1750,
+    ])
+    error_message = "The keeper rule must hold every sign-in change and both of its open trusts, within EventBridge's pattern size."
+  }
+
+  # AWS refuses a longer pattern at apply time, not in a plan
+  assert {
+    condition     = alltrue([for rule in local.security_rules : length(jsonencode(rule)) <= 2048])
+    error_message = "Each security rule must fit EventBridge's 2,048 characters. Split one that doesn't."
+  }
+
+  # Nor does a plan say when a pattern is too complex. AWS took two that begin with a star in one rule, and refused three
+  assert {
+    condition     = alltrue([for rule in concat(values(local.security_rules), [local.keeper_watch]) : length(regexall("\"wildcard\":\"\\*", jsonencode(rule))) <= 2])
+    error_message = "A security rule may hold at most two patterns that begin with a star. Match from the start, or give one a rule of its own."
+  }
+
+  assert {
+    condition     = toset(flatten([for name in ["anyone", "machines"] : [for trust in local.security_rules[name].detail.requestParameters.assumeRolePolicyDocument : trust.wildcard]])) == toset(concat([local.everyone_trust], local.machine_trusts))
+    error_message = "A new role that everyone or machines outside AWS may use must be emailed."
   }
 
   assert {
@@ -272,10 +305,28 @@ run "new_ways_in_and_missing_backups_are_emailed" {
   # The app itself makes, reads, and signs out people, so only what it never does is listed
   assert {
     condition = alltrue([
-      alltrue([for e in ["UpdateUserPool", "UpdateUserPoolClient", "SetUserPoolMfaConfig", "AdminSetUserPassword", "AdminUpdateUserAttributes"] : contains(local.signin_changes, e)]),
+      alltrue([for e in ["UpdateUserPool", "UpdateUserPoolClient", "SetUserPoolMfaConfig", "AdminSetUserPassword", "AdminResetUserPassword", "AdminLinkProviderForUser", "DeleteIdentityProvider", "UpdateUserPoolDomain", "AdminUpdateUserAttributes"] : contains(local.signin_changes, e)]),
       length(setintersection(local.signin_changes, ["AdminCreateUser", "AdminDeleteUser", "AdminSetUserMFAPreference", "AdminUserGlobalSignOut", "AdminAddUserToGroup"])) == 0,
       data.aws_cognito_user_pools.portal_prod.name == "1neon-prod",
     ])
     error_message = "A change to how people sign in to the production portals must be emailed, and the app's own daily calls must not."
+  }
+}
+
+# The hourly check must take the alarms' own road, and giving the topic a policy must not shut this account's alarms out
+run "hourly_check_takes_the_alarms_road" {
+  command = plan
+
+  variables {
+    expected_account_id = "000000000000"
+  }
+
+  assert {
+    condition = alltrue([
+      aws_cloudwatch_event_rule.alert_path_check.schedule_expression == "rate(1 hour)",
+      jsondecode(aws_cloudwatch_event_target.alert_path_check.input) == { checkIn = true },
+      aws_sns_topic_subscription.uptime_alert.protocol == "lambda",
+    ])
+    error_message = "Every hour a check must be published to the uptime topic, which hands it to the uptime function."
   }
 }

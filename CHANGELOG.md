@@ -2,6 +2,19 @@
 
 neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH` until the first complete release, v1.0.0 (see neon1's [versioning standard](https://neon1.tech/knowledge/standards/versioning/)). Each release is tagged on the commit that was applied, once every stack's run has passed.
 
+## v0.20.0 - 2027-01-01
+
+- Going back to a release is no longer stopped by a new advisory about the build tools: it warns and goes on (`scripts/audit.sh`). Any other deploy still stops, and every other check still applies.
+- `site/`, `edge-dev/`: Neo's route passes on five more request headers. It is never cached, so nothing about caching changes.
+- `github/`: bright, Neo, and dev Amplify may read their own `request_signs` setting.
+- `site/`, `edge-dev/`: Neo's route passes the browser's name on, as 1NEON's does.
+- `account/`: a new role that machines outside AWS may use is emailed, and the watch over the alert rules is a rule of its own. Both are kept simple enough for EventBridge, which refuses a complex rule only when it is made.
+- `account/`: two alarms for too much bounced mail or too many spam complaints, long before AWS would pause sending, went live with v0.19.0 and were left off its list.
+- The router tests run on the code CloudFront is sent, and stop any router at 9 KB, so an urgent fix still fits under its 10 KB limit.
+- Going back is faster: `scripts/edge-functions.sh` saves the live CloudFront Functions before an apply and restores them with AWS alone.
+- `account/`: an alert the uptime or cost function couldn't pass on is kept in a queue for 14 days. Changing an alert rule or where it sends is emailed, and removing a rule's target now is too (that call names the rule differently, so it was never matched). More sign-in changes are emailed: a password reset by an administrator, a changed sign-in address, and changed risk settings, groups, or attributes. So is a new role for machines outside AWS.
+- `account/`: the hourly check that alerts can still go out now takes the road every alarm takes (the shared topic, the uptime function, then neon1-notify), so a break anywhere along it is noticed. neon1-notify's own schedule is turned off in the same release.
+
 ## v0.19.0 - 2026-12-31
 
 - `account/`: a new role that an outside sign-in provider or anyone at all may use is emailed, as one for another AWS identity already is. So is a change to how people sign in to 1NEON and bright in production. An alarm emails when no backup has finished for more than a day.

@@ -85,3 +85,20 @@ run "portal_api_headers" {
     error_message = "The 1NEON API must receive these ten headers, in production and on dev."
   }
 }
+
+# Production and dev must send Neo the same headers too, or what works on dev may not in production
+run "chat_api_headers" {
+  command = plan
+
+  variables {
+    expected_account_id = "000000000000"
+  }
+
+  assert {
+    condition = toset(flatten([for c in aws_cloudfront_origin_request_policy.chat.headers_config : [for h in c.headers : h.items]])) == toset([
+      "accept-language", "content-type", "origin", "sec-ch-ua", "sec-fetch-site", "user-agent",
+      "CloudFront-Viewer-Address", "CloudFront-Viewer-ASN", "CloudFront-Viewer-JA4-Fingerprint",
+    ])
+    error_message = "Neo must receive these nine headers, in production and on dev."
+  }
+}

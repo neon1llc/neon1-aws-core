@@ -125,6 +125,7 @@ resource "aws_iam_role_policy" "cost_alert" {
     Statement = [
       { Effect = "Allow", Action = ["logs:CreateLogStream", "logs:PutLogEvents"], Resource = "${aws_cloudwatch_log_group.cost_alert.arn}:*" },
       { Effect = "Allow", Action = "lambda:InvokeFunction", Resource = "arn:aws:lambda:us-east-1:${local.account}:function:neon1-notify-prod" },
+      { Effect = "Allow", Action = "sqs:SendMessage", Resource = aws_sqs_queue.alerts_unsent.arn },
     ]
   })
 }
@@ -145,7 +146,12 @@ resource "aws_lambda_function" "cost_alert" {
     }
   }
 
-  depends_on = [aws_cloudwatch_log_group.cost_alert]
+  # An alert it couldn't pass on after Lambda's two more tries is kept, not dropped (neon1-alerts-unsent, uptime.tf)
+  dead_letter_config {
+    target_arn = aws_sqs_queue.alerts_unsent.arn
+  }
+
+  depends_on = [aws_cloudwatch_log_group.cost_alert, aws_iam_role_policy.cost_alert]
 }
 
 # Only the cost topic may invoke it

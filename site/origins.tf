@@ -10,7 +10,8 @@ data "aws_ssm_parameter" "chat" {
 
 # The assistant needs no query strings, and only the two cookies that say this browser proved an email address,
 # so someone who did that for the human check isn't asked its puzzle again. The viewer's address feeds its rate
-# limit, and sec-fetch-site lets it refuse a call that another site's page starts
+# limit, and sec-fetch-site lets it refuse a call that another site's page starts. None of these is part of a
+# cache key: the route is never cached
 resource "aws_cloudfront_origin_request_policy" "chat" {
   name    = "neon1-chat-api"
   comment = "Content type, calling site, viewer address, and the proven-email cookies for the neon1.tech assistant"
@@ -25,7 +26,10 @@ resource "aws_cloudfront_origin_request_policy" "chat" {
   headers_config {
     header_behavior = "whitelist"
     headers {
-      items = ["content-type", "sec-fetch-site", "CloudFront-Viewer-Address"]
+      items = [
+        "accept-language", "content-type", "origin", "sec-ch-ua", "sec-fetch-site", "user-agent",
+        "CloudFront-Viewer-Address", "CloudFront-Viewer-ASN", "CloudFront-Viewer-JA4-Fingerprint",
+      ]
     }
   }
 

@@ -1,0 +1,145 @@
+{
+  "source": "neon1-aws-core contracts/aws-core-notify.json",
+  "caller": "aws-core",
+  "service": "neon1-notify",
+  "asks": [
+    {
+      "name": "the site is down",
+      "request": {
+        "severity": "important",
+        "title": "neon1.tech is down",
+        "text": "The home page stopped passing its outside check at 12:00 PM Eastern.",
+        "url": "https://neon1.tech/",
+        "source": "uptime",
+        "dedupeKey": "uptime-down-1798477200000",
+        "email": {
+          "subject": "neon1.tech is down",
+          "text": "The home page stopped passing its outside check at 12:00 PM Eastern.\nhttps://neon1.tech/",
+          "html": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"color-scheme\" content=\"light dark\"></head>\n<body style=\"margin:0;padding:20px 10px;font:16px/1.55 Figtree,-apple-system,'Segoe UI',Roboto,sans-serif\">\n<p style=\"margin:0 0 12px\">The home page stopped passing its outside check at 12:00 PM Eastern.</p><p style=\"margin:0\"><a href=\"https://neon1.tech/\">neon1.tech</a></p></body></html>",
+          "to": [
+            "hello@neon1.tech"
+          ]
+        }
+      },
+      "response": {
+        "delivered": {
+          "email": "sent",
+          "push": "sent",
+          "sms": "skipped:not_routed"
+        },
+        "deduped": false
+      }
+    },
+    {
+      "name": "another alarm went off",
+      "request": {
+        "severity": "important",
+        "title": "Alarm: neon1-verify-prod-list-refresh",
+        "text": "The list is over a day old. It went off at 12:00 PM Eastern.",
+        "url": "https://console.aws.amazon.com/cloudwatch/home?region=us-east-1#alarmsV2:alarm/neon1-verify-prod-list-refresh",
+        "source": "uptime",
+        "dedupeKey": "alarm-neon1-verify-prod-list-refresh-1798477200000",
+        "email": {
+          "subject": "Alarm: neon1-verify-prod-list-refresh",
+          "text": "The list is over a day old. It went off at 12:00 PM Eastern.\nhttps://console.aws.amazon.com/cloudwatch/home?region=us-east-1#alarmsV2:alarm/neon1-verify-prod-list-refresh",
+          "html": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"color-scheme\" content=\"light dark\"></head>\n<body style=\"margin:0;padding:20px 10px;font:16px/1.55 Figtree,-apple-system,'Segoe UI',Roboto,sans-serif\">\n<p style=\"margin:0 0 12px\">The list is over a day old. It went off at 12:00 PM Eastern.</p><p style=\"margin:0\"><a href=\"https://console.aws.amazon.com/cloudwatch/home?region=us-east-1#alarmsV2:alarm/neon1-verify-prod-list-refresh\">The alarm</a></p></body></html>",
+          "to": [
+            "hello@neon1.tech"
+          ]
+        }
+      },
+      "response": {
+        "delivered": {
+          "email": "sent",
+          "push": "sent",
+          "sms": "skipped:not_routed"
+        },
+        "deduped": false
+      }
+    },
+    {
+      "name": "a backup failed",
+      "request": {
+        "severity": "important",
+        "title": "A backup of neon1 failed",
+        "text": "AWS Backup reported FAILED at 12:00 PM Eastern. Denied.",
+        "url": "https://console.aws.amazon.com/backup/home?region=us-east-1#/jobs",
+        "source": "uptime",
+        "dedupeKey": "backup-job-e1",
+        "email": {
+          "subject": "A backup of neon1 failed",
+          "text": "AWS Backup reported FAILED at 12:00 PM Eastern. Denied.\nhttps://console.aws.amazon.com/backup/home?region=us-east-1#/jobs",
+          "html": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"color-scheme\" content=\"light dark\"></head>\n<body style=\"margin:0;padding:20px 10px;font:16px/1.55 Figtree,-apple-system,'Segoe UI',Roboto,sans-serif\">\n<p style=\"margin:0 0 12px\">AWS Backup reported FAILED at 12:00 PM Eastern. Denied.</p><p style=\"margin:0\"><a href=\"https://console.aws.amazon.com/backup/home?region=us-east-1#/jobs\">Backup jobs</a></p></body></html>",
+          "to": [
+            "hello@neon1.tech"
+          ]
+        }
+      },
+      "response": {
+        "delivered": {
+          "email": "sent",
+          "push": "sent",
+          "sms": "skipped:not_routed"
+        },
+        "deduped": false
+      }
+    },
+    {
+      "name": "a budget passed its line",
+      "request": {
+        "severity": "important",
+        "title": "AWS Budgets: neon1-account has exceeded your alert threshold",
+        "text": "You requested that we alert you when the ACTUAL Cost is greater than $12.00.",
+        "url": "https://console.aws.amazon.com/costmanagement/home#/budgets/overview",
+        "source": "budgets",
+        "dedupeKey": "0b7c1d2e-0000-4000-8000-000000000001"
+      },
+      "response": {
+        "delivered": {
+          "email": "sent",
+          "push": "sent",
+          "sms": "skipped:not_routed"
+        },
+        "deduped": false
+      }
+    },
+    {
+      "name": "a budget notice whose email failed is tried again",
+      "given": "email can't be sent",
+      "request": {
+        "severity": "important",
+        "title": "AWS Budgets: neon1-account has exceeded your alert threshold",
+        "text": "You requested that we alert you when the ACTUAL Cost is greater than $12.00.",
+        "url": "https://console.aws.amazon.com/costmanagement/home#/budgets/overview",
+        "source": "budgets",
+        "dedupeKey": "0b7c1d2e-0000-4000-8000-000000000001"
+      },
+      "response": {
+        "delivered": {
+          "email": "error",
+          "push": "sent",
+          "sms": "skipped:not_routed"
+        },
+        "deduped": false
+      }
+    },
+    {
+      "name": "dev was stopped",
+      "request": {
+        "severity": "important",
+        "title": "Dev is stopped",
+        "text": "Stopped by hand. Production is not affected. To lift it: make dev-lift in neon1-aws-core.",
+        "source": "dev-guard",
+        "url": "https://console.aws.amazon.com/costmanagement/home#/budgets/overview"
+      },
+      "response": {
+        "delivered": {
+          "email": "sent",
+          "push": "sent",
+          "sms": "skipped:not_routed"
+        },
+        "deduped": false
+      }
+    }
+  ]
+}

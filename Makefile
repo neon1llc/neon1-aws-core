@@ -48,7 +48,10 @@ test: node_modules ## Run Terraform validation tests and the site function fixtu
 	scripts/check-signup-guard-pair.sh
 	bash .github/release.test.sh
 	node --test scripts/apply-stack.test.mjs
+	bash scripts/edge-functions.test.sh
+	bash scripts/audit.test.sh
 	node --test account/uptime-alert/index.test.mjs
+	node --test scripts/contracts.test.mjs
 	node --test dev-guard/lambda/estimate.test.mjs dev-guard/lambda/meter.test.mjs dev-guard/lambda/stop.test.mjs dev-guard/lambda/index.test.mjs
 	@for s in $(STACKS); do \
 		if find "$$s" -maxdepth 2 -name '*.tftest.hcl' -print -quit | grep -q .; then \
@@ -90,8 +93,8 @@ secrets: ## Scan the git history for secrets with gitleaks
 		$(DOCKER_RUN) $(GITLEAKS_IMAGE) git --redact --no-banner /src; \
 	fi
 
-audit: ## Fail on a known serious flaw in the build tools
-	npm audit --audit-level=high
+audit: ## Fail on a known serious flaw in the build tools (going back to a release only warns)
+	@scripts/audit.sh
 
 headers: ## Check the live site's security headers
 	scripts/check-headers.sh

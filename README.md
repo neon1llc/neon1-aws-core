@@ -73,7 +73,7 @@ Manual steps:
 
 Everything here is production-specific: one account, `us-east-1`, and the names above. A staging account would need its own state bucket, `EXPECTED_ACCOUNT`, and variable values.
 
-To roll back, revert the commit on main under a new patch version and deploy it, or apply `github` by hand. The standby screen needs none of this: `scripts/standby.sh on` takes seconds. State is versioned in `neon1-tfstate`, so a bad state write can be restored from an earlier object version.
+To roll back, revert the commit on main under a new patch version and deploy it, or apply `github` by hand. Or put a release's own `site/`, `dns/`, `package.json`, `package-lock.json`, and `CHANGELOG.md` back on main, and start `deploy.yml` with its tag as `rollback`: then a new advisory about the build tools only warns. A bad CloudFront Function has a faster way: `scripts/edge-functions.sh save DIR` before an apply keeps what is live, and `restore DIR` puts it back with AWS alone. The standby screen needs none of this: `scripts/standby.sh on` takes seconds. State is versioned in `neon1-tfstate`, so a bad state write can be restored from an earlier object version.
 
 ## Branch rules
 
