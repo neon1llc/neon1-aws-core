@@ -258,11 +258,11 @@ data "aws_iam_policy_document" "boundary_chat_dev" {
     resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-chat-dev"]
   }
 
-  # One setting of its own, and none of the others
+  # Its own settings and keys, by name, and nothing else
   statement {
-    sid       = "RequestSigns"
+    sid       = "OwnSettings"
     actions   = ["ssm:GetParameter"]
-    resources = ["arn:aws:ssm:us-east-1:${local.account}:parameter/neon1-chat/dev/request_signs"]
+    resources = [for name in ["request_signs", "origin_secret", "hash_salt", "turnstile_secret"] : "arn:aws:ssm:us-east-1:${local.account}:parameter/neon1-chat/dev/${name}"]
   }
 
   # Neo's human check (neon1-verify), this one function only

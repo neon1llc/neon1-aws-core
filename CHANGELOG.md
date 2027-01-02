@@ -6,6 +6,7 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 
 - `dev-guard/`: AI evals may spend $5 in January 2027, for full tests of Neo's answers. February goes back to $3.
 - `dev-guard/`: a stop also pauses the alert service's hourly check on dev, and `make dev-guard-check` compares dev's timers as well as its roles.
+- `github/`: dev's Neo may read its own keys from Parameter Store when it starts, so they can leave its settings.
 
 ## v0.21.1 - 2027-01-02
 
