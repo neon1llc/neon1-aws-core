@@ -28,14 +28,6 @@ data "aws_iam_policy_document" "boundary_portal" {
     resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/${local.portal_prefix}/stream/*"]
   }
 
-  # The shared AI credit ledger (one table per stage, neon1-credits-<stage>): reads, and appends of entries. It is shared with
-  # Bright and admin, so one account has one balance; 1NEON's Neo and Trin charge it. No table management
-  statement {
-    sid       = "Credits"
-    actions   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:Query"]
-    resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-credits-*", "arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-credits-*/index/*"]
-  }
-
   # Who may not sign up, shared with Bright and admin: read at sign-up, and review requests written
   statement {
     sid       = "SignupGuard"
@@ -88,8 +80,15 @@ data "aws_iam_policy_document" "boundary_portal" {
   # Invites and account switches in 1NEON's user pool only
   statement {
     sid       = "Directory"
-    actions   = ["cognito-idp:AdminGetUser", "cognito-idp:AdminCreateUser", "cognito-idp:AdminDisableUser", "cognito-idp:AdminEnableUser", "cognito-idp:AdminUserGlobalSignOut", "cognito-idp:AdminSetUserMFAPreference", "cognito-idp:AdminDeleteUser", "cognito-idp:AdminListGroupsForUser"]
+    actions   = ["cognito-idp:AdminGetUser", "cognito-idp:AdminCreateUser", "cognito-idp:AdminDisableUser", "cognito-idp:AdminEnableUser", "cognito-idp:AdminUserGlobalSignOut", "cognito-idp:AdminSetUserMFAPreference", "cognito-idp:AdminDeleteUser", "cognito-idp:AdminListGroupsForUser", "cognito-idp:AdminRemoveUserFromGroup", "cognito-idp:ListUsers"]
     resources = ["arn:aws:cognito-idp:us-east-1:${local.account}:userpool/${var.portal_user_pool_id}"]
+  }
+
+  # The API hands longer work to its own worker, this one function only
+  statement {
+    sid       = "Worker"
+    actions   = ["lambda:InvokeFunction"]
+    resources = ["arn:aws:lambda:us-east-1:${local.account}:function:${local.portal_prefix}-worker"]
   }
 
   # neon1's own alerts go through the neon1-notify function; this one function only
@@ -104,6 +103,14 @@ data "aws_iam_policy_document" "boundary_portal" {
     sid       = "Verify"
     actions   = ["lambda:InvokeFunction"]
     resources = ["arn:aws:lambda:us-east-1:${local.account}:function:neon1-verify-prod"]
+  }
+
+  # After "This wasn't me": the function that cleans the account at Cognito (its own ceiling is below), and bright's
+  # API function, which ends the account's sign-ins there
+  statement {
+    sid       = "AfterReport"
+    actions   = ["lambda:InvokeFunction"]
+    resources = ["arn:aws:lambda:us-east-1:${local.account}:function:${local.portal_prefix}-after-report", "arn:aws:lambda:us-east-1:${local.account}:function:bright-prod-api"]
   }
 
   # Mail from notify.neon1.tech only. SES also checks a recipient's identity when it's verified here,
@@ -152,6 +159,41 @@ resource "aws_iam_policy" "boundary_portal" {
 }
 
 
+# --- 1NEON's after-report function: it alone may set a password and sign in as an account, to take what an intruder added ---
+
+data "aws_iam_policy_document" "boundary_portal_after_report" {
+  for_each = { prod = local.portal_prefix, dev = local.portal_dev }
+
+  statement {
+    sid       = "Logs"
+    actions   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+    resources = ["arn:aws:logs:us-east-1:${local.account}:log-group:/aws/lambda/${each.value}-after-report*"]
+  }
+
+  # Production's pool by its ID; dev's by its tag, as in dev.tf
+  statement {
+    sid       = "Account"
+    actions   = ["cognito-idp:AdminSetUserPassword", "cognito-idp:AdminInitiateAuth", "cognito-idp:AdminUserGlobalSignOut", "cognito-idp:AdminSetUserMFAPreference"]
+    resources = ["arn:aws:cognito-idp:us-east-1:${local.account}:userpool/${each.key == "prod" ? var.portal_user_pool_id : "*"}"]
+    dynamic "condition" {
+      for_each = each.key == "dev" ? ["dev"] : []
+      content {
+        test     = "StringEquals"
+        variable = "aws:ResourceTag/Environment"
+        values   = [condition.value]
+      }
+    }
+  }
+}
+
+resource "aws_iam_policy" "boundary_portal_after_report" {
+  for_each    = data.aws_iam_policy_document.boundary_portal_after_report
+  name        = each.key == "prod" ? "neon1-boundary-1neon-after-report" : "neon1-boundary-1neon-dev-after-report"
+  description = "Ceiling for 1NEON's after-report function role (${each.key})"
+  policy      = each.value.json
+}
+
+
 # --- neon1-chat: one function that calls one model family and counts in one table ---
 
 data "aws_iam_policy_document" "boundary_chat" {
@@ -196,7 +238,7 @@ resource "aws_iam_policy" "boundary_chat" {
   policy      = data.aws_iam_policy_document.boundary_chat.json
 }
 
-# Dev Neo's own ceiling: its own logs and counter table, the same model, the human check, and the credit ledger
+# Dev Neo's own ceiling: its own logs and counter table, the same model, and the human check
 data "aws_iam_policy_document" "boundary_chat_dev" {
   statement {
     sid       = "Logs"
@@ -228,13 +270,6 @@ data "aws_iam_policy_document" "boundary_chat_dev" {
     sid       = "Verify"
     actions   = ["lambda:InvokeFunction"]
     resources = ["arn:aws:lambda:us-east-1:${local.account}:function:neon1-verify-dev"]
-  }
-
-  # Neo's own use, one line per answer appended to dev's credit ledger. It can't read the ledger
-  statement {
-    sid       = "Ledger"
-    actions   = ["dynamodb:PutItem"]
-    resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-credits-dev"]
   }
 }
 

@@ -213,6 +213,22 @@ data "aws_iam_policy_document" "operator" {
     ]
     resources = ["arn:aws:sns:*:${data.aws_caller_identity.current.account_id}:neon1-account-security"]
   }
+  # Nor can the two checks on production (product_check.tf, drift.tf) be changed or stopped, or the daily one's memory edited
+  statement {
+    sid    = "ChecksStay"
+    effect = "Deny"
+    actions = [
+      "lambda:UpdateFunctionCode", "lambda:UpdateFunctionConfiguration", "lambda:DeleteFunction", "lambda:RemovePermission",
+      "lambda:PutFunctionConcurrency", "lambda:PutFunctionEventInvokeConfig", "lambda:UpdateFunctionEventInvokeConfig",
+      "events:DeleteRule", "events:DisableRule", "events:PutRule", "events:RemoveTargets", "events:PutTargets",
+      "cloudwatch:DeleteAlarms", "cloudwatch:DisableAlarmActions", "cloudwatch:PutMetricAlarm", "cloudwatch:SetAlarmState",
+      "s3:PutObject*", "s3:DeleteObject*",
+    ]
+    resources = concat([for name in ["neon1-drift", "neon1-product-check"] : "arn:aws:lambda:us-east-1:${data.aws_caller_identity.current.account_id}:function:${name}*"],
+      [for name in ["neon1-drift", "neon1-product-check"] : "arn:aws:events:us-east-1:${data.aws_caller_identity.current.account_id}:rule/${name}"],
+      [for name in ["neon1-drift", "neon1-product-check"] : "arn:aws:cloudwatch:us-east-1:${data.aws_caller_identity.current.account_id}:alarm:${name}*"],
+    ["arn:aws:s3:::neon1-tfstate/drift/*"])
+  }
   # Nor can the key the alert topics are encrypted with
   statement {
     sid       = "AlertKeyStays"

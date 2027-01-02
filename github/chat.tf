@@ -82,6 +82,43 @@ data "aws_iam_policy_document" "chat_terraform" {
     resources = ["arn:aws:sns:us-east-1:${local.account}:${local.chat_prefix}-*", "arn:aws:cloudwatch:us-east-1:${local.account}:alarm:${local.chat_prefix}-*"]
   }
 
+  # The stack's own schedules, such as its canary. A rule here runs on the clock and never listens for events, and it
+  # calls Neo's function and nothing else
+  statement {
+    sid = "Schedules"
+    actions = [
+      "events:DescribeRule", "events:DeleteRule", "events:RemoveTargets", "events:ListTargetsByRule",
+      "events:TagResource", "events:UntagResource", "events:ListTagsForResource",
+    ]
+    resources = ["arn:aws:events:us-east-1:${local.account}:rule/${local.chat_prefix}-*"]
+  }
+
+  statement {
+    sid       = "ScheduleRules"
+    actions   = ["events:PutRule"]
+    resources = ["arn:aws:events:us-east-1:${local.account}:rule/${local.chat_prefix}-*"]
+    condition {
+      test     = "Null"
+      variable = "events:source"
+      values   = ["true"]
+    }
+    condition {
+      test     = "Null"
+      variable = "events:detail-type"
+      values   = ["true"]
+    }
+  }
+  statement {
+    sid       = "ScheduleTargets"
+    actions   = ["events:PutTargets"]
+    resources = ["arn:aws:events:us-east-1:${local.account}:rule/${local.chat_prefix}-*"]
+    condition {
+      test     = "ForAllValues:ArnEquals"
+      variable = "events:TargetArn"
+      values   = ["arn:aws:lambda:us-east-1:${local.account}:function:${local.chat_prefix}"]
+    }
+  }
+
   # Alarm reads can't be scoped by name
   statement {
     sid       = "AlarmRead"

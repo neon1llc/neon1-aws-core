@@ -16,10 +16,11 @@ Production's website and DNS, applied by CI when a version is released:
 Applied by hand:
 
 - `access-logs/` keeps CloudFront's access logs for 90 days, and lines that show an attack for up to a year. See [access-logs/README.md](access-logs/README.md).
-- `account/` holds account-wide guardrails: the CloudTrail audit trail and its locked bucket, the recurring-spend and one-time-fee budgets, the Bedrock spend block, uptime (site and 1NEON API) and cost alerts (sent on by neon1-notify), and the cost anomaly email. See [account/README.md](account/README.md).
+- `account/` holds account-wide guardrails: the CloudTrail audit trail and its locked bucket, the recurring-spend and one-time-fee budgets, the Bedrock spend block, uptime (site and 1NEON API), a five-minute check of every product, and cost alerts (sent on by neon1-notify), and the cost anomaly email. See [account/README.md](account/README.md).
 - `backup-account/` makes the second AWS account that keeps copies of production's backups.
 - `catchall/` shows the not-found page on every other `neon1.tech` name through a wildcard record and its own small distribution.
-- `credits-dev/` holds dev's one AI-credit ledger. See [credits-dev/README.md](credits-dev/README.md).
+- `credits-dev/` keeps dev's old AI credit ledger, which nothing uses since AI credit was removed. See [credits-dev/README.md](credits-dev/README.md).
+- `dashboards/` draws the CloudWatch dashboards for production, development, and cost and security. See [dashboards/README.md](dashboards/README.md).
 - `dev-guard/` estimates what dev spends and alerts. See [dev-guard/README.md](dev-guard/README.md).
 - `edge-dev/` hosts dev.neon1.tech, a private copy of the site with its own bucket, distribution, release store, and sign-in. See [edge-dev/README.md](edge-dev/README.md).
 - `github/` lets GitHub Actions reach AWS without stored keys. See [github/README.md](github/README.md).
@@ -44,9 +45,9 @@ make apply STACK=site      # applies exactly that plan
 
 `make check` uses tflint, trivy, and gitleaks when installed, and their pinned Docker images when not. Without tflint or Docker, lint is skipped locally. Accepted trivy findings and their reasons are in `.trivyignore`.
 
-The `deploy` workflow applies `site` and `dns`. It is started by hand on `main`, twice. `gh workflow run deploy.yml --ref main` runs the checks, plans both stacks, changes nothing, and prints an approval. The same command with `-f approve=<approval>` applies exactly that plan, `site` first, and stops if the commit or anything in AWS differs. It uses the role in the repository variable `AWS_TERRAFORM_ROLE_ARN`. The changelog's newest entry must be a dated version that no other commit was released as, and it's tagged once the apply and the header check pass. Deleting a kind that `deploy.json` lists under `keep` is done by hand. A push to `main` only plans. Pushing a tag does nothing, because anyone who can push a branch can push a tag, and only `main` is protected. CI only plans the other stacks, with a read-only role, and doesn't plan `backup-account`, which needs the full administrator. Apply `github` by hand, as [github/README.md](github/README.md) describes. A new stack needs a line in the workflow matrix and its state path in `plan_stacks` (`github/plan.tf`).
+The `deploy` workflow applies `site` and `dns`. It is started by hand on `main`, twice. `gh workflow run deploy.yml --ref main` runs the checks, plans both stacks, changes nothing, and prints an approval. The same command with `-f approve=<approval>` applies exactly that plan, `site` first, and stops if the commit or anything in AWS differs. It uses the role in the repository variable `AWS_TERRAFORM_ROLE_ARN`. The changelog's newest entry must be a dated version that no other commit was released as, and it's tagged once the apply and the header check pass. Deleting a kind that `deploy.json` lists under `keep` is done by hand. A push to `main` only plans. Pushing a tag does nothing. CI only plans the other stacks, with a read-only role, and doesn't plan `backup-account`, which needs the full administrator, or `dashboards`, which lists every distribution and that role may not. Apply `github` by hand, as [github/README.md](github/README.md) describes. A new stack needs a line in the workflow matrix and its state path in `plan_stacks` (`github/plan.tf`).
 
-Changes move through neon1's four [release levels](https://github.com/neon1llc/neon1-corpus/blob/main/corpus/standards/versioning.md#release-levels): Implemented, Verified, Released, and Qualified. Every stack's plan or apply passing and the tag mark Released. I read any plan that replaces or destroys a resource before applying it. Qualified needs a tested recovery, such as restoring neon1.tech from this repository.
+Changes move through neon1's four [release levels](https://github.com/neon1llc/neon1-corpus/blob/main/corpus/standards/versioning.md#release-levels): Implemented, Verified, Released, and Qualified. Every stack's plan or apply passing and the tag mark Released. Read any plan that replaces or destroys a resource before applying it. Qualified needs a tested recovery, such as restoring neon1.tech from this repository.
 
 ## How the repositories fit together
 
@@ -64,7 +65,7 @@ Changes move through neon1's four [release levels](https://github.com/neon1llc/n
 
 Every repository deploys the same way: a push to `dev` deploys dev, a push to `main` deploys nothing, and production takes two runs of the `deploy` workflow on `main`, a plan and then the run that ships exactly that plan.
 
-The SSM parameters are the shared contract. 1NEON publishes `app_bucket_domain` and `api_domain`, and the assistant, bright, and Amplify each publish an `api_domain` and an origin secret. The `site` stack reads them on each apply, so a first bootstrap goes in this order: the `github` stack by hand, then 1NEON's Terraform, the assistant's, bright's, and Amplify's, then `site`.
+The SSM parameters are the shared contract. 1NEON publishes `app_bucket_domain` and `api_domain`, and the assistant, bright, and Amplify each publish an `api_domain` and an origin secret. The `site` stack reads them on each apply. Some stacks read each other, so an empty account takes stand-in values and a few second passes: [Build from nothing](docs/runbooks/build-from-nothing.md).
 
 Manual steps:
 
@@ -77,12 +78,7 @@ To roll back, revert the commit on main under a new patch version and deploy it,
 
 ## Branch rules
 
-neon1-aws-core, neon1-site, neon1-1NEON, and neon1-chat carry the same two rulesets on `main`. They're set in each repo's GitHub settings (Rules), not in Terraform.
-
-- **main: no force push or deletion** blocks force pushes and deleting `main`, for everyone.
-- **main: required checks** requires the repo's CI checks before anything lands on `main`: `ci-secrets`, `ci-app`, and `ci-terraform` in neon1-1NEON and neon1-chat, and `check` in neon1-site and here. Repository admins bypass it, so the owner can still push directly. Dependabot, the corpus refresh, and any other writer need green checks. Deploys wait on their checks for the same commit, so a bypassed push that fails a check still doesn't ship.
-
-In an emergency, an admin can switch a ruleset to "Disabled" in the repo's settings, make the fix, and switch it back. Renaming a CI job means updating the required check name in the same change.
+neon1-aws-core, neon1-site, neon1-1NEON, and neon1-chat carry rulesets on `main` that block force pushes and deletion and set required checks. They're set in each repo's GitHub settings (Rules), not in Terraform. Renaming a CI job means updating the required check name in the same change.
 
 ## License
 

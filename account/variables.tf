@@ -57,7 +57,7 @@ variable "bedrock_daily_usd" {
 }
 
 variable "bedrock_monthly_usd" {
-  description = "Monthly Bedrock spend, counted across every model call in the account, at which the admin user, the daily operator role, and the eval role are denied more. The apps are not stopped by it: Neo, Trin, and bright are held by their own daily and monthly caps, so a client's paid credits never stop working (Pradeep, 2026-12-22)."
+  description = "Monthly Bedrock spend, counted across every model call in the account, at which the admin user, the daily operator role, and the eval role are denied more. The apps are not stopped by it: Neo, Trin, and bright are held by their own daily and monthly caps (Pradeep, 2026-12-22)."
   type        = number
   default     = 25
 }

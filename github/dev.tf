@@ -272,7 +272,7 @@ data "aws_iam_policy_document" "boundary_portal_dev" {
   # Only a pool tagged Environment=dev; production's carries Environment=prod
   statement {
     sid       = "Directory"
-    actions   = ["cognito-idp:AdminGetUser", "cognito-idp:AdminCreateUser", "cognito-idp:AdminDisableUser", "cognito-idp:AdminEnableUser", "cognito-idp:AdminUserGlobalSignOut", "cognito-idp:AdminSetUserMFAPreference", "cognito-idp:AdminDeleteUser", "cognito-idp:AdminListGroupsForUser"]
+    actions   = ["cognito-idp:AdminGetUser", "cognito-idp:AdminCreateUser", "cognito-idp:AdminDisableUser", "cognito-idp:AdminEnableUser", "cognito-idp:AdminUserGlobalSignOut", "cognito-idp:AdminSetUserMFAPreference", "cognito-idp:AdminDeleteUser", "cognito-idp:AdminListGroupsForUser", "cognito-idp:AdminRemoveUserFromGroup", "cognito-idp:ListUsers"]
     resources = ["arn:aws:cognito-idp:us-east-1:${local.account}:userpool/*"]
     condition {
       test     = "StringEquals"
@@ -286,6 +286,20 @@ data "aws_iam_policy_document" "boundary_portal_dev" {
     sid       = "Verify"
     actions   = ["lambda:InvokeFunction"]
     resources = ["arn:aws:lambda:us-east-1:${local.account}:function:neon1-verify-dev"]
+  }
+
+  # After "This wasn't me": the function that cleans the account at Cognito, and bright's API function (boundaries.tf)
+  statement {
+    sid       = "AfterReport"
+    actions   = ["lambda:InvokeFunction"]
+    resources = ["arn:aws:lambda:us-east-1:${local.account}:function:${local.portal_dev}-after-report", "arn:aws:lambda:us-east-1:${local.account}:function:bright-dev-api"]
+  }
+
+  # The API hands longer work to its own worker, this one function only
+  statement {
+    sid       = "Worker"
+    actions   = ["lambda:InvokeFunction"]
+    resources = ["arn:aws:lambda:us-east-1:${local.account}:function:${local.portal_dev}-worker"]
   }
 
   # neon1's own alerts go through the neon1-notify dev function; this one function only
@@ -329,13 +343,6 @@ data "aws_iam_policy_document" "boundary_portal_dev" {
     sid       = "Trin"
     actions   = ["bedrock:InvokeModel"]
     resources = ["arn:aws:bedrock:us-east-1:${local.account}:inference-profile/us.${var.portal_trin_model_id}", "arn:aws:bedrock:us-*::foundation-model/${var.portal_trin_model_id}", "arn:aws:bedrock:us-east-1::foundation-model/${var.portal_trin_embed_id}"]
-  }
-
-  # The shared AI credit ledger (Trin charges it); no table management
-  statement {
-    sid       = "Credits"
-    actions   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:Query"]
-    resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-credits-dev", "arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-credits-dev/index/*"]
   }
 
   # Who may not sign up (@neon1llc/signup-guard): read at sign-up, and review requests written

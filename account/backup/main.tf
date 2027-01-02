@@ -38,6 +38,13 @@ variable "copy_vault_arn" {
 }
 
 
+variable "more_resources" {
+  description = "More ARNs, held apart: AWS can't change a selection, only replace it, so adding here never touches the first."
+  type        = list(string)
+  default     = []
+}
+
+
 # Encrypted with the AWS managed backup key, which nobody can delete
 resource "aws_backup_vault" "this" {
   name = var.name
@@ -104,6 +111,17 @@ resource "aws_backup_selection" "daily" {
   plan_id      = aws_backup_plan.daily.id
   iam_role_arn = aws_iam_role.backup.arn
   resources    = var.resources
+
+  depends_on = [aws_iam_role_policy_attachment.backup]
+}
+
+# The stores added since, in a selection of their own
+resource "aws_backup_selection" "more" {
+  count        = length(var.more_resources) > 0 ? 1 : 0
+  name         = "${var.name}-more"
+  plan_id      = aws_backup_plan.daily.id
+  iam_role_arn = aws_iam_role.backup.arn
+  resources    = var.more_resources
 
   depends_on = [aws_iam_role_policy_attachment.backup]
 }

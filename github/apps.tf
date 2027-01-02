@@ -48,6 +48,9 @@ locals {
   # Only dev's admin has made-up people who may look but not change
   admin_test_parameters = { dev = ["viewer_subjects"], prod = [] }
 
+  # Terraform lists a pool's clients to read its sign-in page's look. Only dev deploys from GitHub need it: production's is applied by hand
+  admin_lists_clients = { dev = ["cognito-idp:ListUserPoolClients"], prod = [] }
+
   # Only production's neon1-verify has a daily budget and a log filter of its own
   verify_reads = {
     dev = []
@@ -62,7 +65,7 @@ locals {
   # What a plan of admin's sign-in, web front, and the records it reuses compares
   admin_reads = {
     for env in local.app_envs : env => concat([
-      { sid = "SignIn", actions = ["cognito-idp:DescribeUserPool", "cognito-idp:DescribeUserPoolClient", "cognito-idp:DescribeManagedLoginBranding", "cognito-idp:DescribeManagedLoginBrandingByClient", "cognito-idp:GetUserPoolMfaConfig", "cognito-idp:ListTagsForResource"], resources = data.aws_cognito_user_pools.admin[env].arns },
+      { sid = "SignIn", actions = concat(["cognito-idp:DescribeUserPool", "cognito-idp:DescribeUserPoolClient", "cognito-idp:DescribeManagedLoginBranding", "cognito-idp:DescribeManagedLoginBrandingByClient", "cognito-idp:GetUserPoolMfaConfig", "cognito-idp:ListTagsForResource"], local.admin_lists_clients[env]), resources = data.aws_cognito_user_pools.admin[env].arns },
       { sid = "WebFront", actions = ["cloudfront:GetDistribution", "cloudfront:ListTagsForResource"], resources = compact([local.admin_distributions[env]]) },
       { sid = "WebParts", actions = ["cloudfront:DescribeFunction", "cloudfront:GetFunction", "cloudfront:GetOriginAccessControl", "cloudfront:GetResponseHeadersPolicy", "cloudfront:ListTagsForResource"], resources = [for part in ["function/neon1-admin-${env}-gate", "origin-access-control/*", "response-headers-policy/*"] : "arn:aws:cloudfront::${local.account}:${part}"] },
       { sid = "Zone", actions = ["route53:GetHostedZone", "route53:ListResourceRecordSets", "route53:ListTagsForResource"], resources = [local.zone_arn] },

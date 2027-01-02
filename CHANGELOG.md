@@ -2,6 +2,40 @@
 
 neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH` until the first complete release, v1.0.0 (see neon1's [versioning standard](https://neon1.tech/knowledge/standards/versioning/)). Each release is tagged on the commit that was applied, once every stack's run has passed.
 
+## v0.21.2 - 2027-01-01
+
+- `dev-guard/`: AI evals may spend $5 in January 2027, for full tests of Neo's answers. February goes back to $3.
+
+## v0.21.1 - 2027-01-02
+
+- `github/`, `dev-guard/`: 1NEON, bright, and Neo no longer use AI credit, so none of their roles may touch its ledger, bright's may not read Stripe keys, and the free AI budget is no longer counted. The dev table and its rows stay.
+- `edge-dev/`: the dev gate lets only 1NEON's Stripe webhook past without the cookie. bright's is gone with its AI credit.
+
+## v0.21.0 - 2027-01-01
+
+- `account/`: the daily backup and its copy to the backup account also take Terraform's state bucket, whose versioning is now set here, and the production tables of admin, Amplify, and the shared sign-up guard.
+- `account/`: every five minutes, 1NEON, bright, Neo, admin, and the sign-in domain are asked whether they answer, and an alarm emails when one stops or the check does.
+- `account/`: once a day, each product's settings in production are compared with its last apply, and what changed since is emailed by name, never with a value.
+- `github/`: the plan role may read the settings of those two checks.
+- `github/`: 1NEON's boundaries let its API invoke its own `1neon-<env>-worker`, list the people in its own pool, and take someone out of a sign-in group there.
+- `github/`: bright's boundaries let it write rows in batches to its own table and invoke `1neon-<env>-erased`, the 1NEON function that ends a sign-in, and no other 1NEON function.
+- `github/`: admin's dev deploy role may list the clients of admin's dev sign-in pool, which the AWS provider now asks for in a plan.
+- `github/`: Neo's Terraform role may manage its own `neon1-chat-prod-*` schedules.
+- `dev-guard/`: the spend estimate counts table indexes, and a request sent twice counts once.
+- `dev-guard/`: the stop and the estimate cover the new functions of 1NEON and bright, 1NEON's audit copy, bright's upload scan, and the Azure copy, all in development. `make dev-guard-check` no longer takes a production role whose name only contains "-dev" for a development one.
+- `dev-guard/`: what the guard watches ships with its code, because the lists no longer fit in the 4 KB of settings Lambda allows, and a test measures each function's settings the way Lambda does.
+- `dashboards/`: a new stack draws CloudWatch dashboards for production, development, and cost and security. CI checks it and doesn't plan it.
+- The AWS provider is 6.75.0 in every stack, and the workflows' AWS sign-in action is v6.3.3.
+- The order for building an empty account is written out (`docs/runbooks/build-from-nothing.md`).
+
+## v0.20.2 - 2027-01-01
+
+- `github/`: the same ceiling and calls for production's after-report function.
+
+## v0.20.1 - 2027-01-01
+
+- `github/`: on dev, 1NEON's after-report function gets a permission ceiling of its own, and 1NEON's API may call it and bright's API.
+
 ## v0.20.0 - 2027-01-01
 
 - Going back to a release is no longer stopped by a new advisory about the build tools: it warns and goes on (`scripts/audit.sh`). Any other deploy still stops, and every other check still applies.

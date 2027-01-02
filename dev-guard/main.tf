@@ -9,16 +9,17 @@ locals {
 
   # Every dev role: apps, deployers, and the machine sign-in the test replayer uses. make dev-guard-check
   # fails when a dev role is missing. The guard's own roles and the spending meter's are left out, or a stop
-  # couldn't be lifted. Checked against the account on 2026-12-28
+  # couldn't be lifted. Last checked against the account on 2026-12-31
   roles = [
-    "1neon-dev-api", "1neon-dev-auth-trigger", "1neon-dev-machine-auth",
-    "bright-dev-api",
+    "1neon-dev-after-report", "1neon-dev-api", "1neon-dev-audit-copy", "1neon-dev-auth-trigger", "1neon-dev-machine-auth",
+    "bright-dev-api", "bright-dev-malware-scan",
     "neon1-admin-dev-gate", "neon1-admin-dev-keys", "neon1-admin-dev-lambda", "neon1-admin-dev-lock",
     "neon1-admin-dev-not-found", "neon1-admin-dev-signin-forward",
     "neon1-amplify-dev-analyze", "neon1-amplify-dev-api", "neon1-amplify-dev-enrich-bot", "neon1-amplify-dev-enrich-device",
     "neon1-amplify-dev-enrich-network", "neon1-amplify-dev-enrich-tor", "neon1-amplify-dev-insights", "neon1-amplify-dev-lifecycle",
     "neon1-amplify-dev-lineage", "neon1-amplify-dev-lists", "neon1-amplify-dev-merge", "neon1-amplify-dev-pending",
     "neon1-amplify-dev-pipeline", "neon1-amplify-dev-pipeline-schedule", "neon1-amplify-dev-security",
+    "neon1-azure-copy-dev", "neon1-azure-copy-dev-schedule",
     "neon1-chat-dev",
     "neon1-dev-auth", "neon1-dev-not-found",
     "neon1-notify-dev", "neon1-notify-dev-inbound",
@@ -43,17 +44,27 @@ locals {
     "neon1-credits-dev", "neon1-notify-dev", "neon1-signup-guard-dev", "neon1-verify-dev",
   ]
 
-  # Function memory in MB, for its compute cost. Each function is two metric reads every five minutes and each table
-  # two: about 760,000 a month in all, inside CloudWatch's free million
+  # Each table's global secondary indexes, which AWS counts apart from the table
+  indexes = {
+    "1neon-dev"         = ["GSI1", "GSI2"]
+    "bright-dev"        = ["gsi1"]
+    "neon1-amplify-dev" = ["day-index", "expiry-index"]
+    "neon1-credits-dev" = ["gsi1"]
+  }
+
+  # Function memory in MB, for its compute cost. Each function, table, and index is two metric reads
+  # every five minutes: about 970,000 a month in all, just inside CloudWatch's free million
   functions = {
     "1neon-dev-api"                   = 1024, "1neon-dev-auth-trigger" = 512, "1neon-dev-machine-auth" = 256
-    "bright-dev-api"                  = 1024
+    "1neon-dev-after-report"          = 512, "1neon-dev-audit-copy" = 256
+    "1neon-dev-worker"                = 1024, "1neon-dev-erased" = 1024, "bright-dev-api" = 1024, "bright-dev-worker" = 1024
     "neon1-admin-dev"                 = 1024, "neon1-admin-dev-gate" = 1024, "neon1-admin-dev-keys" = 1024, "neon1-admin-dev-lock" = 512
     "neon1-admin-dev-not-found"       = 128
     "neon1-amplify-dev-analyze"       = 512, "neon1-amplify-dev-api" = 256, "neon1-amplify-dev-enrich-bot" = 256
     "neon1-amplify-dev-enrich-device" = 256, "neon1-amplify-dev-enrich-network" = 512, "neon1-amplify-dev-enrich-tor" = 256
     "neon1-amplify-dev-insights"      = 512, "neon1-amplify-dev-lifecycle" = 128, "neon1-amplify-dev-lineage" = 256
     "neon1-amplify-dev-lists"         = 512, "neon1-amplify-dev-merge" = 256, "neon1-amplify-dev-pending" = 256, "neon1-amplify-dev-security" = 512
+    "neon1-azure-copy-dev"            = 3008
     "neon1-chat-dev"                  = 256
     "neon1-dev-auth"                  = 512, "neon1-dev-not-found" = 128
     "neon1-notify-dev"                = 256, "neon1-notify-dev-inbound" = 256
@@ -124,8 +135,20 @@ resource "aws_ssm_parameter" "state" {
 data "archive_file" "guard" {
   type        = "zip"
   output_path = "${path.module}/.terraform/dev-guard.zip"
+  # What it watches and stops ships with its code: the lists grow, and a function's settings hold only 4 KB
+  source {
+    filename = "lists.json"
+    content = jsonencode({
+      tables        = local.tables
+      indexes       = local.indexes
+      functions     = local.functions
+      distributions = local.distributions
+      roles         = local.roles
+      rules         = local.rules
+    })
+  }
   dynamic "source" {
-    for_each = toset(["index.mjs", "estimate.mjs", "budgets.mjs", "pool.mjs", "stop.mjs"])
+    for_each = toset(["index.mjs", "estimate.mjs", "budgets.mjs", "stop.mjs"])
     content {
       filename = source.value
       content  = file("${path.module}/lambda/${source.value}")
@@ -205,16 +228,6 @@ data "aws_iam_policy_document" "guard" {
     actions   = ["dynamodb:GetItem", "dynamodb:PutItem"]
     resources = [aws_dynamodb_table.budgets.arn]
   }
-  # Free AI use is counted in the credit ledger's pool rows; no account's rows are readable
-  statement {
-    actions   = ["dynamodb:GetItem"]
-    resources = ["arn:aws:dynamodb:us-east-1:${local.account}:table/neon1-credits-dev"]
-    condition {
-      test     = "ForAllValues:StringEquals"
-      variable = "dynamodb:LeadingKeys"
-      values   = ["CPOOL"]
-    }
-  }
   statement {
     actions   = ["ssm:GetParameter", "ssm:PutParameter"]
     resources = [aws_ssm_parameter.state.arn]
@@ -248,29 +261,22 @@ resource "aws_lambda_function" "guard" {
 
   environment {
     variables = {
+      LISTS = "lists.json"
       CONFIG = jsonencode({
-        tables        = local.tables
-        functions     = local.functions
-        apis          = [for a in local.apis : one(data.aws_apigatewayv2_apis.dev[a].ids)]
-        distributions = local.distributions
-        roles         = local.roles
-        rules         = local.rules
-        operator      = local.operator
-        operatorRole  = local.operator_role
-        denyApp       = aws_iam_policy.app.arn
-        denyOperator  = aws_iam_policy.operator.arn
-        canary        = { role = aws_iam_role.canary.name, rule = aws_cloudwatch_event_rule.canary.name }
-        state         = local.state
-        notify        = local.notify
-        account       = local.account
-        budget        = local.budget
-        day           = var.day_alerts_usd
-        month         = var.month_alert_usd
-        meter         = aws_dynamodb_table.budgets.name
-        devBudgets    = [for id, b in local.budgets : [id, b.limit] if b.dev]
-        credits       = "neon1-credits-dev"
-        admin         = "https://admin-dev.neon1.tech/#financials"
-        pools         = [for id, b in local.budgets : [id, b.name, b.limit] if b.pool]
+        apis         = [for a in local.apis : one(data.aws_apigatewayv2_apis.dev[a].ids)]
+        operator     = local.operator
+        operatorRole = local.operator_role
+        denyApp      = aws_iam_policy.app.arn
+        denyOperator = aws_iam_policy.operator.arn
+        canary       = { role = aws_iam_role.canary.name, rule = aws_cloudwatch_event_rule.canary.name }
+        state        = local.state
+        notify       = local.notify
+        account      = local.account
+        budget       = local.budget
+        day          = var.day_alerts_usd
+        month        = var.month_alert_usd
+        meter        = aws_dynamodb_table.budgets.name
+        devBudgets   = [for id, b in local.budgets : [id, b.limit] if b.dev]
       })
     }
   }

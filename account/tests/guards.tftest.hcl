@@ -330,3 +330,92 @@ run "hourly_check_takes_the_alarms_road" {
     error_message = "Every hour a check must be published to the uptime topic, which hands it to the uptime function."
   }
 }
+
+# One bad run sends nothing and isn't run again, and a check that stopped emails.
+run "product_check_stays_quiet_on_one_bad_run" {
+  command = plan
+
+  variables {
+    expected_account_id = "000000000000"
+  }
+
+  assert {
+    condition = alltrue([
+      aws_lambda_function_event_invoke_config.product_check.maximum_retry_attempts == 0,
+      aws_cloudwatch_metric_alarm.product_check.evaluation_periods == 3,
+      aws_cloudwatch_metric_alarm.product_check.datapoints_to_alarm == 2,
+      aws_cloudwatch_metric_alarm.product_check.threshold == 1,
+      aws_cloudwatch_metric_alarm.product_check.treat_missing_data == "notBreaching",
+    ])
+    error_message = "The product check alarms on two failed runs of three, with no retries."
+  }
+
+  assert {
+    condition = alltrue([
+      aws_cloudwatch_metric_alarm.product_check_missing.metric_name == "Invocations",
+      aws_cloudwatch_metric_alarm.product_check_missing.treat_missing_data == "breaching",
+      length(aws_cloudwatch_metric_alarm.product_check_missing.alarm_actions) == 1,
+    ])
+    error_message = "A product check that stopped running must set off an alarm."
+  }
+}
+
+# Terraform's state keeps its earlier versions and is in the daily backup, with what was there before
+run "state_is_versioned_and_backed_up" {
+  command = plan
+
+  variables {
+    expected_account_id = "000000000000"
+  }
+
+  assert {
+    condition     = one(aws_s3_bucket_versioning.tfstate.versioning_configuration).status == "Enabled" && aws_s3_bucket_versioning.tfstate.bucket == "neon1-tfstate"
+    error_message = "The state bucket must keep earlier versions."
+  }
+
+  assert {
+    condition     = length(local.backed_up) == 4 && length(local.backed_up_more) == 5 && contains(local.backed_up_more, "arn:aws:s3:::neon1-tfstate")
+    error_message = "The daily backup must hold the state bucket and the eight production stores."
+  }
+}
+
+# The daily check reads settings and the seven states, never a stored parameter's value or a record, and can change nothing but its memory.
+run "daily_check_reads_no_more_than_it_compares" {
+  command = plan
+
+  variables {
+    expected_account_id = "000000000000"
+  }
+
+  assert {
+    condition = alltrue(flatten([for s in data.aws_iam_policy_document.drift.statement : [for a in s.actions :
+      can(regex("^[a-z0-9-]+:(Get|List|Describe|View|GET)", a)) || contains(["Memory", "Log", "Email", "EmailKey"], s.sid)
+    ]]))
+    error_message = "Outside its memory, log, and email, the daily check may only read."
+  }
+
+  assert {
+    condition = length(setintersection(flatten(data.aws_iam_policy_document.drift.statement[*].actions), [
+      "ssm:GetParameter", "ssm:GetParameters", "ssm:GetParametersByPath", "ssm:GetParameterHistory", "secretsmanager:GetSecretValue",
+      "dynamodb:GetItem", "dynamodb:Query", "dynamodb:Scan", "logs:GetLogEvents", "logs:FilterLogEvents", "cognito-idp:ListUsers", "cognito-idp:DescribeIdentityProvider",
+    ])) == 0 && !anytrue([for a in flatten(data.aws_iam_policy_document.drift.statement[*].actions) : strcontains(a, "*") && !contains(["s3:GetBucket*", "kms:GenerateDataKey*"], a)])
+    error_message = "The daily check may read no stored value, record, log, or person, and no action by pattern."
+  }
+
+  assert {
+    condition = alltrue([for s in data.aws_iam_policy_document.drift.statement : alltrue([for r in s.resources : can(regex("neon1-tfstate/([a-z0-9-]+/prod/terraform.tfstate|drift/memory.json)$", r))])
+    if contains(s.actions, "s3:GetObject")])
+    error_message = "The only objects the daily check opens are the products' production states and its own memory."
+  }
+
+  assert {
+    condition = alltrue([for s in data.aws_iam_policy_document.drift.statement : !contains(s.resources, "*") && alltrue([for r in s.resources : r != "arn:aws:s3:::*"])
+    if anytrue([for a in s.actions : startswith(a, "s3:") || startswith(a, "lambda:GetFunction") || contains(["kms:DescribeKey", "cognito-idp:DescribeUserPoolClient"], a)])])
+    error_message = "Buckets, functions, keys, and sign-in clients are read by name only."
+  }
+
+  assert {
+    condition     = jsondecode(aws_iam_role.drift.assume_role_policy).Statement[0].Principal == { Service = "lambda.amazonaws.com" } && length(jsondecode(aws_iam_role.drift.assume_role_policy).Statement) == 1
+    error_message = "Only Lambda may take the daily check's role."
+  }
+}

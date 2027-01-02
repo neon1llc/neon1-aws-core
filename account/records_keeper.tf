@@ -65,8 +65,9 @@ locals {
   machine_trusts = ["*rolesanywhere.amazonaws.com*", "*credentials.iot.amazonaws.com*"] # in the rule "machines" there
 }
 
-# The production sign-in pool 1NEON and bright share, and the changes to it that neither app ever makes by itself. Admin's
-# own pool is watched by its production stack (neon1-admin, infra/modules/security-events)
+# The production sign-in pool 1NEON and bright share, and the changes to it that neither app makes in daily use. One of them,
+# AdminSetUserPassword, 1NEON does make after someone says "This wasn't me" (its after-report function), and that is worth an
+# email too. Admin's own pool is watched by its production stack (neon1-admin, infra/modules/security-events)
 data "aws_cognito_user_pools" "portal_prod" {
   name = "1neon-prod"
 }
