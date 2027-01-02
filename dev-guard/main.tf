@@ -30,13 +30,13 @@ locals {
   ]
 
   # Every dev rule that runs on a timer. Rules that wait for a security event (neon1-admin-dev-security*) cost
-  # nothing until one happens, and stay on
+  # nothing until one happens, and stay on. make dev-guard-check fails when a timer is missing
   rules = [
     "1neon-dev-outbox", "bright-dev-digest", "bright-dev-retention",
     "neon1-admin-dev-daily", "neon1-admin-dev-leads", "neon1-admin-dev-token",
     "neon1-amplify-dev-growth-daily", "neon1-amplify-dev-growth-send", "neon1-amplify-dev-insights", "neon1-amplify-dev-lists",
     "neon1-amplify-dev-pipeline-rebuild", "neon1-amplify-dev-raw-expiration", "neon1-amplify-dev-security",
-    "neon1-verify-dev-refresh",
+    "neon1-notify-dev-check-in", "neon1-verify-dev-refresh",
   ]
 
   tables = [

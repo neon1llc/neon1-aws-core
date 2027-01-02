@@ -223,6 +223,7 @@ const HOW = "To lift it: make dev-lift in neon1-aws-core.";
 export async function handler(event = {}) {
   // Which roles a stop covers, for make dev-guard-check
   if (event.do === "roles") return config.roles;
+  if (event.do === "rules") return config.rules;
 
   const now = new Date();
   const day = now.toISOString().slice(0, 10);

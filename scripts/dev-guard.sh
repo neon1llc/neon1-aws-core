@@ -66,7 +66,14 @@ case "${1:-status}" in
       case "$name" in neon1-dev-guard* | neon1-dev-budgets*) continue ;; esac
       grep -q "\"$name\"" <<<"$listed" || { echo "not covered: $name"; missing=1; }
     done
-    [ "$missing" = 0 ] && echo "every dev role is covered"
+    # Every dev timer that is on must be one a stop pauses
+    timed=$(ask '{"do":"rules"}')
+    timers=$(aws events list-rules --query 'Rules[?ScheduleExpression && State==`ENABLED` && (contains(Name,`-dev-`) || ends_with(Name,`-dev`))].Name' --output text)
+    for name in $timers; do
+      case "$name" in neon1-dev-guard* | neon1-dev-budgets*) continue ;; esac
+      grep -q "\"$name\"" <<<"$timed" || { echo "not paused by a stop: $name"; missing=1; }
+    done
+    [ "$missing" = 0 ] && echo "every dev role and timer is covered"
     ;;
   *) sed -n '4p' "$0"; exit 2 ;;
 esac
