@@ -3,9 +3,12 @@
 # scripts/test-iam-guards.py - Checks the github stack's IAM trust and permission ceilings in source, without AWS credentials.
 # Usage: python3 scripts/test-iam-guards.py
 
+import os
 from pathlib import Path
 import re
+import subprocess
 import sys
+import tempfile
 
 
 def statement_block(policy: str, sid: str) -> str:
@@ -321,6 +324,48 @@ def check_chat_schedules(source: str) -> None:
         raise AssertionError("neon1-chat's Terraform role has one way to make a schedule")
 
 
+# Fail when standby request errors are reported as an off or already-off state.
+def check_standby_errors(root: Path) -> None:
+    with tempfile.TemporaryDirectory() as directory:
+        mock = Path(directory) / "aws"
+        mock.write_text(
+            "#!/bin/sh\n"
+            'case "$1 $2" in\n'
+            '  "cloudfront list-key-value-stores") echo arn:store ;;\n'
+            '  "cloudfront-keyvaluestore describe-key-value-store") echo etag ;;\n'
+            '  "cloudfront-keyvaluestore get-key"|"cloudfront-keyvaluestore delete-key")\n'
+            '    if [ "$AWS_MOCK_MODE" = missing ]; then echo "ResourceNotFoundException: key missing" >&2; exit 1; fi\n'
+            '    if [ "$AWS_MOCK_MODE" = denied ]; then echo "AccessDeniedException: request denied" >&2; exit 1; fi\n'
+            '    echo on ;;\n'
+            '  *) exit 2 ;;\n'
+            'esac\n'
+        )
+        mock.chmod(0o755)
+        env = {**os.environ, "PATH": f"{directory}:{os.environ['PATH']}"}
+        script = root / "scripts" / "standby.sh"
+
+        for action in ("status", "off"):
+            result = subprocess.run(
+                [str(script), action], env={**env, "AWS_MOCK_MODE": "denied"},
+                capture_output=True, text=True, check=False,
+            )
+            if result.returncode == 0 or "AccessDeniedException" not in result.stderr:
+                raise AssertionError(f"standby {action} must fail on AWS request errors")
+
+        status = subprocess.run(
+            [str(script), "status"], env={**env, "AWS_MOCK_MODE": "missing"},
+            capture_output=True, text=True, check=False,
+        )
+        if status.returncode != 0 or "standby off" not in status.stdout:
+            raise AssertionError("standby status must report a missing key as off")
+        off = subprocess.run(
+            [str(script), "off"], env={**env, "AWS_MOCK_MODE": "missing"},
+            capture_output=True, text=True, check=False,
+        )
+        if off.returncode != 0 or "standby already off" not in off.stdout:
+            raise AssertionError("standby off must accept a missing key")
+
+
 # Report both source checks only after every guard has passed.
 def main() -> int:
     """Run both checks on the github stack and report success only after every guard passes."""
@@ -338,6 +383,7 @@ def main() -> int:
     check_portal_worker(source)
     check_bright_portal(source)
     check_chat_schedules(source)
+    check_standby_errors(root)
     check_prod_ceiling(boundaries)
     check_deploy_reach(source)
     check_dev_ceilings(source)
