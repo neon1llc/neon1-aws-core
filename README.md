@@ -35,7 +35,7 @@ The Route 53 zone for neon1.tech is referenced, not owned. Each stack manages on
 ## Checks and deploys
 
 ```bash
-make check                 # fmt, validate, tflint, trivy, gitleaks
+make check                 # fmt-check, validate, test, tflint, trivy, gitleaks, audit
 export AWS_PROFILE=neon1
 make plan STACK=site       # saves site/tfplan
 make apply STACK=site      # applies exactly that plan
