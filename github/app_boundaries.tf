@@ -42,11 +42,11 @@ data "aws_iam_policy_document" "boundary_bright" {
     resources = ["arn:aws:s3:::bright-${each.key}-materials-${local.account}"]
   }
 
-  # Its own secrets, read when it starts
+  # Its own secrets, read when it starts. Its sign-in client's is on dev alone so far
   statement {
     sid       = "OwnSecrets"
     actions   = ["ssm:GetParameters"]
-    resources = [for name in ["origin_secret", "doc_token_secret", "signing_key", "livekit_url", "livekit_api_key", "livekit_api_secret", "request_signs"] : "arn:aws:ssm:us-east-1:${local.account}:parameter/bright/${each.key}/${name}"]
+    resources = [for name in concat(["origin_secret", "doc_token_secret", "signing_key", "livekit_url", "livekit_api_key", "livekit_api_secret", "request_signs"], each.key == "dev" ? ["signin_client_secret"] : []) : "arn:aws:ssm:us-east-1:${local.account}:parameter/bright/${each.key}/${name}"]
   }
 
   # Those are encrypted
