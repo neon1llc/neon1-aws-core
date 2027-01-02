@@ -19,7 +19,26 @@ for name in "${stores[@]}"; do
   etag=$(aws cloudfront-keyvaluestore describe-key-value-store --kvs-arn "$arn" --query ETag --output text)
   case "$action" in
     on) aws cloudfront-keyvaluestore put-key --kvs-arn "$arn" --key standby --value on --if-match "$etag" >/dev/null; echo "$name: standby on" ;;
-    off) aws cloudfront-keyvaluestore delete-key --kvs-arn "$arn" --key standby --if-match "$etag" >/dev/null 2>&1 && echo "$name: standby off" || echo "$name: standby already off" ;;
-    status) v=$(aws cloudfront-keyvaluestore get-key --kvs-arn "$arn" --key standby --query Value --output text 2>/dev/null || true); echo "$name: standby ${v:-off}" ;;
+    off)
+      if error=$(aws cloudfront-keyvaluestore delete-key --kvs-arn "$arn" --key standby --if-match "$etag" 2>&1); then
+        echo "$name: standby off"
+      elif [[ "$error" == *ResourceNotFoundException* ]]; then
+        echo "$name: standby already off"
+      else
+        echo "$error" >&2
+        exit 1
+      fi
+      ;;
+    status)
+      if v=$(aws cloudfront-keyvaluestore get-key --kvs-arn "$arn" --key standby --query Value --output text 2>&1); then
+        :
+      elif [[ "$v" == *ResourceNotFoundException* ]]; then
+        v=""
+      else
+        echo "$v" >&2
+        exit 1
+      fi
+      echo "$name: standby ${v:-off}"
+      ;;
   esac
 done
