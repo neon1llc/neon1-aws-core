@@ -9,6 +9,7 @@ neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH`
 - `github/`: dev's Neo may read its own keys from Parameter Store when it starts, so they can leave its settings.
 - `github/`: dev's bright may read its sign-in client's secret from Parameter Store when it starts.
 - `github/`: Neo's dev deploy role may read one more of dev Neo's own parameters, for its plan.
+- `edge-dev/`: bright's read-aloud recordings under `/bright/audio/` are served on dev, behind its sign-in like the rest of bright.
 
 ## v0.21.1 - 2027-01-02
 
