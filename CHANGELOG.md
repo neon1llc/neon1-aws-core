@@ -2,6 +2,10 @@
 
 neon1-aws-core (formerly neon1-aws-infrastructure) releases use `v0.MINOR.PATCH` until the first complete release, v1.0.0 (see neon1's [versioning standard](https://neon1.tech/knowledge/standards/versioning/)). Each release is tagged on the commit that was applied, once every stack's run has passed.
 
+## Unreleased
+
+- `github/`: dev's bright may read its sign-in client's secret from Parameter Store when it starts.
+
 ## v0.21.2 - 2027-01-01
 
 - `dev-guard/`: AI evals may spend $5 in January 2027, for full tests of Neo's answers. February goes back to $3.
