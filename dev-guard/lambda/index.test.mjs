@@ -202,6 +202,7 @@ test("an index's reads and writes are counted as well as its table's", async () 
 test("the roles a stop covers come from the package's list", async () => {
   dev();
   assert.deepEqual(await handler({ do: "roles" }), ["dev-role"]);
+  assert.deepEqual(await handler({ do: "rules" }), ["a", "b"]);
 });
 
 test("a package without its lists doesn't load, so it never watches nothing in silence", async () => {
