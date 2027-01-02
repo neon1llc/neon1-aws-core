@@ -115,7 +115,7 @@ async function handler(event) {
     return request;
   }
   // Built files: hashed scripts and styles, and fonts
-  if (/^\/bright\/(assets|fonts)\/[a-zA-Z0-9._-]+$/.test(uri)) return request;
+  if (/^\/bright\/(assets|audio|fonts)\/[a-zA-Z0-9._-]+$/.test(uri)) return request;
   // A sim's files, one folder deep
   if (/^\/bright\/sims\/[a-z0-9-]+\/[a-zA-Z0-9._-]+$/.test(uri)) return request;
   // PhET sims pinned to their last CC BY 4.0 builds: /bright/sims/phet/<sim>/<version>/<sim>_en.html

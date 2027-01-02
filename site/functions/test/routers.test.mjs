@@ -473,7 +473,7 @@ test("dev: bright routes stay behind the gate and preserve other paths", async (
   assert.equal((await dev(devEvent("/bright", { cookies }))).headers.location.value, "/bright/");
   for (const uri of ["/bright/live", "/bright/live/", "/bright/live/courses/math/lessons/math.fractions.adding/"]) assert.equal((await dev(devEvent(uri, { cookies }))).uri, "/bright/live.html");
   assert.equal((await dev(devEvent("/bright/live"))).statusCode, 404);
-  for (const uri of ["/bright/assets/index-abcd.js", "/bright/fonts/figtree-latin-wght-normal.woff2"]) {
+  for (const uri of ["/bright/assets/index-abcd.js", "/bright/audio/0013d1194cc0dc246b8b4e5be075f10e.m4a", "/bright/audio/0013d1194cc0dc246b8b4e5be075f10e.json", "/bright/fonts/figtree-latin-wght-normal.woff2"]) {
     assert.equal((await dev(devEvent(uri))).statusCode, 404);
     assert.equal((await dev(devEvent(uri, { cookies }))).uri, uri);
   }
@@ -507,7 +507,7 @@ test("bright: app routes get the shell, its files and sims pass, and anything el
   for (const uri of ["/bright/", "/bright/courses/", "/bright/courses/chalk-and-code/lessons/coding.loops-and-patterns.repeat-blocks/try/", "/bright/family/", "/bright/join/invite/"]) {
     assert.equal((await bright(event(uri))).uri, "/bright/index.html", uri);
   }
-  for (const uri of ["/bright/assets/index-abcd.js", "/bright/fonts/figtree-latin-wght-normal.woff2", "/bright/sims/fraction-bars/preview.png", "/bright/sims/lib/p5.min.js", "/bright/sims/phet/ohms-law/1.4.12/ohms-law_en.html"]) {
+  for (const uri of ["/bright/assets/index-abcd.js", "/bright/audio/0013d1194cc0dc246b8b4e5be075f10e.m4a", "/bright/fonts/figtree-latin-wght-normal.woff2", "/bright/sims/fraction-bars/preview.png", "/bright/sims/lib/p5.min.js", "/bright/sims/phet/ohms-law/1.4.12/ohms-law_en.html"]) {
     assert.equal((await bright(event(uri))).uri, uri, uri);
   }
   assert.equal((await bright(event("/bright/sims/fraction-bars/"))).uri, "/bright/sims/fraction-bars/index.html");
