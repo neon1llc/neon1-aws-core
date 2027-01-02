@@ -12,12 +12,13 @@ import { pathToFileURL } from "node:url";
 const NAMES = {
   "@aws-sdk/client-budgets": ["BudgetsClient", "DescribeBudgetCommand"],
   "@aws-sdk/client-cloudwatch": ["CloudWatchClient", "GetMetricStatisticsCommand"],
+  "@aws-sdk/client-cost-explorer": ["CostExplorerClient", "GetCostAndUsageCommand"],
   "@aws-sdk/client-eventbridge": ["EventBridgeClient", "DescribeRuleCommand", "DisableRuleCommand", "EnableRuleCommand"],
   "@aws-sdk/client-iam": ["IAMClient", "AttachRolePolicyCommand", "AttachUserPolicyCommand", "DetachRolePolicyCommand", "DetachUserPolicyCommand", "ListAttachedRolePoliciesCommand"],
   "@aws-sdk/client-lambda": ["LambdaClient", "InvokeCommand"],
   "@aws-sdk/client-ssm": ["SSMClient", "GetParameterCommand", "PutParameterCommand"],
   "@aws-sdk/client-dynamodb": ["DynamoDBClient"],
-  "@aws-sdk/lib-dynamodb": ["GetCommand", "PutCommand"],
+  "@aws-sdk/lib-dynamodb": ["GetCommand", "PutCommand", "QueryCommand"],
 };
 const code = (names) => names.map((name) => `export class ${name} { constructor(input) { this.input = input; } send(c) { return globalThis.aws(c.constructor.name, c.input); } }`).join("\n")
   + "\nexport const DynamoDBDocumentClient = { from: () => ({ send: (c) => globalThis.aws(c.constructor.name, c.input) }) };";
@@ -29,6 +30,9 @@ writeFileSync(lists, JSON.stringify({ tables: ["t"], indexes: { t: ["by-day"] },
 process.env.LISTS = pathToFileURL(lists).href;
 process.env.CONFIG = JSON.stringify({ apis: [], operator: "me", operatorRole: "me-daily", denyApp: "deny", denyOperator: "deny-me", canary: { role: "canary", rule: "canary" }, state: "/state", account: "1", budget: "neon1-dev", meter: "meter", notify: "notify", day: [0.25], month: { default: 5 }, devBudgets: [] });
 const { handler } = await import("./index.mjs");
+process.env.METER_TABLE = "meter";
+process.env.BUDGETS = JSON.stringify({ budgets: { work: { name: "Work", limit: { default: 1_000_000 } } } });
+const { job: meterJob } = await import("./meter-aws.mjs");
 
 // Two schedules on, a table busy enough to pass $0.25 today, and an `on` hook for a command
 function dev(on = {}) {
@@ -61,6 +65,51 @@ test("a check alerts once a day for each amount", async () => {
   const sent = s.alerts.length;
   await handler();
   assert.equal(s.alerts.length, sent);
+});
+
+test("the meter writes a spend through a conditional month row and appends its log", async () => {
+  const calls = [];
+  const rows = new Map();
+  globalThis.aws = async (name, input) => {
+    calls.push({ name, input });
+    if (name === "GetCommand") return { Item: rows.get(input.Key.sk) };
+    if (name === "PutCommand" && input.Item.pk === "MONTH") rows.set(input.Item.sk, input.Item);
+    return {};
+  };
+
+  const result = await meterJob({ do: "spend", budget: "work", micro: 250_000, what: "unit test", request: "request-0001" });
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(calls.map((call) => call.name), ["GetCommand", "PutCommand", "PutCommand"]);
+  assert.equal(calls[0].input.ConsistentRead, true);
+  assert.equal(calls[1].input.ConditionExpression, "attribute_not_exists(pk)");
+  assert.equal(calls[1].input.Item.budgets.work.spent, 250_000);
+  assert.equal(calls[2].input.Item.pk, `LOG#${result.id.slice(0, 7)}`);
+  assert.equal(calls[2].input.Item.kind, "spent");
+});
+
+test("a conditional write conflict is retried after reading the month again", async () => {
+  const calls = [];
+  const rows = new Map();
+  let stale = true;
+  globalThis.aws = async (name, input) => {
+    calls.push({ name, input });
+    if (name === "GetCommand") return { Item: rows.get(input.Key.sk) };
+    if (name === "PutCommand" && input.Item.pk === "MONTH" && stale) {
+      stale = false;
+      const error = new Error("stale row");
+      error.name = "ConditionalCheckFailedException";
+      throw error;
+    }
+    if (name === "PutCommand" && input.Item.pk === "MONTH") rows.set(input.Item.sk, input.Item);
+    return {};
+  };
+
+  const result = await meterJob({ do: "spend", budget: "work", micro: 100_000, what: "retry", request: "request-0002" });
+
+  assert.equal(result.ok, true);
+  assert.equal(calls.filter((call) => call.name === "GetCommand").length, 2);
+  assert.equal(calls.filter((call) => call.name === "PutCommand" && call.input.Item.pk === "MONTH").length, 2);
 });
 
 // The checks below run on a day the bill counts, and once on the first of a month
