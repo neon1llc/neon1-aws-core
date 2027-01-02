@@ -173,7 +173,7 @@ locals {
       prefix       = "neon1-chat-dev"
       api_name     = "neon1-chat-dev"
       boundary_arn = aws_iam_policy.boundary_chat_dev.arn
-      parameters   = [for name in ["api_domain", "origin_secret", "turnstile_secret"] : "/neon1-chat/dev/${name}"]
+      parameters   = [for name in ["api_domain", "origin_secret", "hash_salt", "turnstile_secret"] : "/neon1-chat/dev/${name}"]
       files        = ""
       distribution = ""
       live_names   = ["chat"]
