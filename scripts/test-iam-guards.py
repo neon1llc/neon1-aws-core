@@ -3,8 +3,8 @@
 # scripts/test-iam-guards.py - Checks the github stack's IAM trust and permission ceilings in source, without AWS credentials.
 # Usage: python3 scripts/test-iam-guards.py
 
-from pathlib import Path
 import os
+from pathlib import Path
 import re
 import subprocess
 import sys
