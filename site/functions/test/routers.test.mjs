@@ -473,7 +473,7 @@ test("dev: bright routes stay behind the gate and preserve other paths", async (
   assert.equal((await dev(devEvent("/bright", { cookies }))).headers.location.value, "/bright/");
   for (const uri of ["/bright/live", "/bright/live/", "/bright/live/courses/math/lessons/math.fractions.adding/"]) assert.equal((await dev(devEvent(uri, { cookies }))).uri, "/bright/live.html");
   assert.equal((await dev(devEvent("/bright/live"))).statusCode, 404);
-  for (const uri of ["/bright/assets/index-abcd.js", "/bright/fonts/figtree-latin-wght-normal.woff2"]) {
+  for (const uri of ["/bright/assets/index-abcd.js", "/bright/audio/0013d1194cc0dc246b8b4e5be075f10e.m4a", "/bright/audio/0013d1194cc0dc246b8b4e5be075f10e.json", "/bright/fonts/figtree-latin-wght-normal.woff2"]) {
     assert.equal((await dev(devEvent(uri))).statusCode, 404);
     assert.equal((await dev(devEvent(uri, { cookies }))).uri, uri);
   }
