@@ -27,7 +27,7 @@ input{padding:0 var(--sp-3);font-size:max(1rem,var(--fs-base));color:inherit;bac
 .said{min-height:1.6em}.card h1{margin:0;font:600 var(--fs-2xl)/1.3 var(--mono)}h2{margin:var(--sp-5) 0 0;padding-top:var(--sp-5);border-top:1px solid var(--line);font:600 var(--fs-lg)/1.3 var(--mono)}
 main p{margin:var(--sp-2) 0 0;text-wrap:balance}.why{color:var(--muted)}
 main .links{margin-top:var(--sp-4);color:var(--muted)}.links a{display:inline-flex;align-items:center;min-height:2.75rem;margin:0 var(--sp-2);color:var(--accent);font-weight:600;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.25em}
-.links .out{text-decoration:none}.links .out::after{content:"";width:.7em;height:.7em;margin-left:.18em;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.8 12.2 12 4M5.2 4H12v6.8'/%3E%3C/svg%3E") center/contain no-repeat}`;
+.links .out{text-decoration:none}.links .out::after{content:"";translate:0 calc(.5cap - .5ex);width:.7em;height:.7em;margin-left:.18em;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.8 12.2 12 4M5.2 4H12v6.8'/%3E%3C/svg%3E") center/contain no-repeat}`;
 
 
 // The logo's own motion (each track brightens in turn, inner to outer, and dims as the next starts; brand/neon1-brand.mjs in
