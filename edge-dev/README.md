@@ -32,7 +32,7 @@ Access is the `dev-access` group. `make dev-allow EMAIL=...` in neon1-site adds 
 
 ## First-time apply (by hand, `AWS_PROFILE=neon1`)
 
-1. `make apply STACK=edge-dev` with `-var portal=false`, or `terraform -chdir=edge-dev apply -var portal=false -var expected_account_id=<id>`.
+1. `terraform -chdir=edge-dev init`, then `terraform -chdir=edge-dev apply -var portal=false -var expected_account_id="<id>"`. `make apply` can't pass `portal`.
 2. `make apply STACK=github`, which creates the dev deploy roles and `neon1-boundary-1neon-dev`. Set the role ARNs as the repository variable `AWS_DEV_DEPLOY_ROLE_ARN` in neon1-site and neon1-1NEON.
 3. Apply neon1-1NEON `infra/envs/dev`.
 4. `make apply STACK=edge-dev` (portal on), which wires `/1NEON` to the dev backend.
